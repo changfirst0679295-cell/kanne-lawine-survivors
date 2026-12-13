@@ -372,7 +372,7 @@ export class UIController {
         <div class="title-header pixel-box">
           <div class="title-kicker">RETRO PIXEL SURVIVORS — 教學關 MVP</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">明確邊界 × 限時存活 × 關卡成長演進 ｜ 單人免伺服器運行，架構已就緒支援雙人認證連線</p>
+          <p class="game-subtitle">從魔法學校起步，一步步鍛鍊邁向「一級魔法使測驗」終點 ｜ 單人免伺服器運行，架構已就緒支援雙人認證連線</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -765,7 +765,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功撐過庭院演習與黃昏加時試煉！接下來就能邁向第一考場與雙人連線篇。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，再試一次或善用中央噴水池與石柱拉扯吧！`}
+          ${victory ? `${charCfg.name}順利通過魔法學校的基礎與黃昏加時實技課！下一步將邁向後山野外實習、逐步考取魔法使資格，朝著最終的一級魔法使測驗前進。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，再試一次或善用中央噴水池與石柱拉扯吧！`}
         </p>
 
         <div class="end-stats-grid">

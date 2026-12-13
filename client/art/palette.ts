@@ -1,41 +1,52 @@
 /**
- * Harmonious retro 16-bit fantasy pixel-art palette.
- * Muted stone courtyard grounds keep bright aqua water, crisp frost,
- * and character silhouettes unmistakably readable during dense swarms.
+ * Harmonious retro 16-bit fantasy pixel-art palette tuned to canonical
+ * anime colors for Kanne & Lawine (Magic School era).
  */
 export const PALETTE = {
   // Outlines & shadow
-  outline: '#161422',
+  outline: '#1a1826',
   shadow: 'rgba(12, 11, 22, 0.42)',
 
-  // Kanne (Warm chestnut short hair, cream cloak, aqua water magic)
-  kanneHairDark: '#82321e',
-  kanneHair: '#c75a36',
-  kanneHairLight: '#ea9464',
-  kanneCloak: '#f4ead2',
-  kanneCloakShade: '#c7b89c',
-  kanneTunic: '#78503e',
-  kanneTunicDark: '#4f3227',
-  kanneGold: '#f5c758',
+  // Kanne (Ginger-orange twin side-ups, white cold-shoulder top w/ forest-green trim, pale green shorts, silver trident staff)
+  kanneHairDark: '#8f3816',
+  kanneHair: '#cf6129',
+  kanneHairLight: '#f09254',
+  kanneWhite: '#f5f8f5',
+  kanneWhiteShade: '#cbd6ce',
+  kanneGreenDark: '#235930',
+  kanneGreen: '#3b8248',
+  kanneShorts: '#78ab7c',
+  kanneShortsShade: '#538259',
+  kanneBoots: '#543728',
+  kanneStaff: '#a2aec2',
+  kanneStaffLight: '#e0e9f7',
   kanneWaterCore: '#45d4ff',
   kanneWaterLight: '#cff7ff',
 
-  // Lawine (Cobalt twin-tails, noble navy & white tunic, ice magic)
-  lawineHairDark: '#1f3b85',
-  lawineHair: '#3c71db',
-  lawineHairLight: '#7db8ff',
-  lawineDress: '#273861',
-  lawineDressDark: '#17213d',
-  lawineWhite: '#eef5ff',
-  lawineRibbon: '#7ae8ff',
-  lawineStaff: '#a7c0db',
+  // Lawine (Silver-grey waist-length straight hair, white wide-brimmed sun hat w/ periwinkle ribbon, lavender-blue cardigan + white ruffled blouse)
+  lawineHairDark: '#788094',
+  lawineHair: '#adb5c7',
+  lawineHairLight: '#d8dfed',
+  lawineHatWhite: '#f7f9fc',
+  lawineHatShade: '#cfd8e8',
+  lawineRibbonDark: '#4757b3',
+  lawineRibbon: '#6a7de0',
+  lawineCardigan: '#9aaaf2',
+  lawineCardiganLight: '#becafa',
+  lawineCardiganShade: '#6f80cc',
+  lawineWhite: '#f7faff',
+  lawineWhiteShade: '#d5deed',
+  lawineShoe: '#6375cf',
+  lawineStaff: '#9eb6d4',
   lawineIceCore: '#9ef2ff',
 
   // Skin & expressions
-  skin: '#ffdcc2',
-  skinShade: '#e3ad8f',
-  blush: '#f59292',
-  eyeDark: '#1b1a2a',
+  skin: '#ffe0c8',
+  skinShade: '#e3b091',
+  blush: '#f59898',
+  eyeDark: '#241e2e',
+  eyeKanne: '#7a3b1e',
+  eyeLawine: '#3660ba',
   eyeWhite: '#ffffff',
 
   // Enemies
