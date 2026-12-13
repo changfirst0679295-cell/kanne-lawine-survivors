@@ -1,0 +1,1731 @@
+import { CHARACTERS } from './config/characters.js';
+import { CUTSCENES } from './config/cutscenes.js';
+import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter } from './config/skills.js';
+import { INITIAL_STAGE_ID, STAGES } from './config/stages.js';
+import { STATS } from './config/stats.js';
+import { SeededRng } from './rng.js';
+import {
+  MAX_SKILL_LEVEL,
+  MAX_SKILL_SLOTS,
+  SIM_DT,
+  type BeamEffectState,
+  type CharacterId,
+  type ClientCommand,
+  type CutsceneRuntimeState,
+  type ElementType,
+  type EnemyState,
+  type EnemyType,
+  type IcicleStrikeState,
+  type ObstacleDef,
+  type OrbitOrbState,
+  type PickupState,
+  type PlayerState,
+  type ProjectileState,
+  type PuddleState,
+  type QuickPerkOption,
+  type RoomMode,
+  type RoomPhase,
+  type RoomSnapshot,
+  type SimEvent,
+  type SkillId,
+  type StageConfig,
+} from './types.js';
+
+interface EnemyTemplate {
+  radius: number;
+  maxHp: number;
+  speed: number;
+  contactDamage: number;
+  xpValue: number;
+  isElite: boolean;
+}
+
+const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
+  slime: {
+    radius: 8,
+    maxHp: 19,
+    speed: 35,
+    contactDamage: 7,
+    xpValue: 6,
+    isElite: false,
+  },
+  wood_golem: {
+    radius: 10,
+    maxHp: 42,
+    speed: 29,
+    contactDamage: 10,
+    xpValue: 10,
+    isElite: false,
+  },
+  mana_bird: {
+    radius: 7,
+    maxHp: 16,
+    speed: 55,
+    contactDamage: 8,
+    xpValue: 8,
+    isElite: false,
+  },
+  elite_golem: {
+    radius: 15,
+    maxHp: 210,
+    speed: 33,
+    contactDamage: 14,
+    xpValue: 52,
+    isElite: true,
+  },
+};
+
+export interface GameEngineOptions {
+  mode: RoomMode;
+  seed?: number;
+  storyEnabled?: boolean;
+}
+
+interface PlayerInput {
+  dx: number;
+  dy: number;
+}
+
+/**
+ * Pure headless authoritative simulation engine.
+ * Safe to run identically in browser (solo LocalTransport) or Node/Worker (coop WebSocket server).
+ */
+export class GameEngine {
+  private readonly mode: RoomMode;
+  private rng: SeededRng;
+  private readonly initialSeed: number;
+
+  private tick = 0;
+  private phase: RoomPhase = 'LOBBY';
+  private stageId: string = INITIAL_STAGE_ID;
+  private stageElapsed = 0;
+  private storyEnabled: boolean;
+  private storyFlags: Record<string, string | boolean> = {};
+  private cutscene: CutsceneRuntimeState | null = null;
+
+  private players = new Map<string, PlayerState>();
+  private inputs = new Map<string, PlayerInput>();
+  private enemies: EnemyState[] = [];
+  private projectiles: ProjectileState[] = [];
+  private puddles: PuddleState[] = [];
+  private icicles: IcicleStrikeState[] = [];
+  private orbitOrbs: OrbitOrbState[] = [];
+  private beams: BeamEffectState[] = [];
+  private pickups: PickupState[] = [];
+  private tickEvents: SimEvent[] = [];
+
+  private nextEntityId = 1;
+  private spawnTimer = 0;
+  private currentWaveIndex = -1;
+  private eliteSpawnedWaves = new Set<number>();
+  private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
+  private orbitAngle = 0;
+  private orbitHitCooldowns = new Map<string, number>();
+
+  constructor(options: GameEngineOptions) {
+    this.mode = options.mode;
+    this.initialSeed = options.seed ?? 20261213;
+    this.rng = new SeededRng(this.initialSeed);
+    this.storyEnabled = options.storyEnabled ?? true;
+  }
+
+  public addPlayer(id: string, name: string, preferredCharacter?: CharacterId): PlayerState {
+    if (this.players.has(id)) {
+      return this.players.get(id)!;
+    }
+
+    let characterId: CharacterId = preferredCharacter ?? 'kanne';
+    if (this.mode === 'coop') {
+      // Enforce 1 Kanne + 1 Lawine in 2P co-op rooms
+      const taken = new Set([...this.players.values()].map((p) => p.characterId));
+      if (taken.has(characterId)) {
+        characterId = characterId === 'kanne' ? 'lawine' : 'kanne';
+      }
+    }
+
+    const player = this.createPlayerState(id, name, characterId);
+    this.players.set(id, player);
+    this.inputs.set(id, { dx: 0, dy: 0 });
+    return player;
+  }
+
+  public removePlayer(id: string): void {
+    this.players.delete(id);
+    this.inputs.delete(id);
+  }
+
+  private createPlayerState(id: string, name: string, characterId: CharacterId): PlayerState {
+    const cfg = CHARACTERS[characterId];
+    return {
+      id,
+      name,
+      characterId,
+      ready: false,
+      x: 420,
+      y: 320,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      animTime: 0,
+      hp: cfg.baseHp,
+      maxHp: cfg.baseHp,
+      level: 1,
+      xp: 0,
+      xpToNext: 18,
+      sp: 0,
+      ap: 0,
+      inWaterSource: false,
+      invulnTicks: 0,
+      hurtFlashTicks: 0,
+      shieldActive: false,
+      shieldCooldown: 0,
+      downed: false,
+      reviveProgress: 0,
+      skills: [{ id: cfg.startingSkill, level: 1, cooldown: 0.25 }],
+      stats: {
+        power: 0,
+        haste: 0,
+        area: 0,
+        speed: 0,
+        vitality: 0,
+        magnet: 0,
+      },
+      pendingQuickPerks: null,
+      stageBonuses: {
+        powerPct: 0,
+        hastePct: 0,
+        speedPct: 0,
+        areaPct: 0,
+        magnetPct: 0,
+      },
+      kills: 0,
+      damageDealt: 0,
+      quickPerksChosen: 0,
+    };
+  }
+
+  public getStage(): StageConfig {
+    return STAGES[this.stageId] ?? STAGES[INITIAL_STAGE_ID];
+  }
+
+  public handleCommand(playerId: string, cmd: ClientCommand): void {
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    switch (cmd.type) {
+      case 'select_character': {
+        if (this.phase !== 'LOBBY') return;
+        if (this.mode === 'coop') {
+          // In coop, swap with teammate if they hold the target character so 1 Kanne + 1 Lawine is strictly preserved
+          for (const other of this.players.values()) {
+            if (other.id !== player.id && other.characterId === cmd.characterId) {
+              const oldChar = player.characterId;
+              this.resetPlayerCharacter(other, oldChar);
+              break;
+            }
+          }
+        }
+        this.resetPlayerCharacter(player, cmd.characterId);
+        break;
+      }
+
+      case 'set_story_enabled': {
+        if (this.phase !== 'LOBBY') return;
+        this.storyEnabled = cmd.enabled;
+        break;
+      }
+
+      case 'start_game': {
+        if (this.phase !== 'LOBBY') return;
+        if (this.mode === 'coop' && this.players.size < 2) {
+          // Wait for both players in coop
+          player.ready = true;
+          return;
+        }
+        if (this.mode === 'coop') {
+          player.ready = true;
+          const allReady = [...this.players.values()].every((p) => p.ready);
+          if (!allReady) return;
+        }
+        this.beginNewRun();
+        break;
+      }
+
+      case 'input': {
+        const len = Math.hypot(cmd.dx, cmd.dy);
+        if (len > 1) {
+          this.inputs.set(playerId, { dx: cmd.dx / len, dy: cmd.dy / len });
+        } else if (len < 0.01) {
+          this.inputs.set(playerId, { dx: 0, dy: 0 });
+        } else {
+          this.inputs.set(playerId, { dx: cmd.dx, dy: cmd.dy });
+        }
+        break;
+      }
+
+      case 'pick_quick_perk': {
+        if (this.phase !== 'PLAYING' || player.downed) return;
+        if (!player.pendingQuickPerks) return;
+        const choice = player.pendingQuickPerks[cmd.index];
+        if (!choice) return;
+        this.applyQuickPerk(player, choice);
+        player.pendingQuickPerks = null;
+        break;
+      }
+
+      case 'cutscene_advance': {
+        if (this.phase !== 'CUTSCENE' || !this.cutscene) return;
+        const script = CUTSCENES[this.cutscene.scriptId];
+        const node = script?.nodes[this.cutscene.nodeId];
+        if (!script || !node) {
+          this.finishCutscene();
+          return;
+        }
+
+        if (node.choices && node.choices.length > 0) {
+          const picked = node.choices.find((c) => c.id === cmd.choiceId);
+          if (!picked) return;
+          if (picked.setFlags) {
+            Object.assign(this.storyFlags, picked.setFlags);
+          }
+          this.advanceCutsceneTo(picked.nextNodeId);
+          return;
+        }
+
+        if (!this.cutscene.votesAdvance.includes(playerId)) {
+          this.cutscene.votesAdvance.push(playerId);
+        }
+        if (this.cutscene.votesAdvance.length >= this.players.size) {
+          this.advanceCutsceneTo(node.nextNodeId ?? null);
+        }
+        break;
+      }
+
+      case 'cutscene_skip': {
+        if (this.phase !== 'CUTSCENE' || !this.cutscene) return;
+        if (!this.cutscene.votesSkip.includes(playerId)) {
+          this.cutscene.votesSkip.push(playerId);
+        }
+        if (this.cutscene.votesSkip.length >= this.players.size) {
+          this.finishCutscene();
+        }
+        break;
+      }
+
+      case 'prep_learn_skill': {
+        if (this.phase !== 'STAGE_PREP') return;
+        if (player.sp < 1) return;
+        if (player.skills.length >= MAX_SKILL_SLOTS) return;
+        if (player.skills.some((s) => s.id === cmd.skillId)) return;
+        const allowed = getLearnableSkillsForCharacter(player.characterId);
+        if (!allowed.some((s) => s.id === cmd.skillId)) return;
+
+        player.sp -= 1;
+        player.skills.push({ id: cmd.skillId, level: 1, cooldown: 0.25 });
+        player.ready = false;
+        break;
+      }
+
+      case 'prep_upgrade_skill': {
+        if (this.phase !== 'STAGE_PREP') return;
+        if (player.sp < 1) return;
+        const slot = player.skills.find((s) => s.id === cmd.skillId);
+        if (!slot || slot.level >= MAX_SKILL_LEVEL) return;
+
+        player.sp -= 1;
+        slot.level += 1;
+        player.ready = false;
+        break;
+      }
+
+      case 'prep_allocate_stat': {
+        if (this.phase !== 'STAGE_PREP') return;
+        if (player.ap < 1) return;
+        const cfg = STATS[cmd.statId];
+        if (!cfg) return;
+        if (player.stats[cmd.statId] >= cfg.maxRank) return;
+
+        player.ap -= 1;
+        player.stats[cmd.statId] += 1;
+        if (cmd.statId === 'vitality') {
+          player.maxHp += 15;
+          player.hp = Math.min(player.maxHp, player.hp + 15);
+        }
+        player.ready = false;
+        break;
+      }
+
+      case 'prep_ready': {
+        if (this.phase !== 'STAGE_PREP') return;
+        player.ready = cmd.ready;
+        const allReady = [...this.players.values()].every((p) => p.ready);
+        if (allReady) {
+          const current = this.getStage();
+          if (current.nextStageId && STAGES[current.nextStageId]) {
+            this.enterStage(current.nextStageId);
+          } else {
+            this.phase = 'VICTORY';
+          }
+        }
+        break;
+      }
+
+      case 'return_lobby': {
+        this.resetToLobby();
+        break;
+      }
+
+      case 'restart_run': {
+        this.beginNewRun();
+        break;
+      }
+    }
+  }
+
+  private resetPlayerCharacter(player: PlayerState, characterId: CharacterId): void {
+    const fresh = this.createPlayerState(player.id, player.name, characterId);
+    Object.assign(player, fresh);
+  }
+
+  private resetToLobby(): void {
+    this.phase = 'LOBBY';
+    this.stageId = INITIAL_STAGE_ID;
+    this.stageElapsed = 0;
+    this.cutscene = null;
+    this.storyFlags = {};
+    this.clearBattleEntities();
+    for (const p of this.players.values()) {
+      this.resetPlayerCharacter(p, p.characterId);
+    }
+  }
+
+  private beginNewRun(): void {
+    this.rng = new SeededRng(this.initialSeed);
+    this.tick = 0;
+    this.storyFlags = {};
+    this.stageId = INITIAL_STAGE_ID;
+    this.clearBattleEntities();
+    for (const p of this.players.values()) {
+      this.resetPlayerCharacter(p, p.characterId);
+    }
+
+    const stage = this.getStage();
+    this.positionPlayersAtSpawns(stage);
+
+    if (this.storyEnabled && stage.introCutsceneId && CUTSCENES[stage.introCutsceneId]) {
+      this.startCutscene(stage.introCutsceneId, 'PLAYING');
+    } else {
+      this.enterStage(stage.id);
+    }
+  }
+
+  private startCutscene(scriptId: string, targetPhaseAfter: CutsceneRuntimeState['targetPhaseAfter']): void {
+    const script = CUTSCENES[scriptId];
+    if (!script) {
+      this.transitionAfterCutscene(targetPhaseAfter);
+      return;
+    }
+    this.phase = 'CUTSCENE';
+    this.clearBattleEntities();
+    this.cutscene = {
+      scriptId,
+      nodeId: script.startNodeId,
+      targetPhaseAfter,
+      votesAdvance: [],
+      votesSkip: [],
+    };
+  }
+
+  private advanceCutsceneTo(nextNodeId: string | null): void {
+    if (!this.cutscene) return;
+    const script = CUTSCENES[this.cutscene.scriptId];
+    if (!nextNodeId || !script?.nodes[nextNodeId]) {
+      this.finishCutscene();
+      return;
+    }
+    this.cutscene.nodeId = nextNodeId;
+    this.cutscene.votesAdvance = [];
+    this.cutscene.votesSkip = [];
+  }
+
+  private finishCutscene(): void {
+    if (!this.cutscene) return;
+    const target = this.cutscene.targetPhaseAfter;
+    this.cutscene = null;
+    this.transitionAfterCutscene(target);
+  }
+
+  private transitionAfterCutscene(target: CutsceneRuntimeState['targetPhaseAfter']): void {
+    if (target === 'PLAYING') {
+      this.enterStage(this.stageId);
+    } else if (target === 'STAGE_PREP') {
+      this.enterStagePrep();
+    } else {
+      this.phase = 'VICTORY';
+    }
+  }
+
+  private enterStage(stageId: string): void {
+    this.stageId = stageId;
+    const stage = this.getStage();
+    this.phase = 'PLAYING';
+    this.stageElapsed = 0;
+    this.spawnTimer = 0.35;
+    this.currentWaveIndex = -1;
+    this.eliteSpawnedWaves.clear();
+    this.activeBanner = null;
+    this.clearBattleEntities();
+    this.positionPlayersAtSpawns(stage);
+
+    for (const p of this.players.values()) {
+      p.ready = false;
+      p.downed = false;
+      p.reviveProgress = 0;
+      p.invulnTicks = 30;
+      p.pendingQuickPerks = null;
+      p.stageBonuses = {
+        powerPct: 0,
+        hastePct: 0,
+        speedPct: 0,
+        areaPct: 0,
+        magnetPct: 0,
+      };
+      // Restore 35% HP between stages so mode A feels fair & rewarding
+      p.hp = Math.min(p.maxHp, Math.max(p.hp, Math.round(p.maxHp * 0.6)) + Math.round(p.maxHp * 0.25));
+      for (const s of p.skills) {
+        s.cooldown = 0.25;
+      }
+      const hasBarrier = p.skills.some((s) => s.id === 'defense_barrier');
+      p.shieldActive = hasBarrier;
+      p.shieldCooldown = 0;
+    }
+  }
+
+  private enterStagePrep(): void {
+    this.phase = 'STAGE_PREP';
+    this.clearBattleEntities();
+    for (const p of this.players.values()) {
+      p.ready = false;
+      p.downed = false;
+      p.reviveProgress = 0;
+      p.pendingQuickPerks = null;
+      // Guaranteed stage-clear bonus points so Prep Room is always meaningful
+      p.sp += 1;
+      p.ap += 1;
+      p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.35));
+    }
+  }
+
+  private clearBattleEntities(): void {
+    this.enemies = [];
+    this.projectiles = [];
+    this.puddles = [];
+    this.icicles = [];
+    this.orbitOrbs = [];
+    this.beams = [];
+    this.pickups = [];
+    this.orbitHitCooldowns.clear();
+  }
+
+  private positionPlayersAtSpawns(stage: StageConfig): void {
+    let idx = 0;
+    for (const p of this.players.values()) {
+      const sp = stage.spawns[idx % stage.spawns.length];
+      p.x = sp.x;
+      p.y = sp.y;
+      p.vx = 0;
+      p.vy = 0;
+      p.facing = idx % 2 === 0 ? 1 : -1;
+      idx++;
+    }
+  }
+
+  /**
+   * Advances simulation by exactly one fixed tick (1/30s).
+   */
+  public step(): RoomSnapshot {
+    this.tickEvents = [];
+    this.tick += 1;
+
+    if (this.phase === 'PLAYING') {
+      this.stepPlaying();
+    }
+
+    return this.getSnapshot();
+  }
+
+  private stepPlaying(): void {
+    const stage = this.getStage();
+    this.stageElapsed += SIM_DT;
+
+    if (this.activeBanner) {
+      this.activeBanner.ttl -= SIM_DT;
+      if (this.activeBanner.ttl <= 0) {
+        this.activeBanner = null;
+      }
+    }
+
+    // 1. Update waves & spawning
+    this.updateWavesAndSpawning(stage);
+
+    // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
+    this.updatePlayers(stage);
+
+    // 3. Update projectiles, puddles, icicles, orbits, beams
+    this.updateProjectiles(stage);
+    this.updatePuddles();
+    this.updateIcicles();
+    this.updateOrbitOrbs();
+    this.updateBeams();
+
+    // 4. Update enemies (status timers, AI targeting, separation, contact damage)
+    this.updateEnemies(stage);
+
+    // 5. Update pickups & leveling
+    this.updatePickups();
+
+    // 6. Check defeat (all players downed)
+    const allDowned = this.players.size > 0 && [...this.players.values()].every((p) => p.downed);
+    if (allDowned) {
+      this.phase = 'GAME_OVER';
+      return;
+    }
+
+    // 7. Check stage timer clear
+    if (this.stageElapsed >= stage.durationSec) {
+      this.tickEvents.push({ type: 'stage_clear', stageId: stage.id });
+      const nextTarget: CutsceneRuntimeState['targetPhaseAfter'] = stage.nextStageId
+        ? 'STAGE_PREP'
+        : 'VICTORY';
+
+      if (this.storyEnabled && stage.clearCutsceneId && CUTSCENES[stage.clearCutsceneId]) {
+        this.startCutscene(stage.clearCutsceneId, nextTarget);
+      } else {
+        this.transitionAfterCutscene(nextTarget);
+      }
+    }
+  }
+
+  private updateWavesAndSpawning(stage: StageConfig): void {
+    let waveIdx = stage.waves.findIndex(
+      (w) => this.stageElapsed >= w.startSec && this.stageElapsed < w.endSec,
+    );
+    if (waveIdx === -1) {
+      waveIdx = stage.waves.length - 1;
+    }
+    const wave = stage.waves[waveIdx];
+    if (!wave) return;
+
+    if (waveIdx !== this.currentWaveIndex) {
+      this.currentWaveIndex = waveIdx;
+      if (wave.bannerTitle) {
+        this.activeBanner = {
+          title: wave.bannerTitle,
+          subtitle: wave.bannerSubtitle ?? '',
+          ttl: 3.2,
+        };
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: wave.bannerTitle,
+          subtitle: wave.bannerSubtitle ?? '',
+        });
+      }
+    }
+
+    // Check elite spawn
+    if (
+      wave.spawnEliteAtSec !== undefined &&
+      this.stageElapsed >= wave.spawnEliteAtSec &&
+      !this.eliteSpawnedWaves.has(waveIdx)
+    ) {
+      this.eliteSpawnedWaves.add(waveIdx);
+      this.spawnEnemy(stage, 'elite_golem');
+    }
+
+    // Scale spawn cadence slightly in 2P co-op
+    const coopFactor = this.players.size > 1 ? 0.72 : 1.0;
+    const maxCap = Math.round(wave.maxEnemies * (this.players.size > 1 ? 1.35 : 1));
+
+    this.spawnTimer -= SIM_DT;
+    if (this.spawnTimer <= 0 && this.enemies.length < maxCap) {
+      this.spawnTimer = wave.spawnInterval * coopFactor;
+      const type = this.pickWeightedEnemy(wave.weights);
+      this.spawnEnemy(stage, type);
+    }
+  }
+
+  private pickWeightedEnemy(weights: Partial<Record<EnemyType, number>>): EnemyType {
+    const entries = Object.entries(weights) as Array<[EnemyType, number]>;
+    const total = entries.reduce((sum, [, w]) => sum + w, 0);
+    if (total <= 0) return 'slime';
+    let roll = this.rng.next() * total;
+    for (const [type, weight] of entries) {
+      roll -= weight;
+      if (roll <= 0) return type;
+    }
+    return entries[entries.length - 1][0];
+  }
+
+  private spawnEnemy(stage: StageConfig, type: EnemyType): void {
+    const tpl = ENEMY_TEMPLATES[type];
+    const margin = stage.wallThickness + tpl.radius + 6;
+    const minX = margin;
+    const maxX = stage.width - margin;
+    const minY = margin;
+    const maxY = stage.height - margin;
+
+    let x = minX;
+    let y = minY;
+    // Try up to 8 perimeter positions to avoid spawning right on top of a player
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const side = this.rng.int(0, 3);
+      if (side === 0) {
+        x = this.rng.range(minX, maxX);
+        y = minY;
+      } else if (side === 1) {
+        x = this.rng.range(minX, maxX);
+        y = maxY;
+      } else if (side === 2) {
+        x = minX;
+        y = this.rng.range(minY, maxY);
+      } else {
+        x = maxX;
+        y = this.rng.range(minY, maxY);
+      }
+
+      let safe = true;
+      for (const p of this.players.values()) {
+        if (Math.hypot(p.x - x, p.y - y) < 135) {
+          safe = false;
+          break;
+        }
+      }
+      if (safe) break;
+    }
+
+    // Gentle HP scaling for Stage 2+ (EX) and 2P co-op
+    const stageScale = stage.index > 1 ? 1.25 : 1.0;
+    const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
+    const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
+
+    this.enemies.push({
+      id: this.nextEntityId++,
+      type,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      radius: tpl.radius,
+      hp: maxHp,
+      maxHp,
+      speed: tpl.speed,
+      contactDamage: tpl.contactDamage,
+      xpValue: tpl.xpValue,
+      isElite: tpl.isElite,
+      facing: 1,
+      animPhase: this.rng.next() * 10,
+      wetTimer: 0,
+      freezeTimer: 0,
+      slowTimer: 0,
+      hitFlashTicks: 0,
+    });
+  }
+
+  private getPlayerPowerMult(player: PlayerState): number {
+    return 1 + player.stats.power * 0.1 + player.stageBonuses.powerPct;
+  }
+
+  private getPlayerAreaMult(player: PlayerState, element: ElementType): number {
+    let mult = 1 + player.stats.area * 0.1 + player.stageBonuses.areaPct;
+    if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
+      mult *= 1.2;
+    }
+    return mult;
+  }
+
+  private getPlayerCooldownMult(player: PlayerState, element: ElementType): number {
+    let mult = Math.max(0.42, 1 - player.stats.haste * 0.07 - player.stageBonuses.hastePct);
+    if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
+      mult *= 0.78;
+    }
+    return mult;
+  }
+
+  private getPlayerSpeed(player: PlayerState): number {
+    const base = CHARACTERS[player.characterId].baseSpeed;
+    return base * (1 + player.stats.speed * 0.06 + player.stageBonuses.speedPct);
+  }
+
+  private getPlayerMagnetRadius(player: PlayerState): number {
+    return 54 * (1 + player.stats.magnet * 0.22 + player.stageBonuses.magnetPct);
+  }
+
+  private updatePlayers(stage: StageConfig): void {
+    const playerRadius = 8;
+
+    for (const player of this.players.values()) {
+      if (player.invulnTicks > 0) player.invulnTicks -= 1;
+      if (player.hurtFlashTicks > 0) player.hurtFlashTicks -= 1;
+
+      if (player.downed) {
+        player.vx = 0;
+        player.vy = 0;
+        // Check teammate proximity revive in coop
+        let beingRevived = false;
+        for (const other of this.players.values()) {
+          if (other.id !== player.id && !other.downed) {
+            if (Math.hypot(other.x - player.x, other.y - player.y) <= 46) {
+              beingRevived = true;
+              break;
+            }
+          }
+        }
+        if (beingRevived) {
+          player.reviveProgress = Math.min(1, player.reviveProgress + SIM_DT / 2.5);
+          if (player.reviveProgress >= 1) {
+            player.downed = false;
+            player.reviveProgress = 0;
+            player.hp = Math.round(player.maxHp * 0.45);
+            player.invulnTicks = 45;
+          }
+        } else {
+          player.reviveProgress = Math.max(0, player.reviveProgress - SIM_DT * 0.35);
+        }
+        continue;
+      }
+
+      const input = this.inputs.get(player.id) ?? { dx: 0, dy: 0 };
+      const speed = this.getPlayerSpeed(player);
+      player.vx = input.dx * speed;
+      player.vy = input.dy * speed;
+      player.x += player.vx * SIM_DT;
+      player.y += player.vy * SIM_DT;
+
+      if (Math.abs(player.vx) > 2) {
+        player.facing = player.vx >= 0 ? 1 : -1;
+      }
+      if (Math.hypot(player.vx, player.vy) > 4) {
+        player.animTime += SIM_DT;
+      } else {
+        player.animTime = 0;
+      }
+
+      this.resolveActorCollisions(player, playerRadius, stage);
+
+      // Check natural water source zones or friendly water puddles
+      let nearWater = false;
+      for (const wz of stage.waterZones) {
+        if (Math.hypot(player.x - wz.x, player.y - wz.y) <= wz.buffRadius) {
+          nearWater = true;
+          break;
+        }
+      }
+      if (!nearWater) {
+        for (const pd of this.puddles) {
+          if (Math.hypot(player.x - pd.x, player.y - pd.y) <= pd.radius + 10) {
+            nearWater = true;
+            break;
+          }
+        }
+      }
+      player.inWaterSource = nearWater;
+
+      // Update skills & defense barrier
+      for (const slot of player.skills) {
+        const cfg = SKILLS[slot.id];
+        const lv = cfg.levels[slot.level - 1];
+
+        if (slot.id === 'defense_barrier') {
+          if (!player.shieldActive) {
+            player.shieldCooldown -= SIM_DT;
+            if (player.shieldCooldown <= 0) {
+              player.shieldActive = true;
+              player.shieldCooldown = 0;
+              this.tickEvents.push({
+                type: 'skill_cast',
+                playerId: player.id,
+                skillId: 'defense_barrier',
+                x: player.x,
+                y: player.y,
+                radius: 18,
+              });
+            }
+          }
+          continue;
+        }
+
+        if (slot.id === 'aqua_orbit') {
+          // Continuous rotating orbs handled in updateOrbitOrbs
+          continue;
+        }
+
+        slot.cooldown -= SIM_DT;
+        if (slot.cooldown <= 0) {
+          const castSuccess = this.castSkill(player, slot.id, slot.level);
+          if (castSuccess) {
+            slot.cooldown = lv.cooldown * this.getPlayerCooldownMult(player, cfg.element);
+          } else {
+            slot.cooldown = 0.2;
+          }
+        }
+      }
+    }
+  }
+
+  private castSkill(player: PlayerState, skillId: SkillId, level: number): boolean {
+    const cfg = SKILLS[skillId];
+    const lv = cfg.levels[level - 1];
+    const powerMult = this.getPlayerPowerMult(player);
+    const areaMult = this.getPlayerAreaMult(player, cfg.element);
+    const damage = Math.round(lv.damage * powerMult);
+
+    switch (skillId) {
+      case 'water_bolt': {
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 320);
+        if (targets.length === 0) return false;
+        for (let i = 0; i < lv.count; i++) {
+          const target = targets[i % targets.length];
+          const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
+          const spread = lv.count > 1 ? (i - (lv.count - 1) / 2) * 0.14 : 0;
+          const angle = baseAngle + spread;
+          this.projectiles.push({
+            id: this.nextEntityId++,
+            ownerId: player.id,
+            skillId,
+            element: 'water',
+            x: player.x,
+            y: player.y,
+            vx: Math.cos(angle) * lv.speed,
+            vy: Math.sin(angle) * lv.speed,
+            radius: Math.round(6 * Math.min(1.4, areaMult)),
+            damage,
+            pierceLeft: lv.pierce,
+            hitEnemyIds: [],
+            ttl: 1.5,
+          });
+        }
+        this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
+        return true;
+      }
+
+      case 'spring_puddle': {
+        const stage = this.getStage();
+        for (let i = 0; i < lv.count; i++) {
+          const nearest = this.findNearestEnemies(player.x, player.y, lv.count, 210)[i];
+          let px: number;
+          let py: number;
+          if (nearest) {
+            px = nearest.x + this.rng.range(-12, 12);
+            py = nearest.y + this.rng.range(-12, 12);
+          } else {
+            const ang = this.rng.range(0, Math.PI * 2);
+            const dist = this.rng.range(36, 90);
+            px = player.x + Math.cos(ang) * dist;
+            py = player.y + Math.sin(ang) * dist;
+          }
+          const pad = stage.wallThickness + 24;
+          px = Math.max(pad, Math.min(stage.width - pad, px));
+          py = Math.max(pad, Math.min(stage.height - pad, py));
+
+          this.puddles.push({
+            id: this.nextEntityId++,
+            ownerId: player.id,
+            x: px,
+            y: py,
+            radius: Math.round(lv.radius * areaMult),
+            damagePerTick: damage,
+            tickTimer: 0.1,
+            ttl: lv.duration,
+            maxTtl: lv.duration,
+          });
+        }
+        this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
+        return true;
+      }
+
+      case 'ice_arrow': {
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 360);
+        if (targets.length === 0) return false;
+        for (let i = 0; i < lv.count; i++) {
+          const target = targets[i % targets.length];
+          const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
+          const spread = lv.count > 1 ? (i - (lv.count - 1) / 2) * 0.12 : 0;
+          const angle = baseAngle + spread;
+          this.projectiles.push({
+            id: this.nextEntityId++,
+            ownerId: player.id,
+            skillId,
+            element: 'ice',
+            x: player.x,
+            y: player.y,
+            vx: Math.cos(angle) * lv.speed,
+            vy: Math.sin(angle) * lv.speed,
+            radius: lv.radius,
+            damage,
+            pierceLeft: lv.pierce,
+            hitEnemyIds: [],
+            ttl: 1.4,
+          });
+        }
+        this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
+        return true;
+      }
+
+      case 'frost_nova': {
+        const radius = Math.round(lv.radius * areaMult);
+        this.tickEvents.push({
+          type: 'skill_cast',
+          playerId: player.id,
+          skillId,
+          x: player.x,
+          y: player.y,
+          radius,
+        });
+        for (const enemy of this.enemies) {
+          if (Math.hypot(enemy.x - player.x, enemy.y - player.y) <= radius + enemy.radius) {
+            this.damageEnemy(enemy, player, damage, 'ice', lv.duration);
+          }
+        }
+        return true;
+      }
+
+      case 'icicle_drop': {
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 320);
+        if (targets.length === 0) return false;
+        for (let i = 0; i < lv.count; i++) {
+          const target = targets[i % targets.length];
+          this.icicles.push({
+            id: this.nextEntityId++,
+            ownerId: player.id,
+            x: target.x + this.rng.range(-10, 10),
+            y: target.y + this.rng.range(-10, 10),
+            radius: Math.round(lv.radius * areaMult),
+            damage,
+            delay: 0.42,
+            maxDelay: 0.42,
+          });
+        }
+        this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
+        return true;
+      }
+
+      case 'zoltraak': {
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 340);
+        if (targets.length === 0) return false;
+        for (const target of targets) {
+          this.beams.push({
+            id: this.nextEntityId++,
+            x1: player.x,
+            y1: player.y - 4,
+            x2: target.x,
+            y2: target.y,
+            ttl: lv.duration,
+            maxTtl: lv.duration,
+          });
+          this.damageEnemy(target, player, damage, 'arcane', 0);
+        }
+        this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
+        return true;
+      }
+
+      default:
+        return false;
+    }
+  }
+
+  private updateProjectiles(stage: StageConfig): void {
+    const alive: ProjectileState[] = [];
+    const pad = stage.wallThickness - 4;
+
+    for (const proj of this.projectiles) {
+      proj.x += proj.vx * SIM_DT;
+      proj.y += proj.vy * SIM_DT;
+      proj.ttl -= SIM_DT;
+
+      if (
+        proj.ttl <= 0 ||
+        proj.x < pad ||
+        proj.x > stage.width - pad ||
+        proj.y < pad ||
+        proj.y > stage.height - pad
+      ) {
+        continue;
+      }
+
+      // Stop if hitting solid pillar/crate (fountain allows projectiles to fly across!)
+      let hitWall = false;
+      for (const obs of stage.obstacles) {
+        if (obs.kind === 'fountain') continue;
+        if (obs.shape === 'rect' && obs.w && obs.h) {
+          const halfW = obs.w / 2;
+          const halfH = obs.h / 2;
+          if (
+            proj.x + proj.radius > obs.x - halfW &&
+            proj.x - proj.radius < obs.x + halfW &&
+            proj.y + proj.radius > obs.y - halfH &&
+            proj.y - proj.radius < obs.y + halfH
+          ) {
+            hitWall = true;
+            break;
+          }
+        }
+      }
+      if (hitWall) continue;
+
+      const owner = this.players.get(proj.ownerId);
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0) continue;
+        if (proj.hitEnemyIds.includes(enemy.id)) continue;
+
+        if (Math.hypot(enemy.x - proj.x, enemy.y - proj.y) <= enemy.radius + proj.radius) {
+          proj.hitEnemyIds.push(enemy.id);
+          proj.pierceLeft -= 1;
+
+          if (owner) {
+            this.damageEnemy(enemy, owner, proj.damage, proj.element, proj.element === 'ice' ? 1.8 : 0);
+
+            // Water Bolt splash wets & splashes damage onto nearby foes
+            if (proj.skillId === 'water_bolt') {
+              const slot = owner.skills.find((s) => s.id === 'water_bolt');
+              const lv = SKILLS.water_bolt.levels[(slot?.level ?? 1) - 1];
+              const splashRadius = lv.radius * this.getPlayerAreaMult(owner, 'water');
+              const splashDmg = Math.max(4, Math.round(proj.damage * 0.45));
+              for (const near of this.enemies) {
+                if (near.id !== enemy.id && near.hp > 0) {
+                  if (Math.hypot(near.x - enemy.x, near.y - enemy.y) <= splashRadius) {
+                    near.wetTimer = Math.max(near.wetTimer, 4.2);
+                    near.slowTimer = Math.max(near.slowTimer, 1.1);
+                    near.hp -= splashDmg;
+                    near.hitFlashTicks = 2;
+                    owner.damageDealt += splashDmg;
+                    if (near.hp <= 0) {
+                      this.handleEnemyKilled(near, owner);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          if (proj.pierceLeft <= 0) break;
+        }
+      }
+
+      if (proj.pierceLeft > 0) {
+        alive.push(proj);
+      }
+    }
+    this.projectiles = alive;
+  }
+
+  private updatePuddles(): void {
+    const alive: PuddleState[] = [];
+    for (const pd of this.puddles) {
+      pd.ttl -= SIM_DT;
+      if (pd.ttl <= 0) continue;
+
+      pd.tickTimer -= SIM_DT;
+      const shouldDamage = pd.tickTimer <= 0;
+      if (shouldDamage) {
+        pd.tickTimer = 0.55;
+      }
+
+      const owner = this.players.get(pd.ownerId);
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0) continue;
+        if (Math.hypot(enemy.x - pd.x, enemy.y - pd.y) <= pd.radius + enemy.radius * 0.5) {
+          enemy.wetTimer = Math.max(enemy.wetTimer, 4.2);
+          enemy.slowTimer = Math.max(enemy.slowTimer, 0.8);
+          if (shouldDamage && owner) {
+            this.damageEnemy(enemy, owner, pd.damagePerTick, 'water', 0);
+          }
+        }
+      }
+      alive.push(pd);
+    }
+    this.puddles = alive;
+  }
+
+  private updateIcicles(): void {
+    const pending: IcicleStrikeState[] = [];
+    for (const ic of this.icicles) {
+      ic.delay -= SIM_DT;
+      if (ic.delay > 0) {
+        pending.push(ic);
+        continue;
+      }
+
+      const owner = this.players.get(ic.ownerId);
+      this.tickEvents.push({
+        type: 'skill_cast',
+        playerId: ic.ownerId,
+        skillId: 'icicle_drop',
+        x: ic.x,
+        y: ic.y,
+        radius: ic.radius,
+      });
+
+      if (owner) {
+        for (const enemy of this.enemies) {
+          if (enemy.hp <= 0) continue;
+          if (Math.hypot(enemy.x - ic.x, enemy.y - ic.y) <= ic.radius + enemy.radius) {
+            this.damageEnemy(enemy, owner, ic.damage, 'ice', 2.2);
+          }
+        }
+      }
+    }
+    this.icicles = pending;
+  }
+
+  private updateOrbitOrbs(): void {
+    this.orbitAngle += SIM_DT * 3.4;
+    // Decay per-enemy orbit hit cooldowns
+    for (const [key, val] of this.orbitHitCooldowns.entries()) {
+      const next = val - SIM_DT;
+      if (next <= 0) this.orbitHitCooldowns.delete(key);
+      else this.orbitHitCooldowns.set(key, next);
+    }
+
+    const orbs: OrbitOrbState[] = [];
+    for (const player of this.players.values()) {
+      if (player.downed) continue;
+      const slot = player.skills.find((s) => s.id === 'aqua_orbit');
+      if (!slot) continue;
+
+      const lv = SKILLS.aqua_orbit.levels[slot.level - 1];
+      const orbitDist = lv.radius * this.getPlayerAreaMult(player, 'water');
+      const damage = Math.round(lv.damage * this.getPlayerPowerMult(player));
+      const speedRatio = lv.speed / 3.4;
+
+      for (let i = 0; i < lv.count; i++) {
+        const angle = this.orbitAngle * speedRatio + (i * Math.PI * 2) / lv.count;
+        const ox = player.x + Math.cos(angle) * orbitDist;
+        const oy = player.y + Math.sin(angle) * orbitDist;
+        const orbRadius = 7;
+
+        orbs.push({ ownerId: player.id, x: ox, y: oy, radius: orbRadius, angle });
+
+        for (const enemy of this.enemies) {
+          if (enemy.hp <= 0) continue;
+          const cdKey = `${player.id}:${enemy.id}`;
+          if (this.orbitHitCooldowns.has(cdKey)) continue;
+
+          if (Math.hypot(enemy.x - ox, enemy.y - oy) <= enemy.radius + orbRadius) {
+            this.orbitHitCooldowns.set(cdKey, lv.cooldown);
+            this.damageEnemy(enemy, player, damage, 'water', 0);
+            // Gentle knockback outward from player
+            const ang = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+            const kb = enemy.isElite ? 3 : 10;
+            enemy.x += Math.cos(ang) * kb;
+            enemy.y += Math.sin(ang) * kb;
+          }
+        }
+      }
+    }
+    this.orbitOrbs = orbs;
+  }
+
+  private updateBeams(): void {
+    this.beams = this.beams.filter((b) => {
+      b.ttl -= SIM_DT;
+      return b.ttl > 0;
+    });
+  }
+
+  private damageEnemy(
+    enemy: EnemyState,
+    attacker: PlayerState,
+    rawDamage: number,
+    element: ElementType,
+    freezeDuration: number,
+  ): void {
+    if (enemy.hp <= 0) return;
+
+    let finalDamage = rawDamage;
+    let isCrit = false;
+    let isShatter = false;
+    let isFreeze = false;
+
+    if (element === 'water') {
+      enemy.wetTimer = Math.max(enemy.wetTimer, 4.2);
+      enemy.slowTimer = Math.max(enemy.slowTimer, 0.9);
+    }
+
+    if (element === 'ice') {
+      enemy.slowTimer = Math.max(enemy.slowTimer, 1.5);
+      const canTriggerCombo = enemy.wetTimer > 0 || enemy.freezeTimer > 0;
+      if (canTriggerCombo) {
+        const bonusMult = attacker.characterId === 'lawine' ? 1.45 : 1.25;
+        finalDamage = Math.round(finalDamage * bonusMult);
+        isCrit = true;
+        isShatter = true;
+
+        if (enemy.freezeTimer <= 0) {
+          isFreeze = true;
+          const dur = enemy.isElite
+            ? Math.min(0.85, (freezeDuration || 1.6) * 0.45)
+            : freezeDuration || 1.8;
+          enemy.freezeTimer = Math.max(enemy.freezeTimer, dur);
+          this.tickEvents.push({ type: 'freeze', x: enemy.x, y: enemy.y });
+        }
+
+        // Shatter splash damage around frozen/wet target!
+        const shatterRadius = 36;
+        const shatterDmg = Math.max(4, Math.round(rawDamage * 0.38));
+        this.tickEvents.push({
+          type: 'shatter',
+          x: enemy.x,
+          y: enemy.y,
+          radius: shatterRadius,
+        });
+        for (const other of this.enemies) {
+          if (other.id !== enemy.id && other.hp > 0) {
+            if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= shatterRadius) {
+              other.hp -= shatterDmg;
+              other.hitFlashTicks = 3;
+              attacker.damageDealt += shatterDmg;
+              if (other.hp <= 0) {
+                this.handleEnemyKilled(other, attacker);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    enemy.hp -= finalDamage;
+    enemy.hitFlashTicks = 3;
+    attacker.damageDealt += finalDamage;
+
+    this.tickEvents.push({
+      type: 'damage',
+      x: enemy.x + this.rng.range(-4, 4),
+      y: enemy.y - enemy.radius - 2,
+      amount: finalDamage,
+      element,
+      isCrit,
+      isShatter,
+      isFreeze,
+    });
+
+    if (enemy.hp <= 0) {
+      this.handleEnemyKilled(enemy, attacker);
+    }
+  }
+
+  private handleEnemyKilled(enemy: EnemyState, killer: PlayerState): void {
+    killer.kills += 1;
+    this.tickEvents.push({
+      type: 'enemy_death',
+      enemyType: enemy.type,
+      x: enemy.x,
+      y: enemy.y,
+      isElite: enemy.isElite,
+    });
+
+    if (enemy.isElite) {
+      // Elite drops 4 rich mana gems + guaranteed healing herb
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2 + 0.4;
+        this.pickups.push({
+          id: this.nextEntityId++,
+          kind: 'xp_large',
+          x: enemy.x + Math.cos(ang) * 14,
+          y: enemy.y + Math.sin(ang) * 14,
+          value: Math.round(enemy.xpValue / 4),
+          magnetTargetId: null,
+        });
+      }
+      this.pickups.push({
+        id: this.nextEntityId++,
+        kind: 'herb',
+        x: enemy.x,
+        y: enemy.y,
+        value: 28,
+        magnetTargetId: null,
+      });
+    } else {
+      this.pickups.push({
+        id: this.nextEntityId++,
+        kind: enemy.xpValue >= 8 ? 'xp_large' : 'xp_small',
+        x: enemy.x,
+        y: enemy.y,
+        value: enemy.xpValue,
+        magnetTargetId: null,
+      });
+      if (this.rng.next() < 0.045) {
+        this.pickups.push({
+          id: this.nextEntityId++,
+          kind: 'herb',
+          x: enemy.x + 6,
+          y: enemy.y,
+          value: 16,
+          magnetTargetId: null,
+        });
+      }
+    }
+  }
+
+  private updateEnemies(stage: StageConfig): void {
+    // Filter out killed enemies first
+    this.enemies = this.enemies.filter((e) => e.hp > 0);
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e.hitFlashTicks > 0) e.hitFlashTicks -= 1;
+      if (e.wetTimer > 0) e.wetTimer = Math.max(0, e.wetTimer - SIM_DT);
+      if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - SIM_DT);
+
+      // Splash wet onto enemies walking near the central fountain rim!
+      for (const wz of stage.waterZones) {
+        if (Math.hypot(e.x - wz.x, e.y - wz.y) <= wz.wetRadius) {
+          e.wetTimer = Math.max(e.wetTimer, 2.8);
+        }
+      }
+
+      if (e.freezeTimer > 0) {
+        e.freezeTimer = Math.max(0, e.freezeTimer - SIM_DT);
+        e.vx = 0;
+        e.vy = 0;
+        continue;
+      }
+
+      e.animPhase += SIM_DT * (e.type === 'mana_bird' ? 8 : 5);
+
+      // Pick closest living player
+      let target: PlayerState | null = null;
+      let bestDist = Infinity;
+      for (const p of alivePlayers) {
+        const d = Math.hypot(p.x - e.x, p.y - e.y);
+        if (d < bestDist) {
+          bestDist = d;
+          target = p;
+        }
+      }
+
+      if (target) {
+        const dx = target.x - e.x;
+        const dy = target.y - e.y;
+        const dist = Math.max(0.001, Math.hypot(dx, dy));
+        const speedMult = e.slowTimer > 0 ? 0.62 : 1.0;
+        e.vx = (dx / dist) * e.speed * speedMult;
+        e.vy = (dy / dist) * e.speed * speedMult;
+        e.x += e.vx * SIM_DT;
+        e.y += e.vy * SIM_DT;
+        if (Math.abs(e.vx) > 1) {
+          e.facing = e.vx >= 0 ? 1 : -1;
+        }
+      }
+
+      // Soft separation between nearby enemies so swarms stay readable
+      for (let j = i + 1; j < this.enemies.length; j++) {
+        const other = this.enemies[j];
+        const dx = other.x - e.x;
+        const dy = other.y - e.y;
+        const minDist = e.radius + other.radius - 1;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > 0.001 && dSq < minDist * minDist) {
+          const d = Math.sqrt(dSq);
+          const push = (minDist - d) * 0.35;
+          const nx = dx / d;
+          const ny = dy / d;
+          e.x -= nx * push;
+          e.y -= ny * push;
+          other.x += nx * push;
+          other.y += ny * push;
+        }
+      }
+
+      this.resolveActorCollisions(e, e.radius, stage);
+
+      // Contact damage against alive players
+      for (const p of alivePlayers) {
+        if (p.invulnTicks > 0) continue;
+        if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + 7) {
+          this.hurtPlayer(p, e.contactDamage);
+        }
+      }
+    }
+  }
+
+  private hurtPlayer(player: PlayerState, amount: number): void {
+    // Check hexagonal defense barrier first!
+    if (player.shieldActive) {
+      const slot = player.skills.find((s) => s.id === 'defense_barrier');
+      const lv = SKILLS.defense_barrier.levels[(slot?.level ?? 1) - 1];
+      player.shieldActive = false;
+      player.shieldCooldown = lv.cooldown * this.getPlayerCooldownMult(player, 'arcane');
+      player.invulnTicks = 24;
+
+      // Shockwave pushback + damage
+      const radius = lv.radius * this.getPlayerAreaMult(player, 'arcane');
+      const dmg = Math.round(lv.damage * this.getPlayerPowerMult(player));
+      for (const enemy of this.enemies) {
+        const d = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+        if (d <= radius) {
+          const ang = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+          enemy.x += Math.cos(ang) * (enemy.isElite ? 12 : 28);
+          enemy.y += Math.sin(ang) * (enemy.isElite ? 12 : 28);
+          this.damageEnemy(enemy, player, dmg, 'arcane', 0);
+        }
+      }
+      this.tickEvents.push({
+        type: 'player_hurt',
+        playerId: player.id,
+        amount: 0,
+        blocked: true,
+        x: player.x,
+        y: player.y,
+      });
+      return;
+    }
+
+    player.hp = Math.max(0, player.hp - amount);
+    player.invulnTicks = 24;
+    player.hurtFlashTicks = 8;
+    this.tickEvents.push({
+      type: 'player_hurt',
+      playerId: player.id,
+      amount,
+      blocked: false,
+      x: player.x,
+      y: player.y,
+    });
+
+    if (player.hp <= 0) {
+      player.downed = true;
+      player.reviveProgress = 0;
+    }
+  }
+
+  private updatePickups(): void {
+    const remaining: PickupState[] = [];
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+
+    for (const pk of this.pickups) {
+      let target: PlayerState | null = null;
+      if (pk.magnetTargetId) {
+        const existing = this.players.get(pk.magnetTargetId);
+        if (existing && !existing.downed) {
+          target = existing;
+        }
+      }
+
+      if (!target) {
+        let bestDist = Infinity;
+        for (const p of alivePlayers) {
+          const d = Math.hypot(p.x - pk.x, p.y - pk.y);
+          if (d <= this.getPlayerMagnetRadius(p) && d < bestDist) {
+            bestDist = d;
+            target = p;
+          }
+        }
+        if (target) {
+          pk.magnetTargetId = target.id;
+        }
+      }
+
+      if (target) {
+        const dx = target.x - pk.x;
+        const dy = target.y - pk.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 11) {
+          this.collectPickup(target, pk);
+          continue;
+        }
+        const pullSpeed = 240;
+        pk.x += (dx / dist) * pullSpeed * SIM_DT;
+        pk.y += (dy / dist) * pullSpeed * SIM_DT;
+      }
+
+      remaining.push(pk);
+    }
+
+    this.pickups = remaining;
+  }
+
+  private collectPickup(player: PlayerState, pk: PickupState): void {
+    this.tickEvents.push({
+      type: 'pickup',
+      playerId: player.id,
+      kind: pk.kind,
+      value: pk.value,
+      x: player.x,
+      y: player.y,
+    });
+
+    if (pk.kind === 'herb') {
+      player.hp = Math.min(player.maxHp, player.hp + pk.value);
+      return;
+    }
+
+    // In 2P co-op, XP crystals grant team XP to all alive players so both grow evenly!
+    const recipients =
+      this.mode === 'coop'
+        ? [...this.players.values()].filter((p) => !p.downed)
+        : [player];
+
+    for (const r of recipients) {
+      r.xp += pk.value;
+      while (r.xp >= r.xpToNext) {
+        r.xp -= r.xpToNext;
+        r.level += 1;
+        r.xpToNext = Math.round(18 + (r.level - 1) * 11 + Math.pow(r.level - 1, 1.35) * 3);
+        r.sp += 1;
+        r.ap += 1;
+        r.hp = Math.min(r.maxHp, r.hp + 8);
+        if (!r.pendingQuickPerks) {
+          r.pendingQuickPerks = this.rollQuickPerks();
+        }
+        this.tickEvents.push({
+          type: 'level_up',
+          playerId: r.id,
+          level: r.level,
+          x: r.x,
+          y: r.y,
+        });
+      }
+    }
+  }
+
+  private rollQuickPerks(): QuickPerkOption[] {
+    return this.rng.shuffle(QUICK_PERK_POOL).slice(0, 3);
+  }
+
+  private applyQuickPerk(player: PlayerState, choice: QuickPerkOption): void {
+    player.quickPerksChosen += 1;
+    if (choice.stat === 'heal') {
+      player.hp = Math.min(player.maxHp, player.hp + choice.value);
+      return;
+    }
+    player.stageBonuses[choice.stat] += choice.value;
+  }
+
+  private resolveActorCollisions(
+    actor: { x: number; y: number },
+    radius: number,
+    stage: StageConfig,
+  ): void {
+    const minX = stage.wallThickness + radius;
+    const maxX = stage.width - stage.wallThickness - radius;
+    const minY = stage.wallThickness + radius;
+    const maxY = stage.height - stage.wallThickness - radius;
+
+    actor.x = Math.max(minX, Math.min(maxX, actor.x));
+    actor.y = Math.max(minY, Math.min(maxY, actor.y));
+
+    for (const obs of stage.obstacles) {
+      this.pushOutOfObstacle(actor, radius, obs);
+    }
+
+    actor.x = Math.max(minX, Math.min(maxX, actor.x));
+    actor.y = Math.max(minY, Math.min(maxY, actor.y));
+  }
+
+  private pushOutOfObstacle(
+    actor: { x: number; y: number },
+    radius: number,
+    obs: ObstacleDef,
+  ): void {
+    if (obs.shape === 'circle' && obs.r) {
+      const dx = actor.x - obs.x;
+      const dy = actor.y - obs.y;
+      const minDist = obs.r + radius;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < minDist * minDist) {
+        const d = Math.max(0.001, Math.sqrt(dSq));
+        actor.x = obs.x + (dx / d) * minDist;
+        actor.y = obs.y + (dy / d) * minDist;
+      }
+      return;
+    }
+
+    if (obs.shape === 'rect' && obs.w && obs.h) {
+      const halfW = obs.w / 2;
+      const halfH = obs.h / 2;
+      const closestX = Math.max(obs.x - halfW, Math.min(obs.x + halfW, actor.x));
+      const closestY = Math.max(obs.y - halfH, Math.min(obs.y + halfH, actor.y));
+      const dx = actor.x - closestX;
+      const dy = actor.y - closestY;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < radius * radius) {
+        if (dSq > 0.0001) {
+          const d = Math.sqrt(dSq);
+          actor.x = closestX + (dx / d) * radius;
+          actor.y = closestY + (dy / d) * radius;
+        } else {
+          // Inside rect center fallback: push along shallowest axis
+          const penX = halfW - Math.abs(actor.x - obs.x);
+          const penY = halfH - Math.abs(actor.y - obs.y);
+          if (penX < penY) {
+            actor.x = obs.x + (actor.x >= obs.x ? halfW + radius : -halfW - radius);
+          } else {
+            actor.y = obs.y + (actor.y >= obs.y ? halfH + radius : -halfH - radius);
+          }
+        }
+      }
+    }
+  }
+
+  private findNearestEnemies(x: number, y: number, count: number, maxRange: number): EnemyState[] {
+    const scored: Array<{ enemy: EnemyState; dist: number }> = [];
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d <= maxRange) {
+        scored.push({ enemy: e, dist: d });
+      }
+    }
+    scored.sort((a, b) => a.dist - b.dist);
+    return scored.slice(0, count).map((s) => s.enemy);
+  }
+
+  private getActiveHint(stage: StageConfig): string | null {
+    if (!stage.tutorialHints) return null;
+    for (const h of stage.tutorialHints) {
+      if (this.stageElapsed >= h.startSec && this.stageElapsed < h.endSec) {
+        return h.text;
+      }
+    }
+    return null;
+  }
+
+  public getSnapshot(): RoomSnapshot {
+    const stage = this.getStage();
+    return {
+      tick: this.tick,
+      mode: this.mode,
+      phase: this.phase,
+      stageId: this.stageId,
+      stageElapsed: this.stageElapsed,
+      stageDuration: stage.durationSec,
+      storyEnabled: this.storyEnabled,
+      storyFlags: { ...this.storyFlags },
+      cutscene: this.cutscene
+        ? {
+            ...this.cutscene,
+            votesAdvance: [...this.cutscene.votesAdvance],
+            votesSkip: [...this.cutscene.votesSkip],
+          }
+        : null,
+      players: [...this.players.values()].map((p) => ({
+        ...p,
+        skills: p.skills.map((s) => ({ ...s })),
+        stats: { ...p.stats },
+        stageBonuses: { ...p.stageBonuses },
+        pendingQuickPerks: p.pendingQuickPerks ? p.pendingQuickPerks.map((q) => ({ ...q })) : null,
+      })),
+      enemies: this.enemies.map((e) => ({ ...e })),
+      projectiles: this.projectiles.map((p) => ({ ...p, hitEnemyIds: [...p.hitEnemyIds] })),
+      puddles: this.puddles.map((p) => ({ ...p })),
+      icicles: this.icicles.map((ic) => ({ ...ic })),
+      orbitOrbs: this.orbitOrbs.map((o) => ({ ...o })),
+      beams: this.beams.map((b) => ({ ...b })),
+      pickups: this.pickups.map((pk) => ({ ...pk })),
+      events: [...this.tickEvents],
+      activeBanner: this.activeBanner ? { ...this.activeBanner } : null,
+      activeHint: this.phase === 'PLAYING' ? this.getActiveHint(stage) : null,
+    };
+  }
+}

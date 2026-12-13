@@ -1,0 +1,877 @@
+import { STAGES, INITIAL_STAGE_ID } from '@shared/config/stages.js';
+import type {
+  EnemyState,
+  ObstacleDef,
+  PlayerState,
+  RoomSnapshot,
+  SimEvent,
+} from '@shared/types.js';
+import { PALETTE } from '../art/palette.js';
+import { getSpriteAtlas, type SpriteAtlas } from '../art/sprites.js';
+import { getBakedStageMap, getObstacleSortY } from '../art/tilemap.js';
+
+export const VIEW_W = 480;
+export const VIEW_H = 270;
+
+interface PixelParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  ttl: number;
+  maxTtl: number;
+}
+
+interface RingWaveFx {
+  x: number;
+  y: number;
+  maxRadius: number;
+  color: string;
+  ttl: number;
+  maxTtl: number;
+}
+
+interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  bold: boolean;
+  ttl: number;
+  maxTtl: number;
+}
+
+interface DrawItem {
+  sortY: number;
+  draw: () => void;
+}
+
+/**
+ * Low-resolution (480x270) integer-scaled Canvas 2D pixel renderer.
+ * Consumes authoritative RoomSnapshots + SimEvents and keeps all visual FX
+ * strictly client-side so network bandwidth stays tiny in 2P co-op.
+ */
+export class GameCanvas {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly atlas: SpriteAtlas;
+
+  private camX = 240;
+  private camY = 185;
+  private shakeTimer = 0;
+  private shakeMagnitude = 0;
+  private visualTime = 0;
+  private lastProcessedTick = -1;
+
+  private particles: PixelParticle[] = [];
+  private rings: RingWaveFx[] = [];
+  private texts: FloatingText[] = [];
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.canvas.width = VIEW_W;
+    this.canvas.height = VIEW_H;
+    this.ctx = canvas.getContext('2d')!;
+    this.ctx.imageSmoothingEnabled = false;
+    this.atlas = getSpriteAtlas();
+  }
+
+  public ingestSnapshot(snapshot: RoomSnapshot): void {
+    if (snapshot.tick === this.lastProcessedTick) return;
+    this.lastProcessedTick = snapshot.tick;
+
+    if (snapshot.phase !== 'PLAYING') {
+      this.texts = [];
+      this.rings = [];
+      this.particles = [];
+      return;
+    }
+
+    for (const ev of snapshot.events) {
+      this.handleSimEvent(ev);
+    }
+  }
+
+  private handleSimEvent(ev: SimEvent): void {
+    switch (ev.type) {
+      case 'damage': {
+        const color = ev.isShatter
+          ? '#ffe873'
+          : ev.element === 'ice'
+            ? '#a6ecff'
+            : ev.element === 'water'
+              ? '#59d6ff'
+              : '#fff3c4';
+        const label = ev.isFreeze
+          ? `凍結 ${ev.amount}!`
+          : ev.isShatter
+            ? `碎冰 ${ev.amount}!`
+            : `${ev.amount}`;
+        this.spawnText(ev.x, ev.y, label, color, ev.isCrit || ev.isShatter);
+
+        if (ev.element === 'water') {
+          this.burstParticles(ev.x, ev.y, 4, '#59d6ff', 42, 0.28);
+        } else if (ev.element === 'ice') {
+          this.burstParticles(ev.x, ev.y, 4, '#c4f4ff', 48, 0.28);
+        }
+        break;
+      }
+
+      case 'skill_cast': {
+        if (ev.skillId === 'frost_nova' && ev.radius) {
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: ev.radius,
+            color: '#9ee8ff',
+            ttl: 0.34,
+            maxTtl: 0.34,
+          });
+          this.burstParticles(ev.x, ev.y, 12, '#d9f8ff', 80, 0.36);
+        } else if (ev.skillId === 'icicle_drop' && ev.radius) {
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: ev.radius,
+            color: '#bdf2ff',
+            ttl: 0.28,
+            maxTtl: 0.28,
+          });
+          this.burstParticles(ev.x, ev.y, 14, '#8ad8ff', 95, 0.4);
+          this.triggerShake(0.12, 2);
+        } else if (ev.skillId === 'defense_barrier') {
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: 28,
+            color: '#8ce3ff',
+            ttl: 0.28,
+            maxTtl: 0.28,
+          });
+        }
+        break;
+      }
+
+      case 'freeze': {
+        this.burstParticles(ev.x, ev.y, 7, '#d4f8ff', 50, 0.35);
+        break;
+      }
+
+      case 'shatter': {
+        this.rings.push({
+          x: ev.x,
+          y: ev.y,
+          maxRadius: ev.radius,
+          color: '#d4f8ff',
+          ttl: 0.24,
+          maxTtl: 0.24,
+        });
+        this.burstParticles(ev.x, ev.y, 10, '#8ad8ff', 85, 0.34);
+        this.triggerShake(0.08, 1.5);
+        break;
+      }
+
+      case 'enemy_death': {
+        const count = ev.isElite ? 22 : 7;
+        const color =
+          ev.enemyType === 'slime'
+            ? PALETTE.slimeMid
+            : ev.enemyType === 'mana_bird'
+              ? PALETTE.birdLight
+              : ev.isElite
+                ? PALETTE.eliteGold
+                : PALETTE.golemLight;
+        this.burstParticles(ev.x, ev.y, count, color, ev.isElite ? 95 : 55, ev.isElite ? 0.55 : 0.32);
+        if (ev.isElite) {
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: 56,
+            color: '#ffd966',
+            ttl: 0.42,
+            maxTtl: 0.42,
+          });
+          this.triggerShake(0.25, 3);
+        }
+        break;
+      }
+
+      case 'level_up': {
+        this.rings.push({
+          x: ev.x,
+          y: ev.y,
+          maxRadius: 46,
+          color: '#ffe573',
+          ttl: 0.45,
+          maxTtl: 0.45,
+        });
+        this.burstParticles(ev.x, ev.y, 16, '#ffe573', 75, 0.52);
+        this.spawnText(ev.x, ev.y - 18, `LV UP!`, '#ffe97a', true);
+        break;
+      }
+
+      case 'player_hurt': {
+        if (ev.blocked) {
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: 48,
+            color: '#88e3ff',
+            ttl: 0.32,
+            maxTtl: 0.32,
+          });
+          this.spawnText(ev.x, ev.y - 16, '結界格擋!', '#8be6ff', true);
+        } else {
+          this.burstParticles(ev.x, ev.y, 8, '#ff6b7b', 65, 0.3);
+          this.spawnText(ev.x, ev.y - 14, `-${ev.amount}`, '#ff6b7b', true);
+          this.triggerShake(0.16, 2.5);
+        }
+        break;
+      }
+
+      case 'pickup': {
+        if (ev.kind === 'herb') {
+          this.burstParticles(ev.x, ev.y, 8, PALETTE.herbGreen, 45, 0.35);
+          this.spawnText(ev.x, ev.y - 14, `+${ev.value} HP`, '#6eff9c', true);
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  private triggerShake(duration: number, magnitude: number): void {
+    this.shakeTimer = Math.max(this.shakeTimer, duration);
+    this.shakeMagnitude = Math.max(this.shakeMagnitude, magnitude);
+  }
+
+  private burstParticles(
+    x: number,
+    y: number,
+    count: number,
+    color: string,
+    maxSpeed: number,
+    life: number,
+  ): void {
+    if (this.particles.length > 260) return;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+      const spd = maxSpeed * (0.4 + Math.random() * 0.6);
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: Math.random() < 0.35 ? 3 : 2,
+        color,
+        ttl: life * (0.7 + Math.random() * 0.35),
+        maxTtl: life,
+      });
+    }
+  }
+
+  private spawnText(x: number, y: number, text: string, color: string, bold: boolean): void {
+    if (this.texts.length > 48) {
+      this.texts.shift();
+    }
+    this.texts.push({
+      x,
+      y,
+      vy: -24,
+      text,
+      color,
+      bold,
+      ttl: bold ? 0.85 : 0.62,
+      maxTtl: bold ? 0.85 : 0.62,
+    });
+  }
+
+  public render(snapshot: RoomSnapshot | null, localPlayerId: string, dtSec: number): void {
+    this.visualTime += dtSec;
+    this.updateClientFx(dtSec);
+
+    const stage = STAGES[snapshot?.stageId ?? INITIAL_STAGE_ID] ?? STAGES[INITIAL_STAGE_ID];
+    const baked = getBakedStageMap(stage);
+
+    // Camera target: track local player in battle, or center on fountain in menus
+    const localPlayer = snapshot?.players.find((p) => p.id === localPlayerId) ?? snapshot?.players[0];
+    let targetCamX = stage.width / 2 - VIEW_W / 2;
+    let targetCamY = stage.height / 2 - VIEW_H / 2;
+
+    if (snapshot && snapshot.phase === 'PLAYING' && localPlayer) {
+      targetCamX = localPlayer.x - VIEW_W / 2;
+      targetCamY = localPlayer.y - VIEW_H / 2;
+    } else {
+      // Gentle scenic drift around central courtyard fountain in lobby/cutscene/prep
+      targetCamX += Math.sin(this.visualTime * 0.25) * 28;
+      targetCamY += Math.cos(this.visualTime * 0.2) * 18;
+    }
+
+    targetCamX = Math.max(0, Math.min(stage.width - VIEW_W, targetCamX));
+    targetCamY = Math.max(0, Math.min(stage.height - VIEW_H, targetCamY));
+
+    const lerp = Math.min(1, dtSec * 9);
+    this.camX += (targetCamX - this.camX) * lerp;
+    this.camY += (targetCamY - this.camY) * lerp;
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (this.shakeTimer > 0) {
+      shakeX = Math.round((Math.random() - 0.5) * 2 * this.shakeMagnitude);
+      shakeY = Math.round((Math.random() - 0.5) * 2 * this.shakeMagnitude);
+    }
+
+    const ox = -Math.round(this.camX) + shakeX;
+    const oy = -Math.round(this.camY) + shakeY;
+
+    const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#151421';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // 1. Pre-baked courtyard ground & walls
+    ctx.drawImage(baked.floorCanvas, 0, 0);
+
+    // 2. Shimmering Academy Exam Magic Barrier along inner perimeter
+    this.drawMagicBarrierPerimeter(ctx, stage.width, stage.height, stage.wallThickness);
+
+    // 3. Fountain water source pulse ring
+    for (const wz of stage.waterZones) {
+      this.drawWaterZonePulse(ctx, wz.x, wz.y, wz.buffRadius, wz.wetRadius);
+    }
+
+    // 4. Water puddles (ground layer)
+    if (snapshot) {
+      for (const pd of snapshot.puddles) {
+        this.drawPuddle(ctx, pd.x, pd.y, pd.radius, pd.ttl / pd.maxTtl);
+      }
+
+      // Icicle drop warning runes
+      for (const ic of snapshot.icicles) {
+        this.drawIcicleWarning(ctx, ic.x, ic.y, ic.radius, 1 - ic.delay / ic.maxDelay);
+      }
+
+      // Pickups (bobbing crystals & herbs)
+      for (const pk of snapshot.pickups) {
+        const sprite = this.atlas.pickups[pk.kind];
+        const bob = Math.round(Math.sin(this.visualTime * 5 + pk.id) * 1.5);
+        ctx.fillStyle = PALETTE.shadow;
+        ctx.fillRect(Math.round(pk.x - 3), Math.round(pk.y + 3), 6, 2);
+        ctx.drawImage(
+          sprite,
+          Math.round(pk.x - sprite.width / 2),
+          Math.round(pk.y - sprite.height / 2 + bob),
+        );
+      }
+    }
+
+    // 5. Y-sorted entities: obstacles, fountain, players, enemies
+    const drawList: DrawItem[] = [];
+
+    for (const obs of stage.obstacles) {
+      drawList.push({
+        sortY: getObstacleSortY(obs),
+        draw: () => this.drawObstacle(ctx, obs, baked),
+      });
+    }
+
+    if (snapshot && (snapshot.phase === 'PLAYING' || snapshot.phase === 'CUTSCENE')) {
+      for (const enemy of snapshot.enemies) {
+        drawList.push({
+          sortY: enemy.y + enemy.radius * 0.5,
+          draw: () => this.drawEnemy(ctx, enemy),
+        });
+      }
+
+      for (const player of snapshot.players) {
+        drawList.push({
+          sortY: player.y + 8,
+          draw: () => this.drawPlayer(ctx, player),
+        });
+      }
+    }
+
+    drawList.sort((a, b) => a.sortY - b.sortY);
+    for (const item of drawList) {
+      item.draw();
+    }
+
+    // 6. Combat projectiles, orbits, Zoltraak beams, falling icicles
+    if (snapshot && snapshot.phase === 'PLAYING') {
+      this.drawBeams(ctx, snapshot);
+      this.drawOrbitOrbs(ctx, snapshot);
+      this.drawProjectiles(ctx, snapshot);
+      this.drawFallingIcicles(ctx, snapshot);
+    }
+
+    // 7. Ring FX, pixel particles, floating damage numbers
+    this.drawRings(ctx);
+    this.drawParticles(ctx);
+    this.drawFloatingTexts(ctx);
+
+    ctx.restore();
+
+    // Subtle dusk vignette for Stage 1-EX
+    if (stage.theme === 'courtyard_dusk') {
+      ctx.fillStyle = 'rgba(28, 12, 46, 0.16)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
+  }
+
+  private updateClientFx(dtSec: number): void {
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dtSec);
+    }
+
+    const nextParticles: PixelParticle[] = [];
+    for (const p of this.particles) {
+      p.ttl -= dtSec;
+      if (p.ttl <= 0) continue;
+      p.x += p.vx * dtSec;
+      p.y += p.vy * dtSec;
+      p.vx *= 0.92;
+      p.vy *= 0.92;
+      nextParticles.push(p);
+    }
+    this.particles = nextParticles;
+
+    this.rings = this.rings.filter((r) => {
+      r.ttl -= dtSec;
+      return r.ttl > 0;
+    });
+
+    this.texts = this.texts.filter((t) => {
+      t.ttl -= dtSec;
+      t.y += t.vy * dtSec;
+      t.vy *= 0.94;
+      return t.ttl > 0;
+    });
+  }
+
+  private drawMagicBarrierPerimeter(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    wall: number,
+  ): void {
+    const pulse = 0.28 + Math.sin(this.visualTime * 3) * 0.12;
+    ctx.strokeStyle = `rgba(92, 214, 255, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -Math.floor(this.visualTime * 16);
+    ctx.strokeRect(wall + 1.5, wall + 1.5, w - wall * 2 - 3, h - wall * 2 - 3);
+    ctx.setLineDash([]);
+  }
+
+  private drawWaterZonePulse(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    buffR: number,
+    wetR: number,
+  ): void {
+    const pulse = 0.16 + Math.sin(this.visualTime * 2.4) * 0.06;
+    ctx.strokeStyle = `rgba(74, 210, 255, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, buffR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner shallow splash rim
+    ctx.strokeStyle = `rgba(148, 238, 255, ${(pulse + 0.08).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, wetR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  private drawObstacle(
+    ctx: CanvasRenderingContext2D,
+    obs: ObstacleDef,
+    baked: ReturnType<typeof getBakedStageMap>,
+  ): void {
+    if (obs.kind === 'fountain') {
+      const frameIdx = Math.floor(this.visualTime * 4) % 3;
+      const sprite = baked.fountainFrames[frameIdx];
+      ctx.drawImage(sprite, Math.round(obs.x - sprite.width / 2), Math.round(obs.y - sprite.height / 2));
+      return;
+    }
+
+    if (obs.kind === 'pillar') {
+      const sprite = baked.pillarSprite;
+      ctx.drawImage(
+        sprite,
+        Math.round(obs.x - sprite.width / 2),
+        Math.round(obs.y - sprite.height / 2 - 4),
+      );
+      return;
+    }
+
+    const sprite = baked.crateSprite;
+    ctx.drawImage(
+      sprite,
+      Math.round(obs.x - sprite.width / 2),
+      Math.round(obs.y - sprite.height / 2 - 2),
+    );
+  }
+
+  private drawPuddle(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    lifeRatio: number,
+  ): void {
+    const alpha = Math.min(1, lifeRatio * 3) * 0.58;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = PALETTE.waterDeep;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y), radius, Math.round(radius * 0.78), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.waterMid;
+    ctx.beginPath();
+    ctx.ellipse(
+      Math.round(x),
+      Math.round(y),
+      Math.max(4, radius - 4),
+      Math.max(3, Math.round((radius - 4) * 0.76)),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+
+    // Animated ripple ring
+    const ripplePhase = (this.visualTime * 1.4 + x * 0.03) % 1;
+    const rr = Math.max(4, Math.round(radius * ripplePhase));
+    ctx.strokeStyle = PALETTE.waterBright;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y), rr, Math.round(rr * 0.76), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawIcicleWarning(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    progress: number,
+  ): void {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(154, 232, 255, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y), radius, Math.round(radius * 0.72), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const inner = Math.max(2, Math.round(radius * progress));
+    ctx.fillStyle = 'rgba(148, 228, 255, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y), inner, Math.round(inner * 0.72), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawFallingIcicles(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    for (const ic of snapshot.icicles) {
+      const progress = 1 - ic.delay / ic.maxDelay;
+      if (progress < 0.35) continue;
+      const dropY = ic.y - (1 - progress) * 95;
+      ctx.save();
+      ctx.fillStyle = PALETTE.outline;
+      ctx.fillRect(Math.round(ic.x - 4), Math.round(dropY - 22), 8, 22);
+      ctx.fillStyle = PALETTE.iceDeep;
+      ctx.fillRect(Math.round(ic.x - 3), Math.round(dropY - 21), 6, 18);
+      ctx.fillStyle = PALETTE.iceBright;
+      ctx.fillRect(Math.round(ic.x - 1), Math.round(dropY - 20), 2, 16);
+      ctx.fillStyle = PALETTE.iceMid;
+      ctx.fillRect(Math.round(ic.x - 2), Math.round(dropY - 4), 4, 4);
+      ctx.restore();
+    }
+  }
+
+  private drawPlayer(ctx: CanvasRenderingContext2D, player: PlayerState): void {
+    const sprites = this.atlas.characters[player.characterId];
+    const isMoving = Math.hypot(player.vx, player.vy) > 4;
+    const frameIdx = isMoving ? ((Math.floor(player.animTime * 9) % 2) + 1) : 0;
+
+    const px = Math.round(player.x);
+    const py = Math.round(player.y);
+
+    // Kanne's active water-source aura at feet
+    if (player.characterId === 'kanne' && player.inWaterSource && !player.downed) {
+      const pulse = 12 + Math.sin(this.visualTime * 6) * 1.5;
+      ctx.strokeStyle = 'rgba(72, 218, 255, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 7, pulse, Math.round(pulse * 0.52), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Ground shadow
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.beginPath();
+    ctx.ellipse(px, py + 8, 7, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Downed revive circle (multiplayer ready!)
+    if (player.downed) {
+      ctx.strokeStyle = '#ff7b8a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      if (player.reviveProgress > 0) {
+        ctx.strokeStyle = '#6eff9c';
+        ctx.beginPath();
+        ctx.arc(px, py, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * player.reviveProgress);
+        ctx.stroke();
+      }
+    }
+
+    const useFlash = player.hurtFlashTicks > 0 && player.hurtFlashTicks % 2 === 1;
+    const img =
+      player.facing >= 0
+        ? useFlash
+          ? sprites.flashRight[frameIdx]
+          : sprites.right[frameIdx]
+        : useFlash
+          ? sprites.flashLeft[frameIdx]
+          : sprites.left[frameIdx];
+
+    ctx.save();
+    if (player.downed) ctx.globalAlpha = 0.55;
+    ctx.drawImage(img, Math.round(px - img.width / 2), Math.round(py - img.height + 9));
+    ctx.restore();
+
+    // Hexagonal Frieren-inspired defense barrier shield!
+    if (player.shieldActive && !player.downed) {
+      this.drawHexShield(ctx, px, py - 2, 14);
+    }
+
+    // Compact overhead HP bar when injured
+    if (player.hp < player.maxHp && !player.downed) {
+      const bw = 18;
+      const ratio = Math.max(0, player.hp / player.maxHp);
+      ctx.fillStyle = '#141320';
+      ctx.fillRect(px - bw / 2 - 1, py + 11, bw + 2, 4);
+      ctx.fillStyle = ratio > 0.35 ? '#4fe07e' : '#ff5e6c';
+      ctx.fillRect(px - bw / 2, py + 12, Math.round(bw * ratio), 2);
+    }
+  }
+
+  private drawHexShield(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+    const rot = this.visualTime * 0.8;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(130, 232, 255, 0.85)';
+    ctx.fillStyle = 'rgba(104, 212, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = rot + (i * Math.PI) / 3;
+      const hx = cx + Math.cos(ang) * r;
+      const hy = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState): void {
+    const set = this.atlas.enemies[enemy.type];
+    const frameIdx = enemy.freezeTimer > 0 ? 0 : Math.floor(enemy.animPhase) % 2;
+    const ex = Math.round(enemy.x);
+    const ey = Math.round(enemy.y);
+
+    // Shadow
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey + enemy.radius - 1, Math.round(enemy.radius * 0.85), 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Elite golden ground aura
+    if (enemy.isElite) {
+      ctx.strokeStyle = 'rgba(255, 198, 72, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + enemy.radius - 1, enemy.radius + 4, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const useFlash = enemy.hitFlashTicks > 0;
+    const img =
+      enemy.facing >= 0
+        ? useFlash
+          ? set.flashRight[frameIdx]
+          : set.right[frameIdx]
+        : useFlash
+          ? set.flashLeft[frameIdx]
+          : set.left[frameIdx];
+
+    ctx.drawImage(img, Math.round(ex - img.width / 2), Math.round(ey - img.height + enemy.radius + 1));
+
+    // Wet droplets indicator
+    if (enemy.wetTimer > 0 && enemy.freezeTimer <= 0) {
+      const dropY = Math.round(Math.sin(this.visualTime * 8 + enemy.id) * 2);
+      ctx.fillStyle = PALETTE.waterBright;
+      ctx.fillRect(ex - enemy.radius - 1, ey - 4 + dropY, 2, 3);
+      ctx.fillStyle = PALETTE.waterMid;
+      ctx.fillRect(ex + enemy.radius, ey - 2 - dropY, 2, 3);
+    }
+
+    // Frozen crystal block overlay!
+    if (enemy.freezeTimer > 0) {
+      const fw = img.width + 2;
+      const fh = img.height + 1;
+      const fx = Math.round(ex - fw / 2);
+      const fy = Math.round(ey - fh + enemy.radius + 2);
+      ctx.fillStyle = 'rgba(142, 232, 255, 0.36)';
+      ctx.fillRect(fx, fy, fw, fh);
+      ctx.strokeStyle = '#d6fbff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1);
+      // Diagonal ice shine
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.fillRect(fx + 2, fy + 2, 3, 1);
+      ctx.fillRect(fx + 2, fy + 3, 1, 2);
+    }
+
+    // Mini HP bar on elites & damaged tougher enemies
+    if (enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
+      const bw = enemy.isElite ? 26 : 14;
+      const ratio = Math.max(0, enemy.hp / enemy.maxHp);
+      const barY = Math.round(ey - img.height + enemy.radius - 4);
+      ctx.fillStyle = '#141320';
+      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, 3);
+      ctx.fillStyle = enemy.isElite ? '#ff5768' : '#ffb84d';
+      ctx.fillRect(ex - bw / 2, barY + 1, Math.max(1, Math.round(bw * ratio)), 1);
+    }
+  }
+
+  private drawProjectiles(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    for (const p of snapshot.projectiles) {
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+      if (p.skillId === 'ice_arrow') {
+        const ang = Math.atan2(p.vy, p.vx);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        // Sharp crystalline pixel ice lance
+        ctx.fillStyle = PALETTE.outline;
+        ctx.fillRect(-8, -3, 16, 6);
+        ctx.fillStyle = PALETTE.iceDeep;
+        ctx.fillRect(-7, -2, 12, 4);
+        ctx.fillStyle = PALETTE.iceMid;
+        ctx.fillRect(-4, -1, 10, 2);
+        ctx.fillStyle = PALETTE.iceBright;
+        ctx.fillRect(2, -1, 5, 2);
+        ctx.restore();
+      } else {
+        // Rounded 16-bit pixel water orb
+        this.drawPixelWaterOrb(ctx, x, y);
+      }
+    }
+  }
+
+  private drawPixelWaterOrb(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    ctx.fillStyle = PALETTE.outline;
+    ctx.fillRect(x - 3, y - 5, 6, 10);
+    ctx.fillRect(x - 5, y - 3, 10, 6);
+    ctx.fillRect(x - 4, y - 4, 8, 8);
+    ctx.fillStyle = PALETTE.waterDeep;
+    ctx.fillRect(x - 3, y - 4, 6, 8);
+    ctx.fillRect(x - 4, y - 3, 8, 6);
+    ctx.fillStyle = PALETTE.waterMid;
+    ctx.fillRect(x - 2, y - 3, 4, 6);
+    ctx.fillRect(x - 3, y - 2, 6, 4);
+    ctx.fillStyle = PALETTE.waterBright;
+    ctx.fillRect(x - 2, y - 2, 2, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 2, y - 2, 1, 1);
+  }
+
+  private drawOrbitOrbs(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    for (const orb of snapshot.orbitOrbs) {
+      this.drawPixelWaterOrb(ctx, Math.round(orb.x), Math.round(orb.y));
+    }
+  }
+
+  private drawBeams(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    for (const b of snapshot.beams) {
+      const alpha = Math.max(0, b.ttl / b.maxTtl);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = PALETTE.arcaneGold;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = PALETTE.arcaneWhite;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawRings(ctx: CanvasRenderingContext2D): void {
+    for (const r of this.rings) {
+      const progress = 1 - r.ttl / r.maxTtl;
+      const curR = Math.max(3, r.maxRadius * progress);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - progress);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(Math.round(r.x), Math.round(r.y), curR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawParticles(ctx: CanvasRenderingContext2D): void {
+    for (const p of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.ttl / p.maxTtl);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      ctx.restore();
+    }
+  }
+
+  private drawFloatingTexts(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = 'center';
+    for (const t of this.texts) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (t.ttl / t.maxTtl) * 1.4);
+      ctx.font = t.bold ? 'bold 9px monospace' : '8px monospace';
+      const tx = Math.round(t.x);
+      const ty = Math.round(t.y);
+      ctx.fillStyle = '#141320';
+      ctx.fillText(t.text, tx + 1, ty + 1);
+      ctx.fillText(t.text, tx - 1, ty);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, tx, ty);
+      ctx.restore();
+    }
+  }
+}

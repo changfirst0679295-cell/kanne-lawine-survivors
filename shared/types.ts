@@ -1,0 +1,390 @@
+export const SIM_TICK_RATE = 30;
+export const SIM_DT = 1 / SIM_TICK_RATE;
+export const MAX_SKILL_SLOTS = 4;
+export const MAX_SKILL_LEVEL = 5;
+
+export type CharacterId = 'kanne' | 'lawine';
+export type ElementType = 'water' | 'ice' | 'arcane';
+export type RoomMode = 'solo' | 'coop';
+
+export type RoomPhase =
+  | 'LOBBY'
+  | 'CUTSCENE'
+  | 'PLAYING'
+  | 'STAGE_PREP'
+  | 'VICTORY'
+  | 'GAME_OVER';
+
+export type SkillId =
+  | 'water_bolt'
+  | 'spring_puddle'
+  | 'aqua_orbit'
+  | 'ice_arrow'
+  | 'frost_nova'
+  | 'icicle_drop'
+  | 'zoltraak'
+  | 'defense_barrier';
+
+export type StatId =
+  | 'power'
+  | 'haste'
+  | 'area'
+  | 'speed'
+  | 'vitality'
+  | 'magnet';
+
+export type EnemyType =
+  | 'slime'
+  | 'wood_golem'
+  | 'mana_bird'
+  | 'elite_golem';
+
+export type PortraitMood = 'neutral' | 'angry' | 'flustered' | 'smile';
+
+export interface CharacterConfig {
+  id: CharacterId;
+  name: string;
+  enName: string;
+  title: string;
+  element: ElementType;
+  startingSkill: SkillId;
+  passiveName: string;
+  passiveDesc: string;
+  baseHp: number;
+  baseSpeed: number;
+  accentColor: string;
+}
+
+export interface SkillLevelStats {
+  damage: number;
+  cooldown: number; // seconds
+  count: number;
+  radius: number;
+  pierce: number;
+  duration: number; // seconds (for puddles / freeze / orbits)
+  speed: number;
+  summary: string;
+}
+
+export interface SkillConfig {
+  id: SkillId;
+  name: string;
+  subtitle: string;
+  owner: CharacterId | 'shared';
+  element: ElementType;
+  description: string;
+  iconKey: string;
+  levels: [
+    SkillLevelStats,
+    SkillLevelStats,
+    SkillLevelStats,
+    SkillLevelStats,
+    SkillLevelStats,
+  ];
+}
+
+export interface StatConfig {
+  id: StatId;
+  name: string;
+  shortDesc: string;
+  perRankLabel: string;
+  maxRank: number;
+}
+
+export interface QuickPerkOption {
+  id: string;
+  name: string;
+  desc: string;
+  stat: 'powerPct' | 'hastePct' | 'speedPct' | 'areaPct' | 'magnetPct' | 'heal';
+  value: number;
+}
+
+export interface ObstacleDef {
+  id: string;
+  kind: 'fountain' | 'pillar' | 'crate';
+  shape: 'circle' | 'rect';
+  x: number;
+  y: number;
+  r?: number;
+  w?: number;
+  h?: number;
+}
+
+export interface WaterZoneDef {
+  id: string;
+  x: number;
+  y: number;
+  buffRadius: number; // Grants water source buff to Kanne
+  wetRadius: number;  // Applies wet to enemies stepping near splash rim
+}
+
+export interface WaveSegmentDef {
+  startSec: number;
+  endSec: number;
+  spawnInterval: number; // seconds between spawns
+  maxEnemies: number;
+  weights: Partial<Record<EnemyType, number>>;
+  bannerTitle?: string;
+  bannerSubtitle?: string;
+  spawnEliteAtSec?: number;
+}
+
+export interface StageConfig {
+  id: string;
+  index: number;
+  name: string;
+  subtitle: string;
+  theme: 'courtyard_day' | 'courtyard_dusk';
+  durationSec: number;
+  width: number;
+  height: number;
+  wallThickness: number;
+  spawns: Array<{ x: number; y: number }>;
+  obstacles: ObstacleDef[];
+  waterZones: WaterZoneDef[];
+  waves: WaveSegmentDef[];
+  introCutsceneId?: string;
+  clearCutsceneId?: string;
+  nextStageId: string | null;
+  tutorialHints?: Array<{
+    startSec: number;
+    endSec: number;
+    text: string;
+  }>;
+}
+
+export interface CutsceneChoice {
+  id: string;
+  label: string;
+  nextNodeId: string;
+  setFlags?: Record<string, string | boolean>;
+}
+
+export interface CutsceneNode {
+  id: string;
+  speaker: CharacterId | 'narrator';
+  speakerName: string;
+  leftMood?: PortraitMood;
+  rightMood?: PortraitMood;
+  activeSide?: 'left' | 'right' | 'none';
+  text: string;
+  nextNodeId?: string | null;
+  choices?: CutsceneChoice[];
+}
+
+export interface CutsceneScript {
+  id: string;
+  title: string;
+  startNodeId: string;
+  nodes: Record<string, CutsceneNode>;
+}
+
+export interface PlayerSkillSlot {
+  id: SkillId;
+  level: number;
+  cooldown: number;
+}
+
+export interface StageQuickBonuses {
+  powerPct: number;
+  hastePct: number;
+  speedPct: number;
+  areaPct: number;
+  magnetPct: number;
+}
+
+export interface PlayerState {
+  id: string;
+  name: string;
+  characterId: CharacterId;
+  ready: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: -1 | 1;
+  animTime: number;
+  hp: number;
+  maxHp: number;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  sp: number;
+  ap: number;
+  inWaterSource: boolean;
+  invulnTicks: number;
+  hurtFlashTicks: number;
+  shieldActive: boolean;
+  shieldCooldown: number;
+  downed: boolean;
+  reviveProgress: number;
+  skills: PlayerSkillSlot[];
+  stats: Record<StatId, number>;
+  pendingQuickPerks: QuickPerkOption[] | null;
+  stageBonuses: StageQuickBonuses;
+  kills: number;
+  damageDealt: number;
+  quickPerksChosen: number;
+}
+
+export interface EnemyState {
+  id: number;
+  type: EnemyType;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  contactDamage: number;
+  xpValue: number;
+  isElite: boolean;
+  facing: -1 | 1;
+  animPhase: number;
+  wetTimer: number;    // seconds remaining of Wet status
+  freezeTimer: number; // seconds remaining of Freeze status
+  slowTimer: number;   // seconds remaining of Slow status
+  hitFlashTicks: number;
+}
+
+export interface ProjectileState {
+  id: number;
+  ownerId: string;
+  skillId: SkillId;
+  element: ElementType;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  pierceLeft: number;
+  hitEnemyIds: number[];
+  ttl: number;
+}
+
+export interface PuddleState {
+  id: number;
+  ownerId: string;
+  x: number;
+  y: number;
+  radius: number;
+  damagePerTick: number;
+  tickTimer: number;
+  ttl: number;
+  maxTtl: number;
+}
+
+export interface IcicleStrikeState {
+  id: number;
+  ownerId: string;
+  x: number;
+  y: number;
+  radius: number;
+  damage: number;
+  delay: number;
+  maxDelay: number;
+}
+
+export interface OrbitOrbState {
+  ownerId: string;
+  x: number;
+  y: number;
+  radius: number;
+  angle: number;
+}
+
+export interface BeamEffectState {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  ttl: number;
+  maxTtl: number;
+}
+
+export interface PickupState {
+  id: number;
+  kind: 'xp_small' | 'xp_large' | 'herb';
+  x: number;
+  y: number;
+  value: number;
+  magnetTargetId: string | null;
+}
+
+export interface CutsceneRuntimeState {
+  scriptId: string;
+  nodeId: string;
+  targetPhaseAfter: 'PLAYING' | 'STAGE_PREP' | 'VICTORY';
+  votesAdvance: string[];
+  votesSkip: string[];
+}
+
+export type SimEvent =
+  | {
+      type: 'damage';
+      x: number;
+      y: number;
+      amount: number;
+      element: ElementType;
+      isCrit: boolean;
+      isShatter: boolean;
+      isFreeze: boolean;
+    }
+  | {
+      type: 'skill_cast';
+      playerId: string;
+      skillId: SkillId;
+      x: number;
+      y: number;
+      radius?: number;
+    }
+  | { type: 'freeze'; x: number; y: number }
+  | { type: 'shatter'; x: number; y: number; radius: number }
+  | { type: 'enemy_death'; enemyType: EnemyType; x: number; y: number; isElite: boolean }
+  | { type: 'level_up'; playerId: string; level: number; x: number; y: number }
+  | { type: 'player_hurt'; playerId: string; amount: number; blocked: boolean; x: number; y: number }
+  | { type: 'pickup'; playerId: string; kind: PickupState['kind']; value: number; x: number; y: number }
+  | { type: 'wave_banner'; title: string; subtitle: string }
+  | { type: 'stage_clear'; stageId: string };
+
+export interface RoomSnapshot {
+  tick: number;
+  mode: RoomMode;
+  phase: RoomPhase;
+  stageId: string;
+  stageElapsed: number;
+  stageDuration: number;
+  storyEnabled: boolean;
+  storyFlags: Record<string, string | boolean>;
+  cutscene: CutsceneRuntimeState | null;
+  players: PlayerState[];
+  enemies: EnemyState[];
+  projectiles: ProjectileState[];
+  puddles: PuddleState[];
+  icicles: IcicleStrikeState[];
+  orbitOrbs: OrbitOrbState[];
+  beams: BeamEffectState[];
+  pickups: PickupState[];
+  events: SimEvent[];
+  activeBanner: { title: string; subtitle: string; ttl: number } | null;
+  activeHint: string | null;
+}
+
+export type ClientCommand =
+  | { type: 'select_character'; characterId: CharacterId }
+  | { type: 'set_story_enabled'; enabled: boolean }
+  | { type: 'start_game' }
+  | { type: 'input'; dx: number; dy: number }
+  | { type: 'pick_quick_perk'; index: 0 | 1 | 2 }
+  | { type: 'cutscene_advance'; choiceId?: string }
+  | { type: 'cutscene_skip' }
+  | { type: 'prep_learn_skill'; skillId: SkillId }
+  | { type: 'prep_upgrade_skill'; skillId: SkillId }
+  | { type: 'prep_allocate_stat'; statId: StatId }
+  | { type: 'prep_ready'; ready: boolean }
+  | { type: 'return_lobby' }
+  | { type: 'restart_run' };
