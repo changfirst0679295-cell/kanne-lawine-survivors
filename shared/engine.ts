@@ -24,12 +24,14 @@ import {
   type ProjectileState,
   type PuddleState,
   type QuickPerkOption,
+  type RiverPathDef,
   type RoomMode,
   type RoomPhase,
   type RoomSnapshot,
   type SimEvent,
   type SkillId,
   type StageConfig,
+  type SupplyCrateState,
 } from './types.js';
 
 interface EnemyTemplate {
@@ -66,6 +68,14 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     xpValue: 8,
     isElite: false,
   },
+  dash_wolf: {
+    radius: 9,
+    maxHp: 34,
+    speed: 49,
+    contactDamage: 12,
+    xpValue: 11,
+    isElite: false,
+  },
   elite_golem: {
     radius: 15,
     maxHp: 210,
@@ -75,6 +85,33 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     isElite: true,
   },
 };
+
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const lenSq = vx * vx + vy * vy;
+  if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+  return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
+}
+
+function distanceToRiver(x: number, y: number, river: RiverPathDef): number {
+  let best = Infinity;
+  for (let i = 0; i < river.points.length - 1; i++) {
+    const a = river.points[i];
+    const b = river.points[i + 1];
+    const d = pointToSegmentDist(x, y, a.x, a.y, b.x, b.y);
+    if (d < best) best = d;
+  }
+  return best;
+}
 
 export interface GameEngineOptions {
   mode: RoomMode;
@@ -114,10 +151,12 @@ export class GameEngine {
   private orbitOrbs: OrbitOrbState[] = [];
   private beams: BeamEffectState[] = [];
   private pickups: PickupState[] = [];
+  private supplyCrates: SupplyCrateState[] = [];
   private tickEvents: SimEvent[] = [];
 
   private nextEntityId = 1;
   private spawnTimer = 0;
+  private supplySpawnTimer = 22;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
@@ -177,6 +216,7 @@ export class GameEngine {
       sp: 0,
       ap: 0,
       inWaterSource: false,
+      rushTimer: 0,
       invulnTicks: 0,
       hurtFlashTicks: 0,
       shieldActive: false,
@@ -298,7 +338,16 @@ export class GameEngine {
           this.cutscene.votesAdvance.push(playerId);
         }
         if (this.cutscene.votesAdvance.length >= this.players.size) {
-          this.advanceCutsceneTo(node.nextNodeId ?? null);
+          let resolvedNext: string | null = node.nextNodeId ?? null;
+          if (node.conditionalNext) {
+            for (const rule of node.conditionalNext) {
+              if (this.storyFlags[rule.flag] === rule.equals) {
+                resolvedNext = rule.nextNodeId;
+                break;
+              }
+            }
+          }
+          this.advanceCutsceneTo(resolvedNext);
         }
         break;
       }
@@ -366,7 +415,18 @@ export class GameEngine {
         if (allReady) {
           const current = this.getStage();
           if (current.nextStageId && STAGES[current.nextStageId]) {
-            this.enterStage(current.nextStageId);
+            const nextStage = STAGES[current.nextStageId];
+            this.stageId = nextStage.id;
+            this.positionPlayersAtSpawns(nextStage);
+            if (
+              this.storyEnabled &&
+              nextStage.introCutsceneId &&
+              CUTSCENES[nextStage.introCutsceneId]
+            ) {
+              this.startCutscene(nextStage.introCutsceneId, 'PLAYING');
+            } else {
+              this.enterStage(nextStage.id);
+            }
           } else {
             this.phase = 'VICTORY';
           }
@@ -475,6 +535,7 @@ export class GameEngine {
     this.phase = 'PLAYING';
     this.stageElapsed = 0;
     this.spawnTimer = 0.35;
+    this.supplySpawnTimer = 22;
     this.currentWaveIndex = -1;
     this.eliteSpawnedWaves.clear();
     this.activeBanner = null;
@@ -485,6 +546,7 @@ export class GameEngine {
       p.ready = false;
       p.downed = false;
       p.reviveProgress = 0;
+      p.rushTimer = 0;
       p.invulnTicks = 30;
       p.pendingQuickPerks = null;
       p.stageBonuses = {
@@ -529,6 +591,7 @@ export class GameEngine {
     this.orbitOrbs = [];
     this.beams = [];
     this.pickups = [];
+    this.supplyCrates = [];
     this.orbitHitCooldowns.clear();
   }
 
@@ -587,8 +650,9 @@ export class GameEngine {
     // 4. Update enemies (status timers, AI targeting, separation, contact damage)
     this.updateEnemies(stage);
 
-    // 5. Update pickups & leveling
+    // 5. Update pickups, supply crates & leveling
     this.updatePickups();
+    this.updateSupplyCrates(stage);
 
     // 6. Check defeat (all players downed)
     const allDowned = this.players.size > 0 && [...this.players.values()].every((p) => p.downed);
@@ -709,8 +773,8 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Meaningful HP scaling for Stage 2+ (EX) and 2P co-op
-    const stageScale = stage.index > 1 ? 1.45 : 1.0;
+    // Meaningful HP scaling across stages (Stage 1: 1.0x, Stage 2: 1.35x, Stage 3: 1.65x)
+    const stageScale = stage.index === 1 ? 1.0 : stage.index === 2 ? 1.35 : 1.65;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
 
@@ -734,7 +798,14 @@ export class GameEngine {
       freezeTimer: 0,
       slowTimer: 0,
       hitFlashTicks: 0,
-      attackCooldown: tpl.isElite ? 1.8 : 3.2,
+      attackCooldown: tpl.isElite ? 2.0 : type === 'dash_wolf' ? this.rng.range(1.8, 3.0) : 3.4,
+      telegraphTimer: 0,
+      telegraphMax: 0,
+      telegraphTargetX: x,
+      telegraphTargetY: y,
+      dashTimer: 0,
+      dashVx: 0,
+      dashVy: 0,
     });
   }
 
@@ -755,12 +826,16 @@ export class GameEngine {
     if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
       mult *= 0.86;
     }
+    if (player.rushTimer > 0) {
+      mult *= 0.82;
+    }
     return mult;
   }
 
   private getPlayerSpeed(player: PlayerState): number {
     const base = CHARACTERS[player.characterId].baseSpeed;
-    return base * (1 + player.stats.speed * 0.06 + player.stageBonuses.speedPct);
+    const rushMult = player.rushTimer > 0 ? 1.18 : 1.0;
+    return base * (1 + player.stats.speed * 0.06 + player.stageBonuses.speedPct) * rushMult;
   }
 
   private getPlayerMagnetRadius(player: PlayerState): number {
@@ -773,6 +848,7 @@ export class GameEngine {
     for (const player of this.players.values()) {
       if (player.invulnTicks > 0) player.invulnTicks -= 1;
       if (player.hurtFlashTicks > 0) player.hurtFlashTicks -= 1;
+      if (player.rushTimer > 0) player.rushTimer = Math.max(0, player.rushTimer - SIM_DT);
 
       if (player.downed) {
         player.vx = 0;
@@ -819,12 +895,20 @@ export class GameEngine {
 
       this.resolveActorCollisions(player, playerRadius, stage);
 
-      // Check natural water source zones or friendly water puddles
+      // Check natural water source zones, flowing river creeks, or friendly water puddles
       let nearWater = false;
       for (const wz of stage.waterZones) {
         if (Math.hypot(player.x - wz.x, player.y - wz.y) <= wz.buffRadius) {
           nearWater = true;
           break;
+        }
+      }
+      if (!nearWater && stage.riverPaths) {
+        for (const rv of stage.riverPaths) {
+          if (distanceToRiver(player.x, player.y, rv) <= rv.halfWidth + rv.buffMargin) {
+            nearWater = true;
+            break;
+          }
         }
       }
       if (!nearWater) {
@@ -1059,10 +1143,10 @@ export class GameEngine {
         continue;
       }
 
-      // Stop if hitting solid pillar/crate (fountain allows projectiles to fly across!)
+      // Stop if hitting solid pillar/tree/boulder (fountain & low crates allow projectiles across)
       let hitWall = false;
       for (const obs of stage.obstacles) {
-        if (obs.kind === 'fountain') continue;
+        if (obs.kind === 'fountain' || obs.kind === 'crate') continue;
         if (obs.shape === 'rect' && obs.w && obs.h) {
           const halfW = obs.w / 2;
           const halfH = obs.h / 2;
@@ -1072,6 +1156,11 @@ export class GameEngine {
             proj.y + proj.radius > obs.y - halfH &&
             proj.y - proj.radius < obs.y + halfH
           ) {
+            hitWall = true;
+            break;
+          }
+        } else if (obs.shape === 'circle' && obs.r) {
+          if (Math.hypot(proj.x - obs.x, proj.y - obs.y) <= obs.r + proj.radius - 2) {
             hitWall = true;
             break;
           }
@@ -1145,10 +1234,10 @@ export class GameEngine {
         continue;
       }
 
-      // Blocked by solid stone pillars, but flies right over the central fountain!
+      // Blocked by solid stone pillars, trees & boulders, but flies right over the central fountain & creek!
       let blocked = false;
       for (const obs of stage.obstacles) {
-        if (obs.kind !== 'pillar') continue;
+        if (obs.kind === 'fountain' || obs.kind === 'crate') continue;
         if (obs.shape === 'rect' && obs.w && obs.h) {
           if (
             ep.x + ep.radius > obs.x - obs.w / 2 &&
@@ -1156,6 +1245,11 @@ export class GameEngine {
             ep.y + ep.radius > obs.y - obs.h / 2 &&
             ep.y - ep.radius < obs.y + obs.h / 2
           ) {
+            blocked = true;
+            break;
+          }
+        } else if (obs.shape === 'circle' && obs.r) {
+          if (Math.hypot(ep.x - obs.x, ep.y - obs.y) <= obs.r + ep.radius - 1) {
             blocked = true;
             break;
           }
@@ -1406,14 +1500,7 @@ export class GameEngine {
         magnetTargetId: null,
       });
     } else {
-      this.pickups.push({
-        id: this.nextEntityId++,
-        kind: enemy.xpValue >= 8 ? 'xp_large' : 'xp_small',
-        x: enemy.x,
-        y: enemy.y,
-        value: enemy.xpValue,
-        magnetTargetId: null,
-      });
+      this.spawnOrMergeXpPickup(enemy.x, enemy.y, enemy.xpValue);
       if (this.rng.next() < 0.045) {
         this.pickups.push({
           id: this.nextEntityId++,
@@ -1427,6 +1514,29 @@ export class GameEngine {
     }
   }
 
+  private spawnOrMergeXpPickup(x: number, y: number, value: number): void {
+    // Merge into nearby unmagnetized XP gem so battlefield & network snapshots stay tidy
+    const smallCount = this.pickups.filter((p) => p.kind === 'xp_small' && !p.magnetTargetId).length;
+    const mergeRadius = smallCount > 24 ? 42 : 20;
+    for (const pk of this.pickups) {
+      if ((pk.kind === 'xp_small' || pk.kind === 'xp_large') && !pk.magnetTargetId) {
+        if (Math.hypot(pk.x - x, pk.y - y) <= mergeRadius) {
+          pk.value += value;
+          pk.kind = 'xp_large';
+          return;
+        }
+      }
+    }
+    this.pickups.push({
+      id: this.nextEntityId++,
+      kind: value >= 10 ? 'xp_large' : 'xp_small',
+      x,
+      y,
+      value,
+      magnetTargetId: null,
+    });
+  }
+
   private updateEnemies(stage: StageConfig): void {
     // Filter out killed enemies first
     this.enemies = this.enemies.filter((e) => e.hp > 0);
@@ -1438,21 +1548,30 @@ export class GameEngine {
       if (e.wetTimer > 0) e.wetTimer = Math.max(0, e.wetTimer - SIM_DT);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - SIM_DT);
 
-      // Splash wet onto enemies walking near the central fountain rim!
+      // Splash wet onto enemies walking near the central fountain rim or wading in creek!
       for (const wz of stage.waterZones) {
         if (Math.hypot(e.x - wz.x, e.y - wz.y) <= wz.wetRadius) {
           e.wetTimer = Math.max(e.wetTimer, 2.8);
         }
       }
+      if (stage.riverPaths) {
+        for (const rv of stage.riverPaths) {
+          if (distanceToRiver(e.x, e.y, rv) <= rv.halfWidth + 8) {
+            e.wetTimer = Math.max(e.wetTimer, 3.0);
+          }
+        }
+      }
 
       if (e.freezeTimer > 0) {
         e.freezeTimer = Math.max(0, e.freezeTimer - SIM_DT);
+        e.telegraphTimer = 0;
+        e.dashTimer = 0;
         e.vx = 0;
         e.vy = 0;
         continue;
       }
 
-      e.animPhase += SIM_DT * (e.type === 'mana_bird' ? 8 : 5);
+      e.animPhase += SIM_DT * (e.type === 'mana_bird' || e.type === 'dash_wolf' ? 8 : 5);
 
       // Pick closest living player
       let target: PlayerState | null = null;
@@ -1465,7 +1584,42 @@ export class GameEngine {
         }
       }
 
-      if (target) {
+      if (e.dashTimer > 0) {
+        // Active wolf dash lunge along locked vector!
+        e.dashTimer = Math.max(0, e.dashTimer - SIM_DT);
+        e.vx = e.dashVx;
+        e.vy = e.dashVy;
+        e.x += e.vx * SIM_DT;
+        e.y += e.vy * SIM_DT;
+      } else if (e.telegraphTimer > 0) {
+        // Pausing during clear red telegraph before executing dash or orb shot
+        e.telegraphTimer = Math.max(0, e.telegraphTimer - SIM_DT);
+        e.vx = 0;
+        e.vy = 0;
+        if (e.telegraphTimer <= 0) {
+          const ang = Math.atan2(e.telegraphTargetY - e.y, e.telegraphTargetX - e.x);
+          if (e.type === 'dash_wolf') {
+            const dashSpd = 188;
+            e.dashTimer = 0.42;
+            e.dashVx = Math.cos(ang) * dashSpd;
+            e.dashVy = Math.sin(ang) * dashSpd;
+            e.facing = e.dashVx >= 0 ? 1 : -1;
+          } else {
+            // Elite Golem fires glowing dodgeable crimson rune orb after red telegraph!
+            const orbSpeed = 110;
+            this.enemyProjectiles.push({
+              id: this.nextEntityId++,
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang) * orbSpeed,
+              vy: Math.sin(ang) * orbSpeed,
+              radius: 5,
+              damage: 12,
+              ttl: 3.2,
+            });
+          }
+        }
+      } else if (target) {
         const dx = target.x - e.x;
         const dy = target.y - e.y;
         const dist = Math.max(0.001, Math.hypot(dx, dy));
@@ -1478,22 +1632,38 @@ export class GameEngine {
           e.facing = e.vx >= 0 ? 1 : -1;
         }
 
-        // Anti-camping ranged pressure: Elite Golems (and Stage EX Mana Birds) lob dodgeable rune orbs!
-        if (e.isElite || (stage.index > 1 && e.type === 'mana_bird')) {
+        if (e.type === 'dash_wolf') {
           e.attackCooldown -= SIM_DT;
-          if (e.attackCooldown <= 0 && dist <= 270 && dist >= 46) {
-            e.attackCooldown = e.isElite ? 2.5 : 4.2;
-            const orbSpeed = e.isElite ? 108 : 96;
+          if (e.attackCooldown <= 0 && dist <= 195 && dist >= 55) {
+            e.attackCooldown = 3.5;
+            e.telegraphTimer = 0.55;
+            e.telegraphMax = 0.55;
+            e.telegraphTargetX = target.x;
+            e.telegraphTargetY = target.y;
+          }
+        } else if (e.isElite) {
+          e.attackCooldown -= SIM_DT;
+          if (e.attackCooldown <= 0 && dist <= 280 && dist >= 46) {
+            e.attackCooldown = 2.7;
+            e.telegraphTimer = 0.45;
+            e.telegraphMax = 0.45;
+            e.telegraphTargetX = target.x;
+            e.telegraphTargetY = target.y;
+          }
+        } else if (stage.index > 1 && e.type === 'mana_bird') {
+          e.attackCooldown -= SIM_DT;
+          if (e.attackCooldown <= 0 && dist <= 240 && dist >= 54) {
+            e.attackCooldown = 4.6;
             const ang = Math.atan2(dy, dx);
             this.enemyProjectiles.push({
               id: this.nextEntityId++,
               x: e.x,
               y: e.y,
-              vx: Math.cos(ang) * orbSpeed,
-              vy: Math.sin(ang) * orbSpeed,
-              radius: e.isElite ? 5 : 4,
-              damage: e.isElite ? 12 : 8,
-              ttl: 3.2,
+              vx: Math.cos(ang) * 96,
+              vy: Math.sin(ang) * 96,
+              radius: 4,
+              damage: 8,
+              ttl: 3.0,
             });
           }
         }
@@ -1627,6 +1797,106 @@ export class GameEngine {
     this.pickups = remaining;
   }
 
+  private updateSupplyCrates(stage: StageConfig): void {
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+
+    this.supplySpawnTimer -= SIM_DT;
+    if (this.supplySpawnTimer <= 0 && this.supplyCrates.length < 2) {
+      this.supplySpawnTimer = 26;
+      const pad = stage.wallThickness + 44;
+      let sx = stage.width / 2;
+      let sy = stage.height / 2;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const cx = this.rng.range(pad, stage.width - pad);
+        const cy = this.rng.range(pad, stage.height - pad);
+        let ok = true;
+        for (const obs of stage.obstacles) {
+          const minR = (obs.r ?? Math.max(obs.w ?? 30, obs.h ?? 30) * 0.6) + 26;
+          if (Math.hypot(cx - obs.x, cy - obs.y) < minR) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          for (const p of alivePlayers) {
+            if (Math.hypot(cx - p.x, cy - p.y) < 145) {
+              ok = false;
+              break;
+            }
+          }
+        }
+        if (ok) {
+          sx = cx;
+          sy = cy;
+          break;
+        }
+      }
+      this.supplyCrates.push({
+        id: this.nextEntityId++,
+        x: sx,
+        y: sy,
+        ttl: 18,
+        maxTtl: 18,
+      });
+      this.tickEvents.push({ type: 'supply_spawn', x: sx, y: sy });
+    }
+
+    const remaining: SupplyCrateState[] = [];
+    for (const crate of this.supplyCrates) {
+      crate.ttl -= SIM_DT;
+      if (crate.ttl <= 0) continue;
+
+      let collector: PlayerState | null = null;
+      for (const p of alivePlayers) {
+        if (Math.hypot(p.x - crate.x, p.y - crate.y) <= 22) {
+          collector = p;
+          break;
+        }
+      }
+
+      if (collector) {
+        const recipients = this.mode === 'coop' ? alivePlayers : [collector];
+        for (const r of recipients) {
+          r.hp = Math.min(r.maxHp, r.hp + 18);
+          r.rushTimer = Math.max(r.rushTimer, 5.5);
+          this.grantXp(r, 22);
+        }
+        this.tickEvents.push({
+          type: 'supply_collect',
+          playerId: collector.id,
+          x: crate.x,
+          y: crate.y,
+        });
+        continue;
+      }
+
+      remaining.push(crate);
+    }
+    this.supplyCrates = remaining;
+  }
+
+  private grantXp(r: PlayerState, amount: number): void {
+    r.xp += amount;
+    while (r.xp >= r.xpToNext) {
+      r.xp -= r.xpToNext;
+      r.level += 1;
+      r.xpToNext = Math.round(24 + (r.level - 1) * 14 + Math.pow(r.level - 1, 1.45) * 4);
+      r.sp += 1;
+      r.ap += 1;
+      r.hp = Math.min(r.maxHp, r.hp + 8);
+      if (!r.pendingQuickPerks) {
+        r.pendingQuickPerks = this.rollQuickPerks();
+      }
+      this.tickEvents.push({
+        type: 'level_up',
+        playerId: r.id,
+        level: r.level,
+        x: r.x,
+        y: r.y,
+      });
+    }
+  }
+
   private collectPickup(player: PlayerState, pk: PickupState): void {
     this.tickEvents.push({
       type: 'pickup',
@@ -1649,25 +1919,7 @@ export class GameEngine {
         : [player];
 
     for (const r of recipients) {
-      r.xp += pk.value;
-      while (r.xp >= r.xpToNext) {
-        r.xp -= r.xpToNext;
-        r.level += 1;
-        r.xpToNext = Math.round(24 + (r.level - 1) * 14 + Math.pow(r.level - 1, 1.45) * 4);
-        r.sp += 1;
-        r.ap += 1;
-        r.hp = Math.min(r.maxHp, r.hp + 8);
-        if (!r.pendingQuickPerks) {
-          r.pendingQuickPerks = this.rollQuickPerks();
-        }
-        this.tickEvents.push({
-          type: 'level_up',
-          playerId: r.id,
-          level: r.level,
-          x: r.x,
-          y: r.y,
-        });
-      }
+      this.grantXp(r, pk.value);
     }
   }
 
@@ -1699,7 +1951,7 @@ export class GameEngine {
     actor.y = Math.max(minY, Math.min(maxY, actor.y));
 
     for (const obs of stage.obstacles) {
-      if (isFlying && obs.kind !== 'pillar') continue;
+      if (isFlying && (obs.kind === 'fountain' || obs.kind === 'crate')) continue;
       this.pushOutOfObstacle(actor, radius, obs);
     }
 
@@ -1808,6 +2060,7 @@ export class GameEngine {
       orbitOrbs: this.orbitOrbs.map((o) => ({ ...o })),
       beams: this.beams.map((b) => ({ ...b })),
       pickups: this.pickups.map((pk) => ({ ...pk })),
+      supplyCrates: this.supplyCrates.map((sc) => ({ ...sc })),
       events: [...this.tickEvents],
       activeBanner: this.activeBanner ? { ...this.activeBanner } : null,
       activeHint: this.phase === 'PLAYING' ? this.getActiveHint(stage) : null,

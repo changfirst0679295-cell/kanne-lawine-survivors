@@ -33,6 +33,7 @@ export interface SpriteAtlas {
     xp_small: HTMLCanvasElement;
     xp_large: HTMLCanvasElement;
     herb: HTMLCanvasElement;
+    supply_crate: HTMLCanvasElement;
   };
 }
 
@@ -708,6 +709,52 @@ const BIRD_F2 = [
   '................',
 ];
 
+const WOLF_COLORS: Record<string, string> = {
+  o: PALETTE.outline,
+  d: '#2c3245',
+  m: '#505b78',
+  l: '#8a96b5',
+  w: '#d5ddf0',
+  r: '#ff4f5e',
+  y: '#ffd566',
+};
+
+const WOLF_F1 = [
+  '............oo.oo...',
+  '...........oloolo...',
+  '.ooo......olmmmlo...',
+  'olllo....ommmmmwro..',
+  'ollmmmooommmmmmmyoo.',
+  '.oommmmmmmmmmmmmmmmo',
+  '..oodmmmmmmllmmmmddo',
+  '....ommmmmmmmmmmmoo.',
+  '....odddmmmmmmddoo..',
+  '....omdo..oooo.omdo.',
+  '...omdo.........omdo',
+  '..oodo...........odo',
+  '..ooo.............oo',
+  '....................',
+  '....................',
+];
+
+const WOLF_F2 = [
+  '....................',
+  '............oo.oo...',
+  '..ooo......oloolo...',
+  '.olllo....olmmmlo...',
+  '.ollmmooommmmmmwro..',
+  '..oommmmmmmmmmmmyoo.',
+  '...odmmmmmmllmmmmddo',
+  '....ommmmmmmmmmmmoo.',
+  '....odddmmmmmmddoo..',
+  '.....omdo....omdo...',
+  '......omdo..omdo....',
+  '.......odo..odo.....',
+  '.......oo....oo.....',
+  '....................',
+  '....................',
+];
+
 const ELITE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
   d: PALETTE.eliteDark,
@@ -1053,6 +1100,7 @@ export function getSpriteAtlas(): SpriteAtlas {
       slime: buildEnemySpriteSet([SLIME_F1, SLIME_F2], SLIME_COLORS),
       wood_golem: buildEnemySpriteSet([GOLEM_F1, GOLEM_F2], GOLEM_COLORS),
       mana_bird: buildEnemySpriteSet([BIRD_F1, BIRD_F2], BIRD_COLORS),
+      dash_wolf: buildEnemySpriteSet([WOLF_F1, WOLF_F2], WOLF_COLORS),
       elite_golem: buildEnemySpriteSet([ELITE_F1, ELITE_F2], ELITE_COLORS),
     },
     skillIcons,
@@ -1094,6 +1142,32 @@ export function getSpriteAtlas(): SpriteAtlas {
           '....oo....',
         ],
         pickupColors,
+      ),
+      supply_crate: bakePixelMatrix(
+        [
+          '.oooooooooooo.',
+          'oggyyyyyyyyggo',
+          'ogmmmmmmmmmmgo',
+          'ogmoolllloomgo',
+          'ogmolwwwwlomgo',
+          'oggyyyyyyyyggo',
+          'oooooooooooooo',
+          'ogmmmmggmmmmgo',
+          'ogmmmgyygmmmgo',
+          'ogmmmmggmmmmgo',
+          'ogmmmmmmmmmmgo',
+          'oggyyyyyyyyggo',
+          '.oooooooooooo.',
+          '..............',
+        ],
+        {
+          o: PALETTE.outline,
+          g: '#e8a832',
+          y: '#fff099',
+          m: '#7d4d2c',
+          l: '#4cd4ff',
+          w: '#e8fcff',
+        },
       ),
     },
   };

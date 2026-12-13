@@ -98,11 +98,39 @@ test('tutorial stage lifecycle: story toggle, branching cutscene flags, strict S
   engine.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
   assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 15);
 
-  // Ready -> enters Stage 1-EX
+  // Ready -> enters Stage 2 intro cutscene reading `tutorial_stance === 'bold'`!
   engine.handleCommand('p1', { type: 'prep_ready', ready: true });
   snap = engine.getSnapshot();
+  assert.equal(snap.stageId, 'stage_2_creek_woods');
+  assert.equal(snap.phase, 'CUTSCENE');
+  assert.equal(snap.cutscene?.scriptId, 'intro_creek_woods');
+
+  // Advance w1 -> must conditionally jump to w2_bold based on Stage 1 story flag!
+  engine.handleCommand('p1', { type: 'cutscene_advance' });
+  snap = engine.getSnapshot();
+  assert.equal(snap.cutscene?.nodeId, 'w2_bold');
+
+  // Finish Stage 2 intro -> enters Stage 2 Creek Woods gameplay!
+  engine.handleCommand('p1', { type: 'cutscene_skip' });
+  snap = engine.getSnapshot();
   assert.equal(snap.phase, 'PLAYING');
-  assert.equal(snap.stageId, 'stage_1_ex');
+  assert.equal(snap.stageId, 'stage_2_creek_woods');
+
+  // Run 30s of Stage 2 and verify river water-source buff, supply crate spawn, and dash wolf telegraph!
+  let sawRiverBuff = false;
+  let sawSupplyCrate = false;
+  let sawWolfTelegraph = false;
+  for (let t = 0; t < 30 * SIM_TICK_RATE; t++) {
+    const s = engine.step();
+    if (s.players[0].inWaterSource) sawRiverBuff = true;
+    if (s.supplyCrates.length > 0) sawSupplyCrate = true;
+    if (s.enemies.some((e) => e.type === 'dash_wolf' && e.telegraphTimer > 0)) {
+      sawWolfTelegraph = true;
+    }
+  }
+  assert.equal(sawRiverBuff, true, 'Diagonal creek should grant Kanne water-source buff');
+  assert.equal(sawSupplyCrate, true, 'Supply crate should spawn during stage');
+  assert.equal(sawWolfTelegraph, true, 'Dash wolf should telegraph charge in Stage 2');
 });
 
 test('2P co-op mode enforces 1 Kanne + 1 Lawine and supports cross-player water-ice freeze', () => {

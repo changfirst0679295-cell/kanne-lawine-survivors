@@ -37,6 +37,7 @@ export type EnemyType =
   | 'slime'
   | 'wood_golem'
   | 'mana_bird'
+  | 'dash_wolf'
   | 'elite_golem';
 
 export type PortraitMood = 'neutral' | 'angry' | 'flustered' | 'smile';
@@ -101,7 +102,7 @@ export interface QuickPerkOption {
 
 export interface ObstacleDef {
   id: string;
-  kind: 'fountain' | 'pillar' | 'crate';
+  kind: 'fountain' | 'pillar' | 'crate' | 'tree' | 'boulder';
   shape: 'circle' | 'rect';
   x: number;
   y: number;
@@ -116,6 +117,22 @@ export interface WaterZoneDef {
   y: number;
   buffRadius: number; // Grants water source buff to Kanne
   wetRadius: number;  // Applies wet to enemies stepping near splash rim
+}
+
+export interface RiverBridgeDef {
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  width: number;
+}
+
+export interface RiverPathDef {
+  id: string;
+  points: Array<{ x: number; y: number }>;
+  halfWidth: number;
+  buffMargin: number;
+  bridges: RiverBridgeDef[];
 }
 
 export interface WaveSegmentDef {
@@ -134,7 +151,7 @@ export interface StageConfig {
   index: number;
   name: string;
   subtitle: string;
-  theme: 'courtyard_day' | 'courtyard_dusk';
+  theme: 'courtyard_day' | 'courtyard_dusk' | 'creek_woods_day' | 'creek_woods_dusk';
   durationSec: number;
   width: number;
   height: number;
@@ -142,6 +159,7 @@ export interface StageConfig {
   spawns: Array<{ x: number; y: number }>;
   obstacles: ObstacleDef[];
   waterZones: WaterZoneDef[];
+  riverPaths?: RiverPathDef[];
   waves: WaveSegmentDef[];
   introCutsceneId?: string;
   clearCutsceneId?: string;
@@ -160,6 +178,12 @@ export interface CutsceneChoice {
   setFlags?: Record<string, string | boolean>;
 }
 
+export interface CutsceneConditionalJump {
+  flag: string;
+  equals: string | boolean;
+  nextNodeId: string;
+}
+
 export interface CutsceneNode {
   id: string;
   speaker: CharacterId | 'narrator';
@@ -169,6 +193,7 @@ export interface CutsceneNode {
   activeSide?: 'left' | 'right' | 'none';
   text: string;
   nextNodeId?: string | null;
+  conditionalNext?: CutsceneConditionalJump[];
   choices?: CutsceneChoice[];
 }
 
@@ -212,6 +237,7 @@ export interface PlayerState {
   sp: number;
   ap: number;
   inWaterSource: boolean;
+  rushTimer: number; // Temporary speed + haste surge from supply crates
   invulnTicks: number;
   hurtFlashTicks: number;
   shieldActive: boolean;
@@ -248,6 +274,13 @@ export interface EnemyState {
   slowTimer: number;   // seconds remaining of Slow status
   hitFlashTicks: number;
   attackCooldown: number;
+  telegraphTimer: number;
+  telegraphMax: number;
+  telegraphTargetX: number;
+  telegraphTargetY: number;
+  dashTimer: number;
+  dashVx: number;
+  dashVy: number;
 }
 
 export interface ProjectileState {
@@ -327,6 +360,14 @@ export interface PickupState {
   magnetTargetId: string | null;
 }
 
+export interface SupplyCrateState {
+  id: number;
+  x: number;
+  y: number;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface CutsceneRuntimeState {
   scriptId: string;
   nodeId: string;
@@ -360,6 +401,8 @@ export type SimEvent =
   | { type: 'level_up'; playerId: string; level: number; x: number; y: number }
   | { type: 'player_hurt'; playerId: string; amount: number; blocked: boolean; x: number; y: number }
   | { type: 'pickup'; playerId: string; kind: PickupState['kind']; value: number; x: number; y: number }
+  | { type: 'supply_spawn'; x: number; y: number }
+  | { type: 'supply_collect'; playerId: string; x: number; y: number }
   | { type: 'wave_banner'; title: string; subtitle: string }
   | { type: 'stage_clear'; stageId: string };
 
@@ -382,6 +425,7 @@ export interface RoomSnapshot {
   orbitOrbs: OrbitOrbState[];
   beams: BeamEffectState[];
   pickups: PickupState[];
+  supplyCrates: SupplyCrateState[];
   events: SimEvent[];
   activeBanner: { title: string; subtitle: string; ttl: number } | null;
   activeHint: string | null;

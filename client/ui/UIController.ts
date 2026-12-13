@@ -32,6 +32,7 @@ export class UIController {
   private hudPortrait!: HTMLImageElement;
   private hudCharName!: HTMLElement;
   private hudWaterBadge!: HTMLElement;
+  private hudRushBadge!: HTMLElement;
   private hudStageName!: HTMLElement;
   private hudTimer!: HTMLElement;
   private hudKills!: HTMLElement;
@@ -82,6 +83,7 @@ export class UIController {
               <span class="hud-char-name" id="hud-char-name">康涅</span>
               <span class="hud-lv" id="hud-lv">LV 1</span>
               <span class="hud-water-pill hidden" id="hud-water-badge">💧 水源增幅</span>
+              <span class="hud-rush-pill hidden" id="hud-rush-badge">⚡ 魔力湧動</span>
             </div>
             <div class="bar-track hp-track">
               <div class="bar-fill hp-fill" id="hud-hp-fill"></div>
@@ -131,6 +133,7 @@ export class UIController {
     this.hudCharName = this.hudEl.querySelector('#hud-char-name')!;
     this.hudLvText = this.hudEl.querySelector('#hud-lv')!;
     this.hudWaterBadge = this.hudEl.querySelector('#hud-water-badge')!;
+    this.hudRushBadge = this.hudEl.querySelector('#hud-rush-badge')!;
     this.hudHpFill = this.hudEl.querySelector('#hud-hp-fill')!;
     this.hudHpText = this.hudEl.querySelector('#hud-hp-text')!;
     this.hudXpFill = this.hudEl.querySelector('#hud-xp-fill')!;
@@ -218,6 +221,7 @@ export class UIController {
 
     const showWaterBuff = player.characterId === 'kanne' && player.inWaterSource;
     this.hudWaterBadge.classList.toggle('hidden', !showWaterBuff);
+    this.hudRushBadge.classList.toggle('hidden', player.rushTimer <= 0);
 
     const stage = STAGES[snap.stageId];
     this.hudStageName.textContent = stage ? stage.name : snap.stageId;
@@ -370,9 +374,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 教學關 MVP</div>
+          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校＆後山實習篇</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">從魔法學校起步，一步步鍛鍊邁向「一級魔法使測驗」終點 ｜ 單人免伺服器運行，架構已就緒支援雙人認證連線</p>
+          <p class="game-subtitle">從魔法學校庭院踏入後山溪畔林地，一步步鍛鍊邁向「一級魔法使測驗」終點 ｜ 單人免伺服器運行</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -773,7 +777,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}順利通過魔法學校的基礎與黃昏加時實技課！下一步將邁向後山野外實習、逐步考取魔法使資格，朝著最終的一級魔法使測驗前進。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，再試一次或善用中央噴水池與石柱拉扯吧！`}
+          ${victory ? `${charCfg.name}成功通過「庭院基礎課 → 後山溪畔林地 → 黃昏野外總測驗」！離畢業考核、正式魔法使資格與最終的一級魔法使測驗又近了一大步。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用溪流／噴水池、小地圖補給箱與閃避預警線再試一次吧！`}
         </p>
 
         <div class="end-stats-grid">

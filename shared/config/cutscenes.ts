@@ -1,10 +1,10 @@
 import type { CutsceneScript } from '../types.js';
 
 /**
- * Branching-ready cutscene node graph.
- * Story arc begins firmly in their Magic School student days — slowly training
- * through school drills, graduation & lower-class certifications toward the
- * distant endgame goal of the First-Class Mage Exam.
+ * Branching node-graph cutscene scripts.
+ * Choices set `storyFlags` that actually change later chapter cutscenes via
+ * `conditionalNext`, carrying Kanne & Lawine's slow Magic School growth arc
+ * toward their distant endgame dream: the First-Class Mage Exam.
  */
 export const CUTSCENES: Record<string, CutsceneScript> = {
   intro_academy: {
@@ -67,7 +67,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_tutorial: {
     id: 'clear_tutorial',
-    title: '幕間：基礎實技合格與傍晚補課',
+    title: '幕間 1：庭院演習合格・踏出校門',
     startNodeId: 'c1',
     nodes: {
       c1: {
@@ -77,7 +77,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '呼……呼……太好了！老師的基礎庭院演習終於撐過去了！剛才那隻大木偶倒下時，我都以為魔力要見底了！',
+        text: '呼……呼……太好了！庭院的基礎實技課終於撐過去了！剛才那隻菁英魔偶丟魔彈的時候我差點嚇哭！',
         nextNodeId: 'c2',
       },
       c2: {
@@ -87,17 +87,17 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'neutral',
         activeSide: 'right',
-        text: '別太得意，這還只是學校裡最入門的熱身課而已。離畢業、考取低階資格，再到未來遙遠的一級魔法使測驗，還有很長一段修煉路呢。傍晚還有加時複習課——妳現在感覺怎麼樣？',
+        text: '別太得意，這才只是校內熱身而已。老師剛剛宣布，合格的學生下一節要帶隊去「後山溪畔林地」進行野外實習——那裡可是真的會有野生魔狼的。妳現在感覺怎樣？',
         choices: [
           {
             id: 'bold',
-            label: '「好像抓到一點訣竅了！趁手感正好，再多練一場！」',
+            label: '「有溪流的話我才不怕！正好趁手感正好大顯身手！」',
             nextNodeId: 'c3_bold',
             setFlags: { tutorial_stance: 'bold' },
           },
           {
             id: 'cautious',
-            label: '「其實腳還在發軟……先回教室整理魔力跟術式吧！」',
+            label: '「野生魔狼！？先回整備室好好補魔力跟學新術式吧……」',
             nextNodeId: 'c3_cautious',
             setFlags: { tutorial_stance: 'cautious' },
           },
@@ -110,7 +110,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '哦？難得看妳這麼有幹勁嘛，笨蛋康涅。那就先把剛剛課堂領悟的技能點和基礎屬性配置好，別在傍晚複習課出糗了。',
+        text: '哦？一聽到有溪流口氣就變這麼大嘛，笨蛋康涅。那就先把賺到的 SP 跟 AP 整備好，我等著看妳在後山表現。',
         nextNodeId: 'c4',
       },
       c3_cautious: {
@@ -120,7 +120,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '真是的，膽子還是那麼小……不過剛入門的學徒懂得穩紮穩打倒是沒錯。走吧，先去整備室把新術式跟魔力數值補強。',
+        text: '真是的，膽子還是這麼小……不過出校門前懂得先穩紮穩打倒是沒錯。走吧，先去整備室把術式和屬性配齊。',
         nextNodeId: 'c4',
       },
       c4: {
@@ -130,15 +130,95 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '嗯！到整備室分配好技能點（SP）跟屬性點（AP），準備好就進行傍晚加時練習！',
+        text: '嗯！進整備室配完點數，就出發去「後山溪畔林地」！',
         nextNodeId: null,
       },
     },
   },
 
-  clear_ex: {
-    id: 'clear_ex',
-    title: '幕間：踏出漫長修煉的第一步',
+  intro_creek_woods: {
+    id: 'intro_creek_woods',
+    title: '第二章序幕：魔法學校・後山溪畔林地',
+    startNodeId: 'w1',
+    nodes: {
+      w1: {
+        id: 'w1',
+        speaker: 'kanne',
+        speakerName: '康涅',
+        leftMood: 'smile',
+        rightMood: 'neutral',
+        activeSide: 'left',
+        text: '哇……好清澈的小溪，直接斜穿整片林地耶！跟學校裡小小的噴水池完全不一樣！',
+        conditionalNext: [
+          { flag: 'tutorial_stance', equals: 'bold', nextNodeId: 'w2_bold' },
+          { flag: 'tutorial_stance', equals: 'cautious', nextNodeId: 'w2_cautious' },
+        ],
+        nextNodeId: 'w2_cautious',
+      },
+      w2_bold: {
+        id: 'w2_bold',
+        speaker: 'lawine',
+        speakerName: '拉比涅',
+        leftMood: 'flustered',
+        rightMood: 'angry',
+        activeSide: 'right',
+        text: '剛才在庭院不是誇口說「有溪流就大顯身手」嗎？別只顧著看風景，草叢裡已經有林間魔狼盯上我們了！',
+        nextNodeId: 'w3',
+      },
+      w2_cautious: {
+        id: 'w2_cautious',
+        speaker: 'lawine',
+        speakerName: '拉比涅',
+        leftMood: 'neutral',
+        rightMood: 'smile',
+        activeSide: 'right',
+        text: '幸好剛才有聽話好好整備過。整條溪流都是天然水源，只要把魔物引到溪邊就能佔盡上風——但小心林間魔狼的直線衝鋒！',
+        nextNodeId: 'w3',
+      },
+      w3: {
+        id: 'w3',
+        speaker: 'kanne',
+        speakerName: '康涅',
+        leftMood: 'smile',
+        rightMood: 'neutral',
+        activeSide: 'left',
+        text: '收到！沿著溪岸和大樹拉扯走位，順便搶老師空投的演習補給箱——野外實習開始！',
+        nextNodeId: null,
+      },
+    },
+  },
+
+  clear_creek_woods: {
+    id: 'clear_creek_woods',
+    title: '幕間 2：溪畔生還・日落總測驗前夕',
+    startNodeId: 'm1',
+    nodes: {
+      m1: {
+        id: 'm1',
+        speaker: 'kanne',
+        speakerName: '康涅',
+        leftMood: 'smile',
+        rightMood: 'neutral',
+        activeSide: 'left',
+        text: '魔狼衝過來那瞬間真的超刺激！不過靠著這條溪流邊打邊撤，我好像真的越來越熟練控水了！',
+        nextNodeId: 'm2',
+      },
+      m2: {
+        id: 'm2',
+        speaker: 'lawine',
+        speakerName: '拉比涅',
+        leftMood: 'neutral',
+        rightMood: 'smile',
+        activeSide: 'right',
+        text: '嗯，比起剛進庭院時像樣多了。天色開始轉暗了，黃昏時林地魔物會變得更躁動——回整備室把點數用完，撐過最後這場黃昏總測驗吧。',
+        nextNodeId: null,
+      },
+    },
+  },
+
+  clear_woods_final: {
+    id: 'clear_woods_final',
+    title: '章節結尾：野外實習合格',
     startNodeId: 'e1',
     nodes: {
       e1: {
@@ -148,7 +228,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '傍晚的加時實技課也順利過關了。看來妳總算不像剛入學時那樣只會抱頭亂跑了嘛。',
+        text: '黃昏的野外總測驗也順利合格了。這下連負責考核的老師也挑不出毛病了吧。',
         nextNodeId: 'e2',
       },
       e2: {
@@ -158,7 +238,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '嘿嘿！先從校內實習、考取正式魔法使資格慢慢變強……總有一天，我們一定要一起站上一級魔法使測驗的舞台！（下一章預告：《魔法學校・後山野外實習》，逐步歷練邁向終點！）',
+        text: '嘿嘿！校內演習跟後山實習都過關了！接下來一步步準備畢業考核、考取正式魔法使資格……總有一天，我們一定能一起站上一級魔法使測驗的舞台！',
         nextNodeId: null,
       },
     },

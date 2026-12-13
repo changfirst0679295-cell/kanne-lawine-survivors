@@ -1,15 +1,17 @@
 import { SeededRng } from '@shared/rng.js';
-import type { ObstacleDef, StageConfig } from '@shared/types.js';
+import type { ObstacleDef, RiverPathDef, StageConfig } from '@shared/types.js';
 
 export interface BakedStageMap {
   stageId: string;
   floorCanvas: HTMLCanvasElement;
   pillarSprite: HTMLCanvasElement;
   crateSprite: HTMLCanvasElement;
+  treeSprite: HTMLCanvasElement;
+  boulderSprite: HTMLCanvasElement;
   fountainFrames: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
 }
 
-interface ThemeColors {
+interface CourtyardThemeColors {
   tileA: string;
   tileB: string;
   tileC: string;
@@ -22,7 +24,27 @@ interface ThemeColors {
   wetStone: string;
 }
 
-const THEMES: Record<StageConfig['theme'], ThemeColors> = {
+interface ForestThemeColors {
+  grassA: string;
+  grassB: string;
+  grassC: string;
+  blade: string;
+  dirt: string;
+  flowerA: string;
+  flowerB: string;
+  canopyDark: string;
+  canopyMid: string;
+  canopyLight: string;
+  bankSand: string;
+  waterDeep: string;
+  waterMid: string;
+  waterShallow: string;
+  boulderDark: string;
+  boulderMid: string;
+  boulderLight: string;
+}
+
+const COURTYARD_THEMES: Record<'courtyard_day' | 'courtyard_dusk', CourtyardThemeColors> = {
   courtyard_day: {
     tileA: '#3d4254',
     tileB: '#444a5e',
@@ -49,28 +71,65 @@ const THEMES: Record<StageConfig['theme'], ThemeColors> = {
   },
 };
 
-function bakePillar(theme: ThemeColors): HTMLCanvasElement {
+const FOREST_THEMES: Record<'creek_woods_day' | 'creek_woods_dusk', ForestThemeColors> = {
+  creek_woods_day: {
+    grassA: '#33543d',
+    grassB: '#3b6145',
+    grassC: '#2b4734',
+    blade: '#4c7a56',
+    dirt: '#61503c',
+    flowerA: '#f5e27a',
+    flowerB: '#9ce0ff',
+    canopyDark: '#1c3629',
+    canopyMid: '#2b543b',
+    canopyLight: '#498256',
+    bankSand: '#6e654e',
+    waterDeep: '#1d69a8',
+    waterMid: '#2d93d6',
+    waterShallow: '#68c8f2',
+    boulderDark: '#3f4657',
+    boulderMid: '#636c82',
+    boulderLight: '#8e99b3',
+  },
+  creek_woods_dusk: {
+    grassA: '#333b3f',
+    grassB: '#3c454a',
+    grassC: '#272f36',
+    blade: '#546159',
+    dirt: '#57423a',
+    flowerA: '#ffbe6b',
+    flowerB: '#b99cff',
+    canopyDark: '#1d1c2e',
+    canopyMid: '#31304d',
+    canopyLight: '#594c6b',
+    bankSand: '#594b45',
+    waterDeep: '#1e3c78',
+    waterMid: '#2e62ad',
+    waterShallow: '#6199d9',
+    boulderDark: '#333145',
+    boulderMid: '#54506b',
+    boulderLight: '#837aa1',
+  },
+};
+
+function bakePillar(theme: CourtyardThemeColors): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = 34;
   c.height = 46;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
 
-  // Ground shadow
   ctx.fillStyle = 'rgba(10, 10, 20, 0.42)';
   ctx.fillRect(2, 36, 30, 10);
 
-  // Outline
   ctx.fillStyle = '#161422';
   ctx.fillRect(2, 2, 30, 40);
 
-  // Base pedestal
   ctx.fillStyle = theme.wallFace;
   ctx.fillRect(4, 30, 26, 10);
   ctx.fillStyle = theme.wallTop;
   ctx.fillRect(5, 31, 24, 3);
 
-  // Fluted stone shaft
   ctx.fillStyle = theme.wallTop;
   ctx.fillRect(6, 10, 22, 21);
   ctx.fillStyle = theme.wallTrim;
@@ -81,13 +140,11 @@ function bakePillar(theme: ThemeColors): HTMLCanvasElement {
   ctx.fillRect(20, 11, 2, 19);
   ctx.fillRect(25, 11, 3, 19);
 
-  // Capital cap
   ctx.fillStyle = theme.wallTrim;
   ctx.fillRect(4, 4, 26, 7);
   ctx.fillStyle = '#9aa4bf';
   ctx.fillRect(5, 5, 24, 2);
 
-  // Moss accent pixels
   ctx.fillStyle = theme.moss;
   ctx.fillRect(6, 9, 5, 2);
   ctx.fillRect(22, 34, 5, 3);
@@ -108,7 +165,6 @@ function bakeCrate(): HTMLCanvasElement {
   ctx.fillStyle = '#161422';
   ctx.fillRect(1, 2, 24, 22);
 
-  // Wood planks
   ctx.fillStyle = '#8a5936';
   ctx.fillRect(3, 4, 20, 18);
   ctx.fillStyle = '#ad7549';
@@ -117,7 +173,6 @@ function bakeCrate(): HTMLCanvasElement {
   ctx.fillRect(3, 10, 20, 2);
   ctx.fillRect(3, 16, 20, 2);
 
-  // Diagonal brace & iron bolts
   ctx.fillStyle = '#6e4527';
   for (let i = 0; i < 12; i++) {
     ctx.fillRect(6 + i, 6 + i, 2, 2);
@@ -131,7 +186,90 @@ function bakeCrate(): HTMLCanvasElement {
   return c;
 }
 
-function bakeFountainFrame(frameIndex: number, theme: ThemeColors): HTMLCanvasElement {
+function bakeForestTree(theme: ForestThemeColors): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 40;
+  c.height = 48;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const drawBlob = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color;
+    for (let y = -ry; y <= ry; y++) {
+      for (let x = -rx; x <= rx; x++) {
+        if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) {
+          ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    }
+  };
+
+  // Ground shadow
+  drawBlob(20, 41, 14, 5, 'rgba(10, 14, 18, 0.42)');
+
+  // Sturdy wooden trunk
+  ctx.fillStyle = '#161422';
+  ctx.fillRect(15, 26, 10, 16);
+  ctx.fillStyle = '#694329';
+  ctx.fillRect(16, 27, 8, 14);
+  ctx.fillStyle = '#8f5e3b';
+  ctx.fillRect(17, 27, 3, 13);
+  ctx.fillStyle = '#472c1b';
+  ctx.fillRect(22, 28, 2, 12);
+
+  // Leafy pixel canopy (outline + 3 shaded tiers)
+  drawBlob(20, 18, 17, 14, '#161422');
+  drawBlob(12, 22, 10, 9, '#161422');
+  drawBlob(28, 22, 10, 9, '#161422');
+
+  drawBlob(20, 19, 15, 12, theme.canopyDark);
+  drawBlob(12, 22, 8, 7, theme.canopyDark);
+  drawBlob(28, 22, 8, 7, theme.canopyDark);
+
+  drawBlob(20, 16, 13, 10, theme.canopyMid);
+  drawBlob(13, 19, 7, 6, theme.canopyMid);
+  drawBlob(27, 19, 7, 6, theme.canopyMid);
+
+  // Top sunlit leaf clusters
+  drawBlob(18, 11, 8, 5, theme.canopyLight);
+  drawBlob(24, 14, 5, 4, theme.canopyLight);
+  drawBlob(13, 16, 4, 3, theme.canopyLight);
+
+  return c;
+}
+
+function bakeMossyBoulder(theme: ForestThemeColors): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 34;
+  c.height = 28;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const drawBlob = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color;
+    for (let y = -ry; y <= ry; y++) {
+      for (let x = -rx; x <= rx; x++) {
+        if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) {
+          ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    }
+  };
+
+  drawBlob(17, 22, 14, 5, 'rgba(10, 12, 18, 0.42)');
+  drawBlob(17, 15, 14, 11, '#161422');
+  drawBlob(17, 15, 12, 9, theme.boulderDark);
+  drawBlob(16, 13, 10, 7, theme.boulderMid);
+  drawBlob(14, 10, 6, 4, theme.boulderLight);
+
+  // Moss cap on top-right
+  drawBlob(21, 10, 5, 3, theme.canopyMid);
+  drawBlob(20, 9, 3, 2, theme.canopyLight);
+
+  return c;
+}
+
+function bakeFountainFrame(frameIndex: number, theme: CourtyardThemeColors): HTMLCanvasElement {
   const size = 96;
   const cx = size / 2;
   const cy = size / 2;
@@ -152,19 +290,15 @@ function bakeFountainFrame(frameIndex: number, theme: ThemeColors): HTMLCanvasEl
     }
   };
 
-  // Drop shadow
   drawCircle(44, 'rgba(10, 10, 20, 0.42)', 3);
-  // Outer dark stone rim
   drawCircle(43, '#161422');
   drawCircle(41, theme.wallTrim);
   drawCircle(38, theme.wallTop);
   drawCircle(34, '#1b3552');
 
-  // Deep animated water basin
   drawCircle(33, '#2274b5');
   drawCircle(29, '#2e9ae0');
 
-  // Animated concentric pixel ripples
   const rippleR1 = 14 + frameIndex * 4;
   const rippleR2 = 22 + ((frameIndex + 1) % 3) * 3;
   ctx.fillStyle = '#8ae8ff';
@@ -178,13 +312,11 @@ function bakeFountainFrame(frameIndex: number, theme: ThemeColors): HTMLCanvasEl
     }
   }
 
-  // Center stone pedestal & bubbling water spout
   drawCircle(11, '#161422');
   drawCircle(10, theme.wallTrim);
   drawCircle(7, '#99a5c2');
   drawCircle(4, '#4fd6ff');
 
-  // Animated sparkling spout droplets
   const spoutOffset = frameIndex === 1 ? -2 : frameIndex === 2 ? -1 : 0;
   ctx.fillStyle = '#e8fbff';
   ctx.fillRect(cx - 2, cy - 3 + spoutOffset, 4, 3);
@@ -195,8 +327,7 @@ function bakeFountainFrame(frameIndex: number, theme: ThemeColors): HTMLCanvasEl
   return c;
 }
 
-function bakeFloorCanvas(stage: StageConfig): HTMLCanvasElement {
-  const theme = THEMES[stage.theme];
+function bakeCourtyardFloor(stage: StageConfig, theme: CourtyardThemeColors): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = stage.width;
   canvas.height = stage.height;
@@ -206,23 +337,19 @@ function bakeFloorCanvas(stage: StageConfig): HTMLCanvasElement {
   const rng = new SeededRng(stage.index * 9973 + 42);
   const tile = 16;
 
-  // 1. Stone flagstone tiles
   for (let ty = 0; ty < stage.height; ty += tile) {
     for (let tx = 0; tx < stage.width; tx += tile) {
       const r = rng.next();
       ctx.fillStyle = r < 0.45 ? theme.tileA : r < 0.8 ? theme.tileB : theme.tileC;
       ctx.fillRect(tx, ty, tile, tile);
 
-      // Grout seams
       ctx.fillStyle = theme.grout;
       ctx.fillRect(tx, ty, tile, 1);
       ctx.fillRect(tx, ty, 1, tile);
 
-      // Subtle bevel highlight
       ctx.fillStyle = 'rgba(255,255,255,0.035)';
       ctx.fillRect(tx + 1, ty + 1, tile - 2, 1);
 
-      // Occasional stone chip or mossy crevice
       if (rng.next() < 0.14) {
         ctx.fillStyle = theme.moss;
         ctx.fillRect(tx + rng.int(2, 10), ty + rng.int(2, 10), rng.int(2, 4), 2);
@@ -233,25 +360,21 @@ function bakeFloorCanvas(stage: StageConfig): HTMLCanvasElement {
     }
   }
 
-  // 2. Academy courtyard ceremonial inlaid stone rings around central fountain
   const cx = stage.width / 2;
   const cy = stage.height / 2;
   for (const wz of stage.waterZones) {
-    // Subtle wet flagstone halo around fountain indicating water-source range
     ctx.fillStyle = theme.wetStone;
     ctx.globalAlpha = 0.46;
     const r = wz.buffRadius;
     for (let y = -r; y <= r; y += 2) {
       for (let x = -r; x <= r; x += 2) {
-        const dSq = x * x + y * y;
-        if (dSq <= r * r) {
+        if (x * x + y * y <= r * r) {
           ctx.fillRect(Math.round(wz.x + x), Math.round(wz.y + y), 2, 2);
         }
       }
     }
     ctx.globalAlpha = 1;
 
-    // Decorative pixel ring border
     ctx.fillStyle = theme.ringAccent;
     for (let a = 0; a < 180; a++) {
       const ang = (a / 180) * Math.PI * 2;
@@ -259,12 +382,10 @@ function bakeFloorCanvas(stage: StageConfig): HTMLCanvasElement {
     }
   }
 
-  // Cardinal walkway stone bands leading to central plaza
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
   ctx.fillRect(stage.wallThickness, cy - 22, stage.width - stage.wallThickness * 2, 44);
   ctx.fillRect(cx - 22, stage.wallThickness, 44, stage.height - stage.wallThickness * 2);
 
-  // 3. Thick perimeter stone courtyard walls
   const w = stage.wallThickness;
   ctx.fillStyle = theme.wallFace;
   ctx.fillRect(0, 0, stage.width, w);
@@ -272,7 +393,6 @@ function bakeFloorCanvas(stage: StageConfig): HTMLCanvasElement {
   ctx.fillRect(0, 0, w, stage.height);
   ctx.fillRect(stage.width - w, 0, w, stage.height);
 
-  // Wall top battlements & stone brick blocks
   ctx.fillStyle = theme.wallTop;
   ctx.fillRect(0, 0, stage.width, w - 8);
   ctx.fillRect(0, stage.height - w + 4, stage.width, w - 4);
@@ -289,10 +409,150 @@ function bakeFloorCanvas(stage: StageConfig): HTMLCanvasElement {
     ctx.fillRect(stage.width - w + 8, y + 2, 16, 18);
   }
 
-  // Crisp inner wall outline
   ctx.strokeStyle = '#161422';
   ctx.lineWidth = 2;
   ctx.strokeRect(w - 1, w - 1, stage.width - w * 2 + 2, stage.height - w * 2 + 2);
+
+  return canvas;
+}
+
+function drawRiverBand(
+  ctx: CanvasRenderingContext2D,
+  river: RiverPathDef,
+  width: number,
+  color: string,
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  river.points.forEach((pt, idx) => {
+    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  });
+  ctx.stroke();
+  ctx.restore();
+}
+
+function bakeForestFloor(stage: StageConfig, theme: ForestThemeColors): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const rng = new SeededRng(stage.index * 7919 + 101);
+  const tile = 16;
+
+  // 1. Textured pixel forest grass & wildflowers
+  for (let ty = 0; ty < stage.height; ty += tile) {
+    for (let tx = 0; tx < stage.width; tx += tile) {
+      const r = rng.next();
+      ctx.fillStyle = r < 0.48 ? theme.grassA : r < 0.82 ? theme.grassB : theme.grassC;
+      ctx.fillRect(tx, ty, tile, tile);
+
+      // Tiny pixel grass tufts
+      if (rng.next() < 0.42) {
+        ctx.fillStyle = theme.blade;
+        const bx = tx + rng.int(2, 11);
+        const by = ty + rng.int(3, 12);
+        ctx.fillRect(bx, by, 1, 3);
+        ctx.fillRect(bx + 2, by + 1, 1, 2);
+      }
+
+      // Occasional tiny woodland flowers or dirt pebbles
+      if (rng.next() < 0.06) {
+        ctx.fillStyle = rng.next() < 0.55 ? theme.flowerA : theme.flowerB;
+        ctx.fillRect(tx + rng.int(3, 11), ty + rng.int(3, 11), 2, 2);
+      } else if (rng.next() < 0.08) {
+        ctx.fillStyle = theme.dirt;
+        ctx.fillRect(tx + rng.int(2, 10), ty + rng.int(2, 10), 4, 2);
+      }
+    }
+  }
+
+  // 2. Diagonal flowing creek with sandy bank, shallow cyan edge, deep center & wooden bridges!
+  if (stage.riverPaths) {
+    for (const rv of stage.riverPaths) {
+      // Soft wet-bank halo showing Kanne's water-source corridor
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      drawRiverBand(ctx, rv, (rv.halfWidth + rv.buffMargin) * 2, theme.waterShallow);
+      ctx.restore();
+
+      // Earthy riverbank
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 + 12, theme.bankSand);
+      // Dark crisp water edge
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 + 2, '#173859');
+      // Shallow cyan rim
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 - 2, theme.waterShallow);
+      // Main stream
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 - 12, theme.waterMid);
+      // Deep center channel
+      drawRiverBand(ctx, rv, Math.max(8, rv.halfWidth - 6), theme.waterDeep);
+
+      // Wooden plank footbridges crossing the creek
+      for (const br of rv.bridges) {
+        ctx.save();
+        ctx.translate(br.x, br.y);
+        ctx.rotate(br.angle);
+        const hl = br.length / 2;
+        const hw = br.width / 2;
+        ctx.fillStyle = 'rgba(10, 12, 20, 0.38)';
+        ctx.fillRect(-hl + 2, -hw + 3, br.length, br.width);
+        ctx.fillStyle = '#161422';
+        ctx.fillRect(-hl, -hw, br.length, br.width);
+        ctx.fillStyle = '#875734';
+        ctx.fillRect(-hl + 2, -hw + 2, br.length - 4, br.width - 4);
+        // Individual wooden planks & side rails
+        for (let px = -hl + 4; px < hl - 4; px += 6) {
+          ctx.fillStyle = '#a87045';
+          ctx.fillRect(px, -hw + 3, 4, br.width - 6);
+          ctx.fillStyle = '#4f301a';
+          ctx.fillRect(px + 4, -hw + 3, 2, br.width - 6);
+        }
+        // Top & bottom bridge rails
+        ctx.fillStyle = '#5c381f';
+        ctx.fillRect(-hl + 1, -hw + 1, br.length - 2, 3);
+        ctx.fillRect(-hl + 1, hw - 4, br.length - 2, 3);
+        ctx.restore();
+      }
+    }
+  }
+
+  // 3. Dense organic forest treeline border framing the bounded practice clearing!
+  const w = stage.wallThickness;
+  ctx.fillStyle = theme.canopyDark;
+  ctx.fillRect(0, 0, stage.width, w);
+  ctx.fillRect(0, stage.height - w, stage.width, w);
+  ctx.fillRect(0, 0, w, stage.height);
+  ctx.fillRect(stage.width - w, 0, w, stage.height);
+
+  const drawCanopyTuft = (cx: number, cy: number, r: number) => {
+    ctx.fillStyle = '#161422';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = theme.canopyMid;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = theme.canopyLight;
+    ctx.beginPath();
+    ctx.arc(cx - 3, cy - 3, Math.max(4, r * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  for (let x = 14; x < stage.width; x += 26) {
+    drawCanopyTuft(x, 12 + (x % 7), 15);
+    drawCanopyTuft(x, stage.height - 12 - (x % 7), 15);
+  }
+  for (let y = w; y < stage.height - w; y += 26) {
+    drawCanopyTuft(12 + (y % 6), y, 15);
+    drawCanopyTuft(stage.width - 12 - (y % 6), y, 15);
+  }
 
   return canvas;
 }
@@ -303,16 +563,25 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
   const existing = mapCache.get(stage.id);
   if (existing) return existing;
 
-  const theme = THEMES[stage.theme];
+  const isForest = stage.theme === 'creek_woods_day' || stage.theme === 'creek_woods_dusk';
+  const courtyardTheme =
+    stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
+  const forestTheme =
+    stage.theme === 'creek_woods_dusk' ? FOREST_THEMES.creek_woods_dusk : FOREST_THEMES.creek_woods_day;
+
   const baked: BakedStageMap = {
     stageId: stage.id,
-    floorCanvas: bakeFloorCanvas(stage),
-    pillarSprite: bakePillar(theme),
+    floorCanvas: isForest
+      ? bakeForestFloor(stage, forestTheme)
+      : bakeCourtyardFloor(stage, courtyardTheme),
+    pillarSprite: bakePillar(courtyardTheme),
     crateSprite: bakeCrate(),
+    treeSprite: bakeForestTree(forestTheme),
+    boulderSprite: bakeMossyBoulder(forestTheme),
     fountainFrames: [
-      bakeFountainFrame(0, theme),
-      bakeFountainFrame(1, theme),
-      bakeFountainFrame(2, theme),
+      bakeFountainFrame(0, courtyardTheme),
+      bakeFountainFrame(1, courtyardTheme),
+      bakeFountainFrame(2, courtyardTheme),
     ],
   };
   mapCache.set(stage.id, baked);
@@ -322,6 +591,9 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 export function getObstacleSortY(obs: ObstacleDef): number {
   if (obs.shape === 'rect' && obs.h) {
     return obs.y + obs.h / 2;
+  }
+  if (obs.kind === 'tree') {
+    return obs.y + (obs.r ?? 16) * 0.7;
   }
   return obs.y + (obs.r ?? 0) * 0.4;
 }

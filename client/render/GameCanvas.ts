@@ -3,8 +3,11 @@ import type {
   EnemyState,
   ObstacleDef,
   PlayerState,
+  RiverPathDef,
   RoomSnapshot,
   SimEvent,
+  StageConfig,
+  SupplyCrateState,
 } from '@shared/types.js';
 import { PALETTE } from '../art/palette.js';
 import { getSpriteAtlas, type SpriteAtlas } from '../art/sprites.js';
@@ -240,6 +243,32 @@ export class GameCanvas {
         break;
       }
 
+      case 'supply_spawn': {
+        this.rings.push({
+          x: ev.x,
+          y: ev.y,
+          maxRadius: 42,
+          color: '#ffe573',
+          ttl: 0.55,
+          maxTtl: 0.55,
+        });
+        break;
+      }
+
+      case 'supply_collect': {
+        this.rings.push({
+          x: ev.x,
+          y: ev.y,
+          maxRadius: 52,
+          color: '#ffe573',
+          ttl: 0.45,
+          maxTtl: 0.45,
+        });
+        this.burstParticles(ev.x, ev.y, 18, '#ffe573', 85, 0.5);
+        this.spawnText(ev.x, ev.y - 16, '補給箱! 魔力湧動!', '#ffe97a', true);
+        break;
+      }
+
       default:
         break;
     }
@@ -343,20 +372,33 @@ export class GameCanvas {
     // 2. Shimmering Academy Exam Magic Barrier along inner perimeter
     this.drawMagicBarrierPerimeter(ctx, stage.width, stage.height, stage.wallThickness);
 
-    // 3. Fountain water source pulse ring
+    // 3. Fountain water source pulse ring & animated river creek sparkles
     for (const wz of stage.waterZones) {
       this.drawWaterZonePulse(ctx, wz.x, wz.y, wz.buffRadius, wz.wetRadius);
     }
+    if (stage.riverPaths) {
+      for (const rv of stage.riverPaths) {
+        this.drawRiverFlowFx(ctx, rv);
+      }
+    }
 
-    // 4. Water puddles (ground layer)
+    // 4. Water puddles, icicle warnings, enemy telegraphs, pickups & supply crates
     if (snapshot) {
       for (const pd of snapshot.puddles) {
         this.drawPuddle(ctx, pd.x, pd.y, pd.radius, pd.ttl / pd.maxTtl);
       }
 
-      // Icicle drop warning runes
       for (const ic of snapshot.icicles) {
         this.drawIcicleWarning(ctx, ic.x, ic.y, ic.radius, 1 - ic.delay / ic.maxDelay);
+      }
+
+      // Clear red ground telegraph lines for dashing wolves & elite rune shots!
+      if (snapshot.phase === 'PLAYING') {
+        for (const enemy of snapshot.enemies) {
+          if (enemy.telegraphTimer > 0) {
+            this.drawEnemyTelegraph(ctx, enemy);
+          }
+        }
       }
 
       // Pickups (bobbing crystals & herbs)
@@ -370,6 +412,11 @@ export class GameCanvas {
           Math.round(pk.x - sprite.width / 2),
           Math.round(pk.y - sprite.height / 2 + bob),
         );
+      }
+
+      // Pulsing golden Academy Supply Crates!
+      for (const crate of snapshot.supplyCrates) {
+        this.drawSupplyCrate(ctx, crate);
       }
     }
 
@@ -420,10 +467,16 @@ export class GameCanvas {
 
     ctx.restore();
 
-    // Subtle dusk vignette for Stage 1-EX
-    if (stage.theme === 'courtyard_dusk') {
-      ctx.fillStyle = 'rgba(28, 12, 46, 0.16)';
+    // Subtle dusk vignette for dusk stages
+    if (stage.theme === 'courtyard_dusk' || stage.theme === 'creek_woods_dusk') {
+      ctx.fillStyle = 'rgba(34, 14, 48, 0.16)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
+
+    // Screen-space tactical overlays during combat: Off-screen pointers & Pixel Minimap!
+    if (snapshot && snapshot.phase === 'PLAYING') {
+      this.drawOffscreenPointers(ctx, snapshot, Math.round(this.camX), Math.round(this.camY));
+      this.drawMinimap(ctx, snapshot, stage, localPlayerId);
     }
   }
 
@@ -515,12 +568,246 @@ export class GameCanvas {
       return;
     }
 
+    if (obs.kind === 'tree') {
+      const sprite = baked.treeSprite;
+      ctx.drawImage(
+        sprite,
+        Math.round(obs.x - sprite.width / 2),
+        Math.round(obs.y - sprite.height + 12),
+      );
+      return;
+    }
+
+    if (obs.kind === 'boulder') {
+      const sprite = baked.boulderSprite;
+      ctx.drawImage(
+        sprite,
+        Math.round(obs.x - sprite.width / 2),
+        Math.round(obs.y - sprite.height / 2 - 2),
+      );
+      return;
+    }
+
     const sprite = baked.crateSprite;
     ctx.drawImage(
       sprite,
       Math.round(obs.x - sprite.width / 2),
       Math.round(obs.y - sprite.height / 2 - 2),
     );
+  }
+
+  private drawRiverFlowFx(ctx: CanvasRenderingContext2D, river: RiverPathDef): void {
+    // Flowing pixel sparkles drifting smoothly along creek segments
+    ctx.fillStyle = '#c4f6ff';
+    for (let i = 0; i < river.points.length - 1; i++) {
+      const a = river.points[i];
+      const b = river.points[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      const nx = -dy / len;
+      const ny = dx / len;
+      for (let k = 0; k < 5; k++) {
+        const t = ((this.visualTime * 0.22 + k * 0.2 + i * 0.13) % 1);
+        const lateral = Math.sin(k * 2.4 + i) * (river.halfWidth * 0.45);
+        const sx = Math.round(a.x + dx * t + nx * lateral);
+        const sy = Math.round(a.y + dy * t + ny * lateral);
+        ctx.fillRect(sx, sy, 3, 1);
+      }
+    }
+  }
+
+  private drawEnemyTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState): void {
+    const progress = enemy.telegraphMax > 0 ? 1 - enemy.telegraphTimer / enemy.telegraphMax : 0.5;
+    const flash = Math.floor(this.visualTime * 18) % 2 === 0;
+    ctx.save();
+    if (enemy.type === 'dash_wolf') {
+      const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
+      const dashLen = 84;
+      const tx = enemy.x + Math.cos(ang) * dashLen;
+      const ty = enemy.y + Math.sin(ang) * dashLen;
+      ctx.strokeStyle = flash ? 'rgba(255, 82, 98, 0.92)' : 'rgba(255, 196, 112, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(enemy.x, enemy.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Bright pixel '!' alert over charging wolf
+      ctx.fillStyle = '#ff4d63';
+      ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 18), 2, 5);
+      ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 12), 2, 2);
+    } else {
+      // Contracting crimson rune ring on Elite Golem before firing orb
+      const r = Math.max(8, Math.round(30 * (1 - progress * 0.6)));
+      ctx.strokeStyle = flash ? '#ff5768' : '#ffd866';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawSupplyCrate(ctx: CanvasRenderingContext2D, crate: SupplyCrateState): void {
+    const cx = Math.round(crate.x);
+    const cy = Math.round(crate.y);
+    const pulse = 13 + Math.sin(this.visualTime * 6) * 2;
+    const sprite = this.atlas.pickups.supply_crate;
+    const bob = Math.round(Math.sin(this.visualTime * 4 + crate.id) * 1.5);
+
+    ctx.save();
+    // Blink subtly in last 4 seconds before despawn
+    if (crate.ttl < 4 && Math.floor(this.visualTime * 8) % 2 === 0) {
+      ctx.globalAlpha = 0.5;
+    }
+    ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 5, pulse, Math.round(pulse * 0.55), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(cx - 6, cy + 4, 12, 3);
+    ctx.drawImage(sprite, Math.round(cx - sprite.width / 2), Math.round(cy - sprite.height / 2 + bob));
+    ctx.restore();
+  }
+
+  private drawOffscreenPointers(
+    ctx: CanvasRenderingContext2D,
+    snapshot: RoomSnapshot,
+    camX: number,
+    camY: number,
+  ): void {
+    const targets: Array<{ x: number; y: number; color: string }> = [];
+    for (const c of snapshot.supplyCrates) {
+      targets.push({ x: c.x, y: c.y, color: '#ffe066' });
+    }
+    for (const e of snapshot.enemies) {
+      if (e.isElite && e.hp > 0) {
+        targets.push({ x: e.x, y: e.y, color: '#ff5c70' });
+      }
+    }
+
+    const pad = 16;
+    for (const t of targets) {
+      const sx = t.x - camX;
+      const sy = t.y - camY;
+      if (sx >= 10 && sx <= VIEW_W - 10 && sy >= 10 && sy <= VIEW_H - 10) continue;
+
+      const cx = VIEW_W / 2;
+      const cy = VIEW_H / 2;
+      const ang = Math.atan2(sy - cy, sx - cx);
+      let px = Math.max(pad, Math.min(VIEW_W - pad, sx));
+      let py = Math.max(48, Math.min(VIEW_H - 42, sy));
+      // Keep clear of top-left HUD player card & bottom-right minimap
+      if (px < 126 && py < 66) py = 68;
+      if (px > VIEW_W - 102 && py > VIEW_H - 72) py = VIEW_H - 74;
+
+      ctx.save();
+      ctx.translate(Math.round(px), Math.round(py));
+      ctx.rotate(ang);
+      ctx.fillStyle = '#141320';
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(-4, -5);
+      ctx.lineTo(-4, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.moveTo(5, 0);
+      ctx.lineTo(-3, -3.5);
+      ctx.lineTo(-3, 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  private drawMinimap(
+    ctx: CanvasRenderingContext2D,
+    snapshot: RoomSnapshot,
+    stage: StageConfig,
+    localPlayerId: string,
+  ): void {
+    const mw = 86;
+    const mh = Math.round((stage.height / stage.width) * mw);
+    const mx = VIEW_W - mw - 7;
+    const my = VIEW_H - mh - 7;
+    const sx = mw / stage.width;
+    const sy = mh / stage.height;
+
+    ctx.save();
+    // Minimap dark retro frame
+    ctx.fillStyle = 'rgba(14, 16, 28, 0.82)';
+    ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+    ctx.strokeStyle = '#c9a76a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx - 1.5, my - 1.5, mw + 3, mh + 3);
+
+    // Inner playable bounds
+    const wx = stage.wallThickness * sx;
+    const wy = stage.wallThickness * sy;
+    ctx.strokeStyle = 'rgba(104, 210, 255, 0.35)';
+    ctx.strokeRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
+
+    // Water zones (fountain)
+    for (const wz of stage.waterZones) {
+      ctx.fillStyle = 'rgba(72, 200, 255, 0.45)';
+      ctx.beginPath();
+      ctx.arc(mx + wz.x * sx, my + wz.y * sy, Math.max(3, wz.buffRadius * sx), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // River creeks
+    if (stage.riverPaths) {
+      ctx.strokeStyle = '#38b2f5';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      for (const rv of stage.riverPaths) {
+        ctx.beginPath();
+        rv.points.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(mx + pt.x * sx, my + pt.y * sy);
+          else ctx.lineTo(mx + pt.x * sx, my + pt.y * sy);
+        });
+        ctx.stroke();
+      }
+    }
+
+    // Obstacles
+    ctx.fillStyle = 'rgba(155, 168, 190, 0.55)';
+    for (const obs of stage.obstacles) {
+      ctx.fillRect(Math.round(mx + obs.x * sx - 1), Math.round(my + obs.y * sy - 1), 2, 2);
+    }
+
+    // Enemies
+    for (const e of snapshot.enemies) {
+      if (e.isElite) {
+        ctx.fillStyle = '#ff4a62';
+        ctx.fillRect(Math.round(mx + e.x * sx - 2), Math.round(my + e.y * sy - 2), 4, 4);
+      } else {
+        ctx.fillStyle = e.type === 'dash_wolf' ? '#ff9c59' : 'rgba(255, 118, 128, 0.85)';
+        ctx.fillRect(Math.round(mx + e.x * sx), Math.round(my + e.y * sy), 1, 1);
+      }
+    }
+
+    // Supply crates (flashing gold!)
+    if (Math.floor(this.visualTime * 5) % 2 === 0 || true) {
+      ctx.fillStyle = '#ffe566';
+      for (const c of snapshot.supplyCrates) {
+        ctx.fillRect(Math.round(mx + c.x * sx - 1), Math.round(my + c.y * sy - 1), 3, 3);
+      }
+    }
+
+    // Players (local = bright white/aqua, coop partner = ice blue)
+    for (const p of snapshot.players) {
+      ctx.fillStyle = p.id === localPlayerId ? '#ffffff' : '#8ce3ff';
+      ctx.fillRect(Math.round(mx + p.x * sx - 1), Math.round(my + p.y * sy - 1), 3, 3);
+    }
+
+    ctx.restore();
   }
 
   private drawPuddle(
@@ -617,6 +904,16 @@ export class GameCanvas {
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(px, py + 7, pulse, Math.round(pulse * 0.52), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Golden speed-rush aura from supply crate!
+    if (player.rushTimer > 0 && !player.downed) {
+      const pulse = 15 + Math.cos(this.visualTime * 9) * 1.5;
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.88)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 7, pulse, Math.round(pulse * 0.55), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
