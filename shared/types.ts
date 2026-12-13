@@ -171,19 +171,6 @@ export interface StageConfig {
   }>;
 }
 
-export interface CutsceneChoice {
-  id: string;
-  label: string;
-  nextNodeId: string;
-  setFlags?: Record<string, string | boolean>;
-}
-
-export interface CutsceneConditionalJump {
-  flag: string;
-  equals: string | boolean;
-  nextNodeId: string;
-}
-
 export interface CutsceneNode {
   id: string;
   speaker: CharacterId | 'narrator';
@@ -193,8 +180,6 @@ export interface CutsceneNode {
   activeSide?: 'left' | 'right' | 'none';
   text: string;
   nextNodeId?: string | null;
-  conditionalNext?: CutsceneConditionalJump[];
-  choices?: CutsceneChoice[];
 }
 
 export interface CutsceneScript {
@@ -414,7 +399,6 @@ export interface RoomSnapshot {
   stageElapsed: number;
   stageDuration: number;
   storyEnabled: boolean;
-  storyFlags: Record<string, string | boolean>;
   cutscene: CutsceneRuntimeState | null;
   players: PlayerState[];
   enemies: EnemyState[];
@@ -437,7 +421,7 @@ export type ClientCommand =
   | { type: 'start_game' }
   | { type: 'input'; dx: number; dy: number }
   | { type: 'pick_quick_perk'; index: 0 | 1 | 2 }
-  | { type: 'cutscene_advance'; choiceId?: string }
+  | { type: 'cutscene_advance' }
   | { type: 'cutscene_skip' }
   | { type: 'prep_learn_skill'; skillId: SkillId }
   | { type: 'prep_upgrade_skill'; skillId: SkillId }

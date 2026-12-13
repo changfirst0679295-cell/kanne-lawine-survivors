@@ -138,7 +138,6 @@ export class GameEngine {
   private stageId: string = INITIAL_STAGE_ID;
   private stageElapsed = 0;
   private storyEnabled: boolean;
-  private storyFlags: Record<string, string | boolean> = {};
   private cutscene: CutsceneRuntimeState | null = null;
 
   private players = new Map<string, PlayerState>();
@@ -324,30 +323,11 @@ export class GameEngine {
           return;
         }
 
-        if (node.choices && node.choices.length > 0) {
-          const picked = node.choices.find((c) => c.id === cmd.choiceId);
-          if (!picked) return;
-          if (picked.setFlags) {
-            Object.assign(this.storyFlags, picked.setFlags);
-          }
-          this.advanceCutsceneTo(picked.nextNodeId);
-          return;
-        }
-
         if (!this.cutscene.votesAdvance.includes(playerId)) {
           this.cutscene.votesAdvance.push(playerId);
         }
         if (this.cutscene.votesAdvance.length >= this.players.size) {
-          let resolvedNext: string | null = node.nextNodeId ?? null;
-          if (node.conditionalNext) {
-            for (const rule of node.conditionalNext) {
-              if (this.storyFlags[rule.flag] === rule.equals) {
-                resolvedNext = rule.nextNodeId;
-                break;
-              }
-            }
-          }
-          this.advanceCutsceneTo(resolvedNext);
+          this.advanceCutsceneTo(node.nextNodeId ?? null);
         }
         break;
       }
@@ -456,7 +436,6 @@ export class GameEngine {
     this.stageId = INITIAL_STAGE_ID;
     this.stageElapsed = 0;
     this.cutscene = null;
-    this.storyFlags = {};
     this.clearBattleEntities();
     for (const p of this.players.values()) {
       this.resetPlayerCharacter(p, p.characterId);
@@ -466,7 +445,6 @@ export class GameEngine {
   private beginNewRun(): void {
     this.rng = new SeededRng(this.initialSeed);
     this.tick = 0;
-    this.storyFlags = {};
     this.stageId = INITIAL_STAGE_ID;
     this.clearBattleEntities();
     for (const p of this.players.values()) {
@@ -2037,7 +2015,6 @@ export class GameEngine {
       stageElapsed: this.stageElapsed,
       stageDuration: stage.durationSec,
       storyEnabled: this.storyEnabled,
-      storyFlags: { ...this.storyFlags },
       cutscene: this.cutscene
         ? {
             ...this.cutscene,

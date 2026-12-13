@@ -1,10 +1,8 @@
 import type { CutsceneScript } from '../types.js';
 
 /**
- * Branching node-graph cutscene scripts.
- * Choices set `storyFlags` that actually change later chapter cutscenes via
- * `conditionalNext`, carrying Kanne & Lawine's slow Magic School growth arc
- * toward their distant endgame dream: the First-Class Mage Exam.
+ * Clean linear intermission cutscenes tracing Kanne & Lawine's steady
+ * progression from Magic School drills toward the distant First-Class Mage Exam.
  */
 export const CUTSCENES: Record<string, CutsceneScript> = {
   intro_academy: {
@@ -39,7 +37,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '少囉嗦。在學生階段連這種基礎演習都撐不過，以後怎麼去考取正式魔法使資格？更別提妳上次作夢喊著「總有一天要挑戰一級魔法使測驗」了。',
+        text: '少囉嗦。在學生階段連這種基礎演習都撐不過，以後怎麼考取正式魔法使資格？更別提妳上次作夢喊著「總有一天要挑戰一級魔法使測驗」了。',
         nextNodeId: 'n4',
       },
       n4: {
@@ -49,7 +47,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'neutral',
         activeSide: 'right',
-        text: '睜大眼睛看清楚——庭院正中央有座大噴水池。好好利用水源和石柱，先把今天的基礎實技課撐過去吧。',
+        text: '庭院正中央有座大噴水池。好好利用水源和石柱，先把今天的基礎實技課撐過去吧。',
         nextNodeId: 'n5',
       },
       n5: {
@@ -87,50 +85,17 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'neutral',
         activeSide: 'right',
-        text: '別太得意，這才只是校內熱身而已。老師剛剛宣布，合格的學生下一節要帶隊去「後山溪畔林地」進行野外實習——那裡可是真的會有野生魔狼的。妳現在感覺怎樣？',
-        choices: [
-          {
-            id: 'bold',
-            label: '「有溪流的話我才不怕！正好趁手感正好大顯身手！」',
-            nextNodeId: 'c3_bold',
-            setFlags: { tutorial_stance: 'bold' },
-          },
-          {
-            id: 'cautious',
-            label: '「野生魔狼！？先回整備室好好補魔力跟學新術式吧……」',
-            nextNodeId: 'c3_cautious',
-            setFlags: { tutorial_stance: 'cautious' },
-          },
-        ],
+        text: '別太得意，這才只是校內熱身而已。老師剛剛宣布，合格的學生下一節要前往「後山溪畔林地」進行野外實習——那裡可是真的會有野生魔狼的。',
+        nextNodeId: 'c3',
       },
-      c3_bold: {
-        id: 'c3_bold',
-        speaker: 'lawine',
-        speakerName: '拉比涅',
-        leftMood: 'smile',
-        rightMood: 'smile',
-        activeSide: 'right',
-        text: '哦？一聽到有溪流口氣就變這麼大嘛，笨蛋康涅。那就先把賺到的 SP 跟 AP 整備好，我等著看妳在後山表現。',
-        nextNodeId: 'c4',
-      },
-      c3_cautious: {
-        id: 'c3_cautious',
-        speaker: 'lawine',
-        speakerName: '拉比涅',
-        leftMood: 'flustered',
-        rightMood: 'smile',
-        activeSide: 'right',
-        text: '真是的，膽子還是這麼小……不過出校門前懂得先穩紮穩打倒是沒錯。走吧，先去整備室把術式和屬性配齊。',
-        nextNodeId: 'c4',
-      },
-      c4: {
-        id: 'c4',
+      c3: {
+        id: 'c3',
         speaker: 'kanne',
         speakerName: '康涅',
         leftMood: 'smile',
-        rightMood: 'neutral',
+        rightMood: 'smile',
         activeSide: 'left',
-        text: '嗯！進整備室配完點數，就出發去「後山溪畔林地」！',
+        text: '嗯！我們先回整備室把剛剛賺到的技能點（SP）跟屬性點（AP）配好，再出發去後山溪畔吧！',
         nextNodeId: null,
       },
     },
@@ -149,30 +114,16 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         rightMood: 'neutral',
         activeSide: 'left',
         text: '哇……好清澈的小溪，直接斜穿整片林地耶！跟學校裡小小的噴水池完全不一樣！',
-        conditionalNext: [
-          { flag: 'tutorial_stance', equals: 'bold', nextNodeId: 'w2_bold' },
-          { flag: 'tutorial_stance', equals: 'cautious', nextNodeId: 'w2_cautious' },
-        ],
-        nextNodeId: 'w2_cautious',
+        nextNodeId: 'w2',
       },
-      w2_bold: {
-        id: 'w2_bold',
-        speaker: 'lawine',
-        speakerName: '拉比涅',
-        leftMood: 'flustered',
-        rightMood: 'angry',
-        activeSide: 'right',
-        text: '剛才在庭院不是誇口說「有溪流就大顯身手」嗎？別只顧著看風景，草叢裡已經有林間魔狼盯上我們了！',
-        nextNodeId: 'w3',
-      },
-      w2_cautious: {
-        id: 'w2_cautious',
+      w2: {
+        id: 'w2',
         speaker: 'lawine',
         speakerName: '拉比涅',
         leftMood: 'neutral',
-        rightMood: 'smile',
+        rightMood: 'angry',
         activeSide: 'right',
-        text: '幸好剛才有聽話好好整備過。整條溪流都是天然水源，只要把魔物引到溪邊就能佔盡上風——但小心林間魔狼的直線衝鋒！',
+        text: '別只顧著看風景！整條溪流都是天然水源，善用河道就能壓制魔物——但小心林間魔狼的紅色預警直線衝鋒！',
         nextNodeId: 'w3',
       },
       w3: {

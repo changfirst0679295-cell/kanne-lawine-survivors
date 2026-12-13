@@ -183,7 +183,6 @@ export class UIController {
       snap.phase,
       snap.stageId,
       snap.storyEnabled,
-      JSON.stringify(snap.storyFlags),
       snap.cutscene ? `${snap.cutscene.scriptId}:${snap.cutscene.nodeId}:${snap.cutscene.votesAdvance.length}` : '',
       p.characterId,
       p.sp,
@@ -387,7 +386,7 @@ export class UIController {
             <span class="toggle-box"></span>
             <span class="toggle-text">
               <strong>幕間劇情演繹：${snap.storyEnabled ? '開啟' : '略過（純戰鬥）'}</strong>
-              <small>含角色拌嘴與對話分支紀錄，不看劇情也可隨時跳過</small>
+              <small>關卡間角色對話演出，不想看劇情也可關閉或隨時跳過</small>
             </span>
           </label>
 
@@ -501,29 +500,6 @@ export class UIController {
     const rightMood = node.rightMood ?? 'neutral';
     const leftImg = this.atlas.characters.kanne.portraitUrls[leftMood];
     const rightImg = this.atlas.characters.lawine.portraitUrls[rightMood];
-    const hasChoices = Boolean(node.choices && node.choices.length > 0);
-
-    const choicesHtml = hasChoices
-      ? `
-        <div class="cutscene-choices">
-          ${node.choices!
-            .map(
-              (c, idx) => `
-                <button class="pixel-btn choice-btn" data-choice-id="${c.id}" type="button">
-                  <span class="choice-index">${idx + 1}.</span> ${c.label}
-                </button>
-              `,
-            )
-            .join('')}
-        </div>
-      `
-      : `
-        <div class="cutscene-next-row">
-          <button class="pixel-btn primary-btn" id="cutscene-next-btn" type="button">
-            繼續（Space） ▶
-          </button>
-        </div>
-      `;
 
     this.overlayEl.innerHTML = `
       <div class="cutscene-shell">
@@ -547,7 +523,11 @@ export class UIController {
         <div class="dialogue-box pixel-box">
           <div class="speaker-tag speaker-${node.speaker}">${node.speakerName}</div>
           <p class="dialogue-text">${node.text}</p>
-          ${choicesHtml}
+          <div class="cutscene-next-row">
+            <button class="pixel-btn primary-btn" id="cutscene-next-btn" type="button">
+              繼續（Space） ▶
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -556,17 +536,9 @@ export class UIController {
       this.sendCmd({ type: 'cutscene_skip' });
     });
 
-    if (hasChoices) {
-      this.overlayEl.querySelectorAll<HTMLButtonElement>('[data-choice-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.sendCmd({ type: 'cutscene_advance', choiceId: btn.dataset.choiceId });
-        });
-      });
-    } else {
-      this.overlayEl.querySelector('#cutscene-next-btn')!.addEventListener('click', () => {
-        this.sendCmd({ type: 'cutscene_advance' });
-      });
-    }
+    this.overlayEl.querySelector('#cutscene-next-btn')!.addEventListener('click', () => {
+      this.sendCmd({ type: 'cutscene_advance' });
+    });
   }
 
   private renderStagePrep(snap: RoomSnapshot, player: PlayerState): void {
@@ -576,14 +548,6 @@ export class UIController {
     const learnable = getLearnableSkillsForCharacter(player.characterId);
     const equippedIds = new Set(player.skills.map((s) => s.id));
     const unlearned = learnable.filter((s) => !equippedIds.has(s.id));
-
-    const stanceFlag = snap.storyFlags.tutorial_stance;
-    const routeBadge =
-      stanceFlag === 'bold'
-        ? '<span class="route-pill bold">分支紀錄：自信迎戰</span>'
-        : stanceFlag === 'cautious'
-          ? '<span class="route-pill cautious">分支紀錄：冷靜整備</span>'
-          : '';
 
     const equippedHtml = player.skills
       .map((slot) => {
@@ -681,7 +645,6 @@ export class UIController {
             <div>
               <div class="prep-title-row">
                 <h2>整備室 — 關卡前嚴格配點</h2>
-                ${routeBadge}
               </div>
               <div class="prep-sub">
                 ${charCfg.name}（LV ${player.level}・HP ${Math.ceil(player.hp)}/${player.maxHp}）｜下一關：<strong>${nextStage ? nextStage.name : '最終結算'}</strong>

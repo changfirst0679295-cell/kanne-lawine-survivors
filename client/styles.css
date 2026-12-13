@@ -785,24 +785,6 @@ body {
   justify-content: flex-end;
 }
 
-.cutscene-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.choice-btn {
-  text-align: left;
-  background: #1f2745;
-  border-color: #82d9ff;
-}
-
-.choice-index {
-  color: #ffe07a;
-  margin-right: 6px;
-  font-family: monospace;
-}
-
 /* STAGE PREP ROOM */
 .prep-shell {
   width: min(960px, 100%);
@@ -850,25 +832,6 @@ body {
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 3px;
-}
-
-.route-pill {
-  font-size: 11px;
-  padding: 2px 8px;
-  border: 1px solid;
-  font-weight: 700;
-}
-
-.route-pill.bold {
-  border-color: #ffbe5c;
-  color: #ffd98a;
-  background: rgba(168, 102, 26, 0.32);
-}
-
-.route-pill.cautious {
-  border-color: #74d4ff;
-  color: #bdeeff;
-  background: rgba(36, 106, 150, 0.32);
 }
 
 .prep-wallet {

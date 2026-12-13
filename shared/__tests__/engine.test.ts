@@ -30,7 +30,7 @@ test('deterministic simulation: identical seeds & inputs produce identical snaps
   assert.equal(snapA.tick, snapB.tick);
 });
 
-test('tutorial stage lifecycle: story toggle, branching cutscene flags, strict SP/AP prep validation', () => {
+test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation, and Stage 2 Creek Woods', () => {
   const engine = new GameEngine({ mode: 'solo', seed: 777, storyEnabled: true });
   engine.addPlayer('p1', 'Player', 'kanne');
   engine.handleCommand('p1', { type: 'start_game' });
@@ -51,24 +51,17 @@ test('tutorial stage lifecycle: story toggle, branching cutscene flags, strict S
     if (snap.phase !== 'PLAYING') break;
   }
 
-  // Should transition to clear_tutorial branching cutscene
+  // Should transition to linear clear_tutorial cutscene
   let snap = engine.getSnapshot();
   assert.equal(snap.phase, 'CUTSCENE');
   assert.equal(snap.cutscene?.scriptId, 'clear_tutorial');
 
-  // Advance to branching choice node c2
+  // Step through linear cutscene -> STAGE_PREP
   engine.handleCommand('p1', { type: 'cutscene_advance' });
-  snap = engine.getSnapshot();
-  assert.equal(snap.cutscene?.nodeId, 'c2');
-
-  // Choose 'bold' branch and verify story flag
-  engine.handleCommand('p1', { type: 'cutscene_advance', choiceId: 'bold' });
-  snap = engine.getSnapshot();
-  assert.equal(snap.storyFlags.tutorial_stance, 'bold');
-  assert.equal(snap.cutscene?.nodeId, 'c3_bold');
-
-  // Finish cutscene -> STAGE_PREP
-  engine.handleCommand('p1', { type: 'cutscene_skip' });
+  assert.equal(engine.getSnapshot().cutscene?.nodeId, 'c2');
+  engine.handleCommand('p1', { type: 'cutscene_advance' });
+  assert.equal(engine.getSnapshot().cutscene?.nodeId, 'c3');
+  engine.handleCommand('p1', { type: 'cutscene_advance' });
   snap = engine.getSnapshot();
   assert.equal(snap.phase, 'STAGE_PREP');
 
@@ -98,19 +91,15 @@ test('tutorial stage lifecycle: story toggle, branching cutscene flags, strict S
   engine.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
   assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 15);
 
-  // Ready -> enters Stage 2 intro cutscene reading `tutorial_stance === 'bold'`!
+  // Ready -> enters Stage 2 linear intro cutscene -> Stage 2 Creek Woods gameplay!
   engine.handleCommand('p1', { type: 'prep_ready', ready: true });
   snap = engine.getSnapshot();
   assert.equal(snap.stageId, 'stage_2_creek_woods');
   assert.equal(snap.phase, 'CUTSCENE');
   assert.equal(snap.cutscene?.scriptId, 'intro_creek_woods');
 
-  // Advance w1 -> must conditionally jump to w2_bold based on Stage 1 story flag!
   engine.handleCommand('p1', { type: 'cutscene_advance' });
-  snap = engine.getSnapshot();
-  assert.equal(snap.cutscene?.nodeId, 'w2_bold');
-
-  // Finish Stage 2 intro -> enters Stage 2 Creek Woods gameplay!
+  assert.equal(engine.getSnapshot().cutscene?.nodeId, 'w2');
   engine.handleCommand('p1', { type: 'cutscene_skip' });
   snap = engine.getSnapshot();
   assert.equal(snap.phase, 'PLAYING');
