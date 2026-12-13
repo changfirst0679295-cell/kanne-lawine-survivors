@@ -37,8 +37,9 @@ export interface SpriteAtlas {
 }
 
 // =========================================================================
-// KANNE (22x24) — Ginger-orange twin side-ups, white cold-shoulder top w/
-// forest-green diamond trim, pale green shorts, silver trident-like staff
+// KANNE (22x26) — Copper-ginger bob w/ downward flared side pigtails,
+// white cold-shoulder crop top + forest-green diamond trim, bare midriff,
+// white belt + olive-green shorts, WHITE THIGH-HIGH BOOTS, silver trident
 // =========================================================================
 const KANNE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
@@ -46,6 +47,7 @@ const KANNE_COLORS: Record<string, string> = {
   h: PALETTE.kanneHairLight,
   d: PALETTE.kanneHairDark,
   s: PALETTE.skin,
+  S: PALETTE.skinShade,
   p: PALETTE.blush,
   e: PALETTE.eyeKanne,
   w: PALETTE.kanneWhite,
@@ -54,7 +56,7 @@ const KANNE_COLORS: Record<string, string> = {
   G: PALETTE.kanneGreenDark,
   q: PALETTE.kanneShorts,
   Q: PALETTE.kanneShortsShade,
-  k: PALETTE.kanneBoots,
+  k: PALETTE.kanneBeltBuckle,
   m: PALETTE.kanneStaff,
   M: PALETTE.kanneStaffLight,
   b: PALETTE.kanneWaterCore,
@@ -62,106 +64,110 @@ const KANNE_COLORS: Record<string, string> = {
 
 const KANNE_IDLE = [
   '.................o.o.o',
-  '......oooooo.....MoMoM',
-  '.....oHHhhHHo....oMMMo',
-  '.ooo.oHhhHHHHo.oo.obo.',
-  'oHHHoHHdHHdHHoHHo..m..',
-  'odHHoHdssssdHoHHdo.m..',
-  '.oo.oHsewswesHo.oo.m..',
-  '....oHspssspsHo....m..',
-  '....oHdssssssdHo...m..',
-  '.....oodssssdoo....m..',
-  '....ooggggggggoo...m..',
-  '...ogwwgwggwgwwgo..m..',
-  '..oswWwwggggwwWwsom...',
-  '..oswWwwwggwwwWwsom...',
-  '...ooWwwwwwwwwWoom....',
-  '....oowwwwwwwwoo..m...',
-  '....ooqqqqqqqqoo..m...',
-  '....oQqqqooqqqQo..m...',
-  '....oQqqo..oqqQo..m...',
-  '.....ooo....ooo...o...',
-  '.....os......so.......',
-  '.....okk....kko.......',
-  '.....okk....kko.......',
-  '.....ooo....ooo.......',
+  '.....ooooooo.....MoMoM',
+  '...ooHHhhhHHoo...oMMMo',
+  '..oHhhHHHHHhhHo...obo.',
+  '..oHHHdHHHdHHHo....m..',
+  '.oHHHdsssssdHHHo...m..',
+  '.oHHdsewswesdHHo...m..',
+  '.odHdspssspsdHdo...m..',
+  '..ooddsssssddoo....m..',
+  '....ooossssoo......m..',
+  '...oogwgggwgwoo....m..',
+  '..oswwgwggwgwwso...m..',
+  '.oWwwWwwggwwWwwWo..m..',
+  '.oWw.oWwwwwWo.wWoom...',
+  '..oo.oGggggGo.oo.o.m..',
+  '.....oossssso......m..',
+  '....oowwkwwwoo.....m..',
+  '....oqqqqqqqqo.....m..',
+  '....oQqqooqqQo.....m..',
+  '....oWwooowwWo.....m..',
+  '.....os....so......o..',
+  '.....ow....wo.........',
+  '.....oW....Wo.........',
+  '.....ow....wo.........',
+  '....oWw....wWo........',
+  '....ooo....ooo........',
 ];
 
 const KANNE_WALK1 = [
   '..................o.o.',
   '.................MoMoM',
-  '......oooooo.....oMMMo',
-  '.oo..oHHhhHHo..oo.obo.',
-  'oHHHoHhhHHHHHoHHo..m..',
-  'odHHoHHdHHdHHoHHdo.m..',
-  '.oo.oHdssssdHo.oo..m..',
-  '....oHsewswesHo....m..',
-  '....oHspssspsHo....m..',
-  '.....oHdssssdHo....m..',
-  '....ooggggggggoo..m...',
-  '...ogwwgwggwgwwgom....',
-  '..oswWwwggggwwWwsom...',
-  '..oswWwwwggwwwWwso.m..',
-  '...ooWwwwwwwwwWoo..m..',
-  '....oowwwwwwwwoo...m..',
-  '....ooqqqqqqqqoo...m..',
-  '....oQqqqooqqqQo...m..',
-  '...oQqqo....oqqQo..o..',
-  '...ooo........ooo.....',
-  '...os..........so.....',
-  '..okk..........kko....',
-  '..ooo..........kko....',
-  '...............ooo....',
+  '.....ooooooo.....oMMMo',
+  '...ooHHhhhHHoo....obo.',
+  '..oHhhHHHHHhhHo....m..',
+  '..oHHHdHHHdHHHo....m..',
+  '.oHHHdsssssdHHHo...m..',
+  '.oHHdsewswesdHHo...m..',
+  '.odHdspssspsdHdo...m..',
+  '..ooddsssssddoo....m..',
+  '...oogwgggwgwoo....m..',
+  '..oswwgwggwgwwso...m..',
+  '.oWwwWwwggwwWwwWoom...',
+  '.oWw.oWwwwwWo.wWoo.m..',
+  '..oo.oGggggGo.oo...m..',
+  '.....oossssso......m..',
+  '....oowwkwwwoo.....m..',
+  '....oqqqqqqqqo.....m..',
+  '...oQqqo..oqqQo....m..',
+  '...oWwo....owWo....o..',
+  '...os........so.......',
+  '..ow..........wo......',
+  '..oW..........Wo......',
+  '.oWw..........wWo.....',
+  '.ooo..........ooo.....',
+  '......................',
 ];
 
 const KANNE_WALK2 = [
   '.................o.o.o',
   '.................MoMoM',
-  '......oooooo.....oMMMo',
-  '..oo.oHHhhHHo.oo..obo.',
-  '.oHHoHhhHHHHHoHHo..m..',
-  '.odHoHHdHHdHHoHdo..m..',
-  '..o.oHdssssdHo.o...m..',
-  '....oHsewswesHo....m..',
-  '....oHspssspsHo....m..',
-  '.....oHdssssdHo....m..',
-  '....ooggggggggoo...m..',
-  '...ogwwgwggwgwwgo..m..',
-  '..oswWwwggggwwWwsom...',
-  '..oswWwwwggwwwWwsom...',
-  '...ooWwwwwwwwwWoom....',
-  '....oowwwwwwwwoo..m...',
-  '....ooqqqqqqqqoo..m...',
-  '.....oQqqooqqQo...m...',
-  '.....oqqo..oqqo...m...',
-  '......oo....oo....o...',
-  '......os....so........',
-  '.....okk....kko.......',
-  '.....ooo....ooo.......',
+  '.....ooooooo.....oMMMo',
+  '...ooHHhhhHHoo....obo.',
+  '..oHhhHHHHHhhHo....m..',
+  '..oHHHdHHHdHHHo....m..',
+  '.oHHHdsssssdHHHo...m..',
+  '.oHHdsewswesdHHo...m..',
+  '.odHdspssspsdHdo...m..',
+  '..ooddsssssddoo....m..',
+  '...oogwgggwgwoo....m..',
+  '..oswwgwggwgwwso...m..',
+  '.oWwwWwwggwwWwwWo..m..',
+  '.oWw.oWwwwwWo.wWoom...',
+  '..oo.oGggggGo.oo.o.m..',
+  '.....oossssso......m..',
+  '....oowwkwwwoo.....m..',
+  '....oqqqqqqqqo.....m..',
+  '.....oQqooqqo......m..',
+  '.....oWwoowWo......m..',
+  '......os..so.......o..',
+  '.....ow....wo.........',
+  '.....oW....Wo.........',
+  '.....oWw..wWo.........',
+  '.....ooo..ooo.........',
   '......................',
 ];
 
 // =========================================================================
-// LAWINE (22x24) — Wide-brimmed white sun hat w/ periwinkle ribbon,
-// waist-length straight silver-grey hair, lavender-blue cardigan over white
-// ruffled blouse, white skirt & knee-high socks, periwinkle shoes, ice staff
+// LAWINE (22x26) — Warm ash-grey long straight hair w/ blunt bangs & side
+// braids, royal cobalt-blue capelet w/ white ruffled trim, white laced front,
+// diagonal white belt, flared blue mini-skirt w/ white trim, white lace-up
+// thigh-high boots w/ black toes, silver ice-crystal staff
 // =========================================================================
 const LAWINE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
-  W: PALETTE.lawineHatWhite,
-  S: PALETTE.lawineHatShade,
-  r: PALETTE.lawineRibbon,
-  R: PALETTE.lawineRibbonDark,
   H: PALETTE.lawineHair,
   h: PALETTE.lawineHairLight,
   d: PALETTE.lawineHairDark,
   s: PALETTE.skin,
   e: PALETTE.eyeLawine,
+  B: PALETTE.lawineBlue,
+  L: PALETTE.lawineBlueLight,
+  D: PALETTE.lawineBlueDark,
   w: PALETTE.lawineWhite,
-  q: PALETTE.lawineWhiteShade,
-  c: PALETTE.lawineCardigan,
-  C: PALETTE.lawineCardiganShade,
-  L: PALETTE.lawineCardiganLight,
+  W: PALETTE.lawineWhiteShade,
+  x: PALETTE.lawineLace,
   k: PALETTE.lawineShoe,
   m: PALETTE.lawineStaff,
   b: PALETTE.lawineIceCore,
@@ -169,93 +175,99 @@ const LAWINE_COLORS: Record<string, string> = {
 };
 
 const LAWINE_IDLE = [
-  '.....oooooooo.........',
-  '...ooWWWWWWWWoo....o..',
-  '..oWWWWWWWWWWWSo..obo.',
-  '.oRRRRrrrrrrrrRRo.oao.',
-  'oSSWWWWWWWWWWWWSSoobo.',
-  '.ooHhhHHHHHHhhHoo..m..',
-  '..oHdHHHHHHHHdHo...m..',
-  '..oHdHssssssHdHo...m..',
-  '..oHdseswswesdHo...m..',
-  '..oHdssssssssdHo...m..',
-  '..oHdoLcwwcLoHHo...m..',
-  '..oHdoLcwqwcLHoHo..m..',
-  '..oHdoCcwwwcCHoHoom...',
-  '..oHdoCcwqwcCHoHoo.m..',
-  '..odHooCwwwCooHd...m..',
-  '..odHoowwwwwwoHd...m..',
-  '..odHoqwqqqqwqHd...m..',
-  '...oHooqqqqqqoHo...m..',
-  '...oo..ow..wo..o...m..',
-  '.......ow..wo......o..',
-  '.......ow..wo.........',
-  '......okk..kko........',
-  '......ooo..ooo........',
-  '......................',
+  '.....ooooooo.......o..',
+  '...ooHHhhhHHoo....obo.',
+  '..oHhhHHHHHhhHo...oao.',
+  '..oHdHHHHHHHdHo...obo.',
+  '..oHdHsssssHdHo....m..',
+  '..oHdseswsesdHo....m..',
+  '..oHdsssssssdHo....m..',
+  '..oHdooowwoooHo....m..',
+  '..oHoBBBBBBBBHo....m..',
+  '.oHooBLBwBBLBooH...m..',
+  '.oHoBBBwxwBBBoHo...m..',
+  'oHoowwwwwwwwwwoHo..m..',
+  '.oo.oBBwxwBBBo.ooom...',
+  '...oBBoBwxBBoBo..o.m..',
+  '..oBBowBBBBwBBBo...m..',
+  '..oBBoBBwwBBBBBo...m..',
+  '.oWBoBBBBBBwBBWWo..m..',
+  '.oo.oBBBBBBBBBo.o..m..',
+  '...oDBBBBBBBBBDo...m..',
+  '...owwwwwwwwwww....o..',
+  '....oo.os.so.oo.......',
+  '.......ox.xo..........',
+  '.......ow.wo..........',
+  '.......ox.xo..........',
+  '......okk.kko.........',
+  '......ooo.ooo.........',
 ];
 
 const LAWINE_WALK1 = [
-  '......................',
-  '.....oooooooo......o..',
-  '...ooWWWWWWWWoo...obo.',
-  '..oWWWWWWWWWWWSo..oao.',
-  '.oRRRRrrrrrrrrRRo.obo.',
-  'oSSWWWWWWWWWWWWSSo.m..',
-  '.ooHhhHHHHHHhhHoo..m..',
-  '..oHdHHHHHHHHdHo...m..',
-  '..oHdHssssssHdHo...m..',
-  '..oHdseswswesdHo...m..',
-  '..oHdssssssssdHo...m..',
-  '.oHHdoLcwwcLoHHo...m..',
-  '.oHHdoLcwqwcLHoHoom...',
-  '.oHHdoCcwwwcCHoHoo.m..',
-  '.odHdoCcwqwcCHoH...m..',
-  '.odHooCwwwwwCooH...m..',
-  '.odHoowwwwwwwwHo...m..',
-  '..oHooqwqqqqwqHo...m..',
-  '..oo..ow....wo.....o..',
-  '.....ow......wo.......',
-  '.....ow......wo.......',
-  '....okk......kko......',
-  '....ooo......ooo......',
+  '...................o..',
+  '.....ooooooo......obo.',
+  '...ooHHhhhHHoo....oao.',
+  '..oHhhHHHHHhhHo...obo.',
+  '..oHdHHHHHHHdHo....m..',
+  '..oHdHsssssHdHo....m..',
+  '..oHdseswsesdHo....m..',
+  '..oHdsssssssdHo....m..',
+  '..oHdooowwoooHo....m..',
+  '..oHoBBBBBBBBHo....m..',
+  '.oHooBLBwBBLBooH...m..',
+  '.oHoBBBwxwBBBoHo...m..',
+  'oHoowwwwwwwwwwoHoom...',
+  '.oo.oBBwxwBBBo.oo..m..',
+  '...oBBoBwxBBoBo....m..',
+  '..oBBowBBBBwBBBo...m..',
+  '..oBBoBBBBwwBBBo...m..',
+  '.oWBoBBBBBBBwBWWo..m..',
+  '...oDBBBBBBBBBDo...m..',
+  '...owwwwwwwwwww....o..',
+  '....ooos...sooo.......',
+  '.....ox.....xo........',
+  '.....ow.....wo........',
+  '....okk.....kko.......',
+  '....ooo.....ooo.......',
   '......................',
 ];
 
 const LAWINE_WALK2 = [
-  '......................',
-  '.....oooooooo.........',
-  '...ooWWWWWWWWoo....o..',
-  '..oWWWWWWWWWWWSo..obo.',
-  '.oRRRRrrrrrrrrRRo.oao.',
-  'oSSWWWWWWWWWWWWSSoobo.',
-  '.ooHhhHHHHHHhhHoo..m..',
-  '..oHdHHHHHHHHdHo...m..',
-  '..oHdHssssssHdHo...m..',
-  '..oHdseswswesdHo...m..',
-  '..oHdssssssssdHo...m..',
-  '..oHdoLcwwcLoHHo...m..',
-  '..oHdoLcwqwcLHoHo..m..',
-  '..oHdoCcwwwcCHoHoom...',
-  '..oHdoCcwqwcCHoHoo.m..',
-  '..odHooCwwwCooHd...m..',
-  '..odHoowwwwwwoHd...m..',
-  '..odHoqwqqqqwqHd...m..',
-  '...oHooqqqqqqoHo...m..',
-  '....o..ow..wo..o...o..',
-  '.......ow..wo.........',
-  '.......kk..kk.........',
-  '.......oo..oo.........',
+  '...................o..',
+  '.....ooooooo......obo.',
+  '...ooHHhhhHHoo....oao.',
+  '..oHhhHHHHHhhHo...obo.',
+  '..oHdHHHHHHHdHo....m..',
+  '..oHdHsssssHdHo....m..',
+  '..oHdseswsesdHo....m..',
+  '..oHdsssssssdHo....m..',
+  '..oHdooowwoooHo....m..',
+  '..oHoBBBBBBBBHo....m..',
+  '.oHooBLBwBBLBooH...m..',
+  '.oHoBBBwxwBBBoHo...m..',
+  'oHoowwwwwwwwwwoHo..m..',
+  '.oo.oBBwxwBBBo.ooom...',
+  '...oBBoBwxBBoBo..o.m..',
+  '..oBBowBBBBwBBBo...m..',
+  '..oBBoBBwwBBBBBo...m..',
+  '.oWBoBBBBBBwBBWWo..m..',
+  '...oDBBBBBBBBBDo...m..',
+  '...owwwwwwwwwww....o..',
+  '.....ooos.sooo........',
+  '.......ox.xo..........',
+  '.......ow.wo..........',
+  '.......kk.kk..........',
+  '.......oo.oo..........',
   '......................',
 ];
 
 // =========================================================================
-// 32x32 EXPRESSIVE PIXEL PORTRAITS (Modeled directly after anime designs!)
+// 40x40 EXPRESSIVE PIXEL PORTRAITS (Matched directly to official sheets!)
 // =========================================================================
 function buildKannePortrait(mood: PortraitMood): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
+  c.width = 40;
+  c.height = 40;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
 
@@ -264,127 +276,144 @@ function buildKannePortrait(mood: PortraitMood): HTMLCanvasElement {
     ctx.fillRect(x, y, w, h);
   };
 
-  // Portrait background (warm teal-slate academy tint)
-  px(0, 0, 32, 32, '#1d2738');
-  px(1, 1, 30, 30, '#273a4f');
+  // Portrait background (warm deep academy slate-teal)
+  px(0, 0, 40, 40, '#1a2333');
+  px(1, 1, 38, 38, '#26394e');
 
-  // Back hair & twin side-ups sticking out left & right!
-  // Left twin-tail tuft
-  px(2, 13, 5, 6, PALETTE.outline);
-  px(3, 14, 4, 4, PALETTE.kanneHair);
-  px(2, 12, 3, 2, PALETTE.kanneHairLight);
-  px(3, 17, 3, 2, PALETTE.kanneHairDark);
-  // Right twin-tail tuft
-  px(25, 13, 5, 6, PALETTE.outline);
-  px(25, 14, 4, 4, PALETTE.kanneHair);
-  px(27, 12, 3, 2, PALETTE.kanneHairLight);
-  px(26, 17, 3, 2, PALETTE.kanneHairDark);
-  // Small dark hair ties holding side-ups
-  px(6, 14, 2, 3, PALETTE.kanneGreenDark);
-  px(24, 14, 2, 3, PALETTE.kanneGreenDark);
+  // Downward-flared A-frame side pigtails (matching sheet 1 exactly!)
+  // Left flared pigtail hanging beside cheek to jaw
+  px(6, 11, 5, 13, PALETTE.outline);
+  px(5, 14, 5, 10, PALETTE.outline);
+  px(4, 18, 4, 6, PALETTE.outline);
+  px(7, 12, 4, 11, PALETTE.kanneHair);
+  px(6, 15, 4, 8, PALETTE.kanneHair);
+  px(5, 19, 3, 4, PALETTE.kanneHairDark);
+  px(7, 13, 2, 4, PALETTE.kanneHairLight);
 
-  // Main rounded crown & side hair silhouette
-  px(10, 4, 12, 1, PALETTE.outline);
-  px(8, 5, 16, 16, PALETTE.outline);
-  px(7, 7, 18, 14, PALETTE.outline);
-  px(10, 5, 12, 14, PALETTE.kanneHair);
-  px(9, 6, 14, 13, PALETTE.kanneHair);
-  px(8, 8, 16, 12, PALETTE.kanneHair);
-  // Hair highlight band
-  px(10, 6, 12, 2, PALETTE.kanneHairLight);
-  px(11, 8, 3, 2, PALETTE.kanneHairLight);
-  px(18, 8, 3, 2, PALETTE.kanneHairLight);
-  // Side locks framing face
-  px(8, 14, 2, 7, PALETTE.kanneHairDark);
-  px(22, 14, 2, 7, PALETTE.kanneHairDark);
+  // Right flared pigtail hanging beside cheek to jaw
+  px(29, 11, 5, 13, PALETTE.outline);
+  px(30, 14, 5, 10, PALETTE.outline);
+  px(32, 18, 4, 6, PALETTE.outline);
+  px(29, 12, 4, 11, PALETTE.kanneHair);
+  px(30, 15, 4, 8, PALETTE.kanneHair);
+  px(32, 19, 3, 4, PALETTE.kanneHairDark);
+  px(31, 13, 2, 4, PALETTE.kanneHairLight);
 
-  // Neck & White cold-shoulder top with iconic forest-green diamond collar!
-  px(13, 20, 6, 4, PALETTE.skinShade);
-  px(14, 20, 4, 3, PALETTE.skin);
-  // White shirt & shoulders
-  px(5, 24, 22, 7, PALETTE.outline);
-  px(6, 25, 20, 6, PALETTE.kanneWhite);
-  px(6, 29, 20, 2, PALETTE.kanneWhiteShade);
-  // Cold-shoulder skin cutouts w/ green border
-  px(6, 25, 4, 2, PALETTE.kanneGreen);
-  px(7, 26, 2, 2, PALETTE.skin);
-  px(22, 25, 4, 2, PALETTE.kanneGreen);
-  px(23, 26, 2, 2, PALETTE.skin);
-  // Forest-green V / diamond chest collar trim
-  px(11, 24, 10, 2, PALETTE.kanneGreenDark);
-  px(12, 25, 8, 2, PALETTE.kanneGreen);
-  px(13, 27, 6, 2, PALETTE.kanneGreen);
-  px(14, 29, 4, 1, PALETTE.kanneGreenDark);
-  // Diamond skin window inside green trim
-  px(14, 26, 4, 2, PALETTE.skin);
-  px(15, 25, 2, 1, PALETTE.skin);
+  // Main rounded bob crown silhouette
+  px(13, 5, 14, 1, PALETTE.outline);
+  px(11, 6, 18, 19, PALETTE.outline);
+  px(10, 9, 20, 16, PALETTE.outline);
+  px(13, 6, 14, 18, PALETTE.kanneHair);
+  px(11, 8, 18, 16, PALETTE.kanneHair);
+  // Warm ginger hair highlight arc
+  px(13, 7, 14, 2, PALETTE.kanneHairLight);
+  px(12, 9, 4, 2, PALETTE.kanneHairLight);
+  px(24, 9, 4, 2, PALETTE.kanneHairLight);
+  // Subtle lower hair shading
+  px(11, 21, 3, 4, PALETTE.kanneHairDark);
+  px(26, 21, 3, 4, PALETTE.kanneHairDark);
+
+  // Neck & White cold-shoulder top w/ distinctive forest-green diamond collar!
+  px(17, 25, 6, 5, PALETTE.skinShade);
+  px(18, 25, 4, 4, PALETTE.skin);
+
+  // Shoulders & white top
+  px(7, 30, 26, 9, PALETTE.outline);
+  px(8, 31, 24, 8, PALETTE.kanneWhite);
+  px(8, 37, 24, 2, PALETTE.kanneWhiteShade);
+  // Cold-shoulder skin cutouts w/ forest-green edge & little ribbons
+  px(8, 31, 5, 4, PALETTE.kanneGreen);
+  px(9, 32, 3, 3, PALETTE.skin);
+  px(8, 35, 3, 1, PALETTE.kanneGreenDark);
+  px(27, 31, 5, 4, PALETTE.kanneGreen);
+  px(28, 32, 3, 3, PALETTE.skin);
+  px(29, 35, 3, 1, PALETTE.kanneGreenDark);
+
+  // Forest-green neckline & diamond chest cutout!
+  px(15, 29, 10, 2, PALETTE.kanneGreenDark);
+  px(16, 31, 8, 2, PALETTE.kanneGreen);
+  px(17, 33, 6, 2, PALETTE.kanneGreen);
+  px(18, 35, 4, 2, PALETTE.kanneGreenDark);
+  px(19, 37, 2, 1, PALETTE.kanneGreenDark);
+  // Inner skin diamond
+  px(17, 30, 6, 2, PALETTE.skin);
+  px(18, 32, 4, 2, PALETTE.skin);
+  px(19, 34, 2, 1, PALETTE.skin);
 
   // Face oval
-  px(10, 10, 12, 11, PALETTE.skin);
-  px(11, 20, 10, 1, PALETTE.skinShade);
+  px(13, 12, 14, 14, PALETTE.skin);
+  px(14, 25, 12, 1, PALETTE.skinShade);
+  px(15, 26, 10, 1, PALETTE.outline);
 
-  // Blunt parted ginger bangs overlapping forehead
-  px(10, 9, 12, 3, PALETTE.kanneHair);
-  px(11, 11, 3, 2, PALETTE.kanneHair);
-  px(15, 11, 2, 3, PALETTE.kanneHairDark);
-  px(18, 11, 3, 2, PALETTE.kanneHair);
+  // Center-parted fluffy bangs (exactly like model sheet 1!)
+  px(12, 11, 16, 3, PALETTE.kanneHair);
+  px(12, 13, 4, 3, PALETTE.kanneHair);
+  px(24, 13, 4, 3, PALETTE.kanneHair);
+  px(16, 13, 2, 3, PALETTE.kanneHair);
+  px(22, 13, 2, 3, PALETTE.kanneHair);
+  px(19, 13, 2, 4, PALETTE.kanneHairDark); // central bang tuft
+  // Inner side locks curving toward chin
+  px(11, 15, 2, 10, PALETTE.kanneHair);
+  px(27, 15, 2, 10, PALETTE.kanneHair);
+  px(12, 23, 2, 2, PALETTE.kanneHairDark);
+  px(26, 23, 2, 2, PALETTE.kanneHairDark);
 
-  // Eyes, brows, cheeks, mouth by mood
+  // Facial expressions
   if (mood === 'flustered') {
-    // Tightly shut wincing > < eyes like the anime screenshot + big crying/panicked mouth + sweat drop!
-    px(11, 14, 3, 1, PALETTE.eyeDark);
-    px(12, 15, 2, 1, PALETTE.eyeDark);
-    px(11, 16, 3, 1, PALETTE.eyeDark);
+    // Tightly shut wincing > < eyes + panicked open mouth + sweat drop
+    px(14, 18, 3, 1, PALETTE.eyeDark);
+    px(16, 19, 2, 1, PALETTE.eyeDark);
+    px(14, 20, 3, 1, PALETTE.eyeDark);
 
-    px(18, 14, 3, 1, PALETTE.eyeDark);
-    px(18, 15, 2, 1, PALETTE.eyeDark);
-    px(18, 16, 3, 1, PALETTE.eyeDark);
+    px(23, 18, 3, 1, PALETTE.eyeDark);
+    px(22, 19, 2, 1, PALETTE.eyeDark);
+    px(23, 20, 3, 1, PALETTE.eyeDark);
 
-    // Blush & open wailing mouth
-    px(10, 17, 2, 1, PALETTE.blush);
-    px(20, 17, 2, 1, PALETTE.blush);
-    px(14, 17, 4, 3, '#d9777f');
-    px(14, 17, 4, 1, '#a6444e');
-    // Blue sweat drop
-    px(26, 8, 2, 3, '#6ce2ff');
-    px(26, 8, 1, 1, '#ffffff');
+    px(13, 21, 3, 1, PALETTE.blush);
+    px(24, 21, 3, 1, PALETTE.blush);
+    px(18, 22, 4, 3, '#d9727b');
+    px(18, 22, 4, 1, '#a6444e');
+    // Sweat drop
+    px(33, 8, 2, 4, '#6ce2ff');
+    px(33, 8, 1, 1, '#ffffff');
   } else if (mood === 'smile') {
-    // Happy bright curved eyes ^ ^
-    px(11, 14, 3, 1, PALETTE.eyeDark);
-    px(11, 15, 1, 1, PALETTE.eyeDark);
-    px(13, 15, 1, 1, PALETTE.eyeDark);
+    // Bright cheerful amber eyes + warm open smile
+    px(14, 17, 4, 1, PALETTE.eyeDark);
+    px(14, 18, 4, 3, PALETTE.eyeKanne);
+    px(15, 18, 2, 2, '#4a1f0e');
+    px(15, 18, 1, 1, '#ffffff');
 
-    px(18, 14, 3, 1, PALETTE.eyeDark);
-    px(18, 15, 1, 1, PALETTE.eyeDark);
-    px(20, 15, 1, 1, PALETTE.eyeDark);
+    px(22, 17, 4, 1, PALETTE.eyeDark);
+    px(22, 18, 4, 3, PALETTE.eyeKanne);
+    px(23, 18, 2, 2, '#4a1f0e');
+    px(23, 18, 1, 1, '#ffffff');
 
-    px(10, 16, 2, 1, PALETTE.blush);
-    px(20, 16, 2, 1, PALETTE.blush);
-    // Cheerful smile
-    px(14, 18, 4, 2, '#d4666e');
-    px(14, 18, 4, 1, '#ffffff');
+    px(13, 21, 2, 1, PALETTE.blush);
+    px(25, 21, 2, 1, PALETTE.blush);
+    px(18, 23, 4, 1, '#c95f68');
+    px(19, 24, 2, 1, '#c95f68');
   } else {
-    // Expressive warm amber-brown anime eyes
-    px(11, 14, 3, 3, PALETTE.eyeKanne);
-    px(11, 14, 1, 1, '#ffffff');
-    px(11, 13, 3, 1, PALETTE.eyeDark);
+    // Expressive amber eyes
+    px(14, 17, 4, 1, PALETTE.eyeDark);
+    px(14, 18, 4, 3, PALETTE.eyeKanne);
+    px(15, 18, 2, 2, '#4a1f0e');
+    px(15, 18, 1, 1, '#ffffff');
 
-    px(18, 14, 3, 3, PALETTE.eyeKanne);
-    px(18, 14, 1, 1, '#ffffff');
-    px(18, 13, 3, 1, PALETTE.eyeDark);
+    px(22, 17, 4, 1, PALETTE.eyeDark);
+    px(22, 18, 4, 3, PALETTE.eyeKanne);
+    px(23, 18, 2, 2, '#4a1f0e');
+    px(23, 18, 1, 1, '#ffffff');
 
     if (mood === 'angry') {
-      // Determined angled eyebrows
-      px(11, 12, 2, 1, PALETTE.kanneHairDark);
-      px(13, 13, 1, 1, PALETTE.kanneHairDark);
-      px(19, 12, 2, 1, PALETTE.kanneHairDark);
-      px(18, 13, 1, 1, PALETTE.kanneHairDark);
-      px(14, 18, 4, 1, '#b04e56');
+      px(14, 15, 3, 1, PALETTE.kanneHairDark);
+      px(17, 16, 1, 1, PALETTE.kanneHairDark);
+      px(23, 15, 3, 1, PALETTE.kanneHairDark);
+      px(22, 16, 1, 1, PALETTE.kanneHairDark);
+      px(18, 23, 4, 1, '#b34d55');
     } else {
-      // Neutral soft blush & gentle mouth
-      px(10, 17, 2, 1, PALETTE.blush);
-      px(20, 17, 2, 1, PALETTE.blush);
-      px(15, 18, 2, 1, '#c46a6a');
+      px(13, 21, 2, 1, PALETTE.blush);
+      px(25, 21, 2, 1, PALETTE.blush);
+      px(18, 23, 4, 1, '#c26c6c');
     }
   }
 
@@ -393,8 +422,8 @@ function buildKannePortrait(mood: PortraitMood): HTMLCanvasElement {
 
 function buildLawinePortrait(mood: PortraitMood): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
+  c.width = 40;
+  c.height = 40;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
 
@@ -403,117 +432,129 @@ function buildLawinePortrait(mood: PortraitMood): HTMLCanvasElement {
     ctx.fillRect(x, y, w, h);
   };
 
-  // Portrait background (cool twilight-indigo)
-  px(0, 0, 32, 32, '#1a2036');
-  px(1, 1, 30, 30, '#252f4d');
+  // Portrait background (refined twilight navy)
+  px(0, 0, 40, 40, '#181e33');
+  px(1, 1, 38, 38, '#232e4f');
 
-  // Long straight silver-grey hair draping behind shoulders!
-  px(6, 10, 20, 21, PALETTE.outline);
-  px(7, 11, 18, 20, PALETTE.lawineHair);
-  px(7, 13, 2, 18, PALETTE.lawineHairDark);
-  px(23, 13, 2, 18, PALETTE.lawineHairDark);
-  px(9, 12, 2, 18, PALETTE.lawineHairLight);
-  px(21, 12, 2, 18, PALETTE.lawineHairLight);
+  // Long waist-length warm ash-grey hair flowing straight down behind shoulders!
+  px(9, 10, 22, 29, PALETTE.outline);
+  px(10, 11, 20, 28, PALETTE.lawineHair);
+  px(10, 13, 2, 26, PALETTE.lawineHairDark);
+  px(28, 13, 2, 26, PALETTE.lawineHairDark);
+  px(12, 12, 2, 26, PALETTE.lawineHairLight);
+  px(26, 12, 2, 26, PALETTE.lawineHairLight);
 
-  // Iconic BIG WHITE WIDE-BRIMMED SUN HAT with periwinkle ribbon & bow!
-  // Rounded hat dome
-  px(11, 2, 10, 1, PALETTE.outline);
-  px(9, 3, 14, 5, PALETTE.outline);
-  px(11, 3, 10, 5, PALETTE.lawineHatWhite);
-  px(10, 4, 12, 4, PALETTE.lawineHatWhite);
-  px(12, 3, 8, 2, '#ffffff');
-  // Ribbon band across dome + bow on right side
-  px(9, 6, 14, 2, PALETTE.lawineRibbon);
-  px(21, 5, 4, 4, PALETTE.outline);
-  px(22, 6, 2, 2, PALETTE.lawineRibbon);
-  px(23, 8, 2, 3, PALETTE.lawineRibbonDark);
-  // Wide white hat brim sweeping across top!
-  px(2, 7, 28, 4, PALETTE.outline);
-  px(3, 8, 26, 2, PALETTE.lawineHatWhite);
-  px(4, 9, 24, 1, PALETTE.lawineHatShade);
+  // Rounded crown of ash-grey hair + side braids pinned back!
+  px(13, 4, 14, 1, PALETTE.outline);
+  px(11, 5, 18, 10, PALETTE.outline);
+  px(10, 8, 20, 8, PALETTE.outline);
+  px(13, 5, 14, 9, PALETTE.lawineHair);
+  px(11, 7, 18, 8, PALETTE.lawineHair);
+  // Subtle light sheen across hair top
+  px(13, 6, 14, 2, PALETTE.lawineHairLight);
+  px(14, 8, 3, 2, PALETTE.lawineHairLight);
+  px(23, 8, 3, 2, PALETTE.lawineHairLight);
+  // Braided temple detail on left & right edges
+  px(10, 11, 2, 2, PALETTE.lawineHairDark);
+  px(11, 13, 2, 2, PALETTE.lawineHairLight);
+  px(28, 11, 2, 2, PALETTE.lawineHairDark);
+  px(27, 13, 2, 2, PALETTE.lawineHairLight);
 
-  // Neck & Periwinkle cardigan over white ruffled blouse!
-  px(13, 20, 6, 4, PALETTE.skinShade);
-  px(14, 20, 4, 3, PALETTE.skin);
-  px(6, 24, 20, 7, PALETTE.outline);
-  // Lavender-blue cardigan shoulders & sides
-  px(7, 25, 18, 6, PALETTE.lawineCardigan);
-  px(7, 25, 4, 2, PALETTE.lawineCardiganLight);
-  px(21, 25, 4, 2, PALETTE.lawineCardiganLight);
-  px(7, 29, 5, 2, PALETTE.lawineCardiganShade);
-  px(20, 29, 5, 2, PALETTE.lawineCardiganShade);
-  // White ruffled blouse center panel
-  px(12, 24, 8, 7, PALETTE.lawineWhite);
-  px(13, 26, 6, 1, PALETTE.lawineWhiteShade);
-  px(13, 28, 6, 1, PALETTE.lawineWhiteShade);
-  // Cardigan inner hem border
-  px(11, 25, 1, 6, PALETTE.lawineCardiganShade);
-  px(20, 25, 1, 6, PALETTE.lawineCardiganShade);
+  // Neck + Iconic Royal-Blue Capelet w/ Crisp White Trim & White Laced Center Blouse!
+  px(17, 25, 6, 4, PALETTE.skinShade);
+  px(18, 25, 4, 3, PALETTE.skin);
+
+  // High collar w/ white trim
+  px(15, 27, 10, 3, PALETTE.outline);
+  px(16, 28, 8, 2, PALETTE.lawineBlue);
+  px(16, 27, 8, 1, PALETTE.lawineWhite);
+
+  // Wide royal-blue capelet sweeping over both shoulders!
+  px(5, 30, 30, 9, PALETTE.outline);
+  px(6, 30, 28, 8, PALETTE.lawineBlue);
+  px(8, 30, 6, 3, PALETTE.lawineBlueLight);
+  px(26, 30, 6, 3, PALETTE.lawineBlueLight);
+  px(6, 34, 4, 3, PALETTE.lawineBlueDark);
+  px(30, 34, 4, 3, PALETTE.lawineBlueDark);
+  // Crisp white double border & ruffled capelet hem!
+  px(6, 36, 28, 1, PALETTE.lawineWhite);
+  px(6, 38, 28, 1, PALETTE.lawineWhite);
+  for (let rx = 7; rx < 33; rx += 3) {
+    px(rx, 37, 2, 1, PALETTE.lawineWhiteShade);
+  }
+  // White ruffled & laced center panel down front of capelet
+  px(17, 29, 6, 10, PALETTE.lawineWhite);
+  px(16, 30, 1, 9, PALETTE.lawineWhiteShade);
+  px(23, 30, 1, 9, PALETTE.lawineWhiteShade);
+  // Fine dark center lacing ticks
+  px(18, 31, 4, 1, PALETTE.lawineLace);
+  px(18, 34, 4, 1, PALETTE.lawineLace);
+  px(18, 37, 4, 1, PALETTE.lawineLace);
 
   // Face oval
-  px(10, 11, 12, 10, PALETTE.skin);
-  px(11, 20, 10, 1, PALETTE.skinShade);
+  px(13, 12, 14, 14, PALETTE.skin);
+  px(14, 25, 12, 1, PALETTE.skinShade);
+  px(15, 26, 10, 1, PALETTE.outline);
 
-  // Signature straight blunt silver-grey bangs right under hat brim!
-  px(9, 10, 14, 3, PALETTE.lawineHair);
-  px(10, 10, 12, 1, PALETTE.lawineHairDark);
-  px(11, 11, 10, 1, PALETTE.lawineHairLight);
-  // Side silver-grey hair framing cheeks
-  px(9, 12, 2, 11, PALETTE.lawineHair);
-  px(21, 12, 2, 11, PALETTE.lawineHair);
+  // Signature straight blunt ash-grey bangs across forehead!
+  px(12, 10, 16, 5, PALETTE.lawineHair);
+  px(13, 10, 14, 1, PALETTE.lawineHairLight);
+  px(13, 14, 14, 1, PALETTE.lawineHairDark);
+  // Thin vertical bang gaps
+  px(16, 13, 1, 2, PALETTE.skin);
+  px(23, 13, 1, 2, PALETTE.skin);
+  // Cheek-framing straight locks
+  px(11, 14, 2, 11, PALETTE.lawineHair);
+  px(27, 14, 2, 11, PALETTE.lawineHair);
 
-  // Cool blue half-lidded / sharp anime eyes & expression
+  // Cool sapphire-blue eyes & expressions
   if (mood === 'angry') {
-    // Scowling cool eyebrows + sharp blue gaze
-    px(11, 13, 3, 1, PALETTE.outline);
-    px(18, 13, 3, 1, PALETTE.outline);
-    px(12, 14, 2, 1, PALETTE.outline);
-    px(18, 14, 2, 1, PALETTE.outline);
+    // Furrowed sharp brows + intense cool blue stare
+    px(14, 16, 4, 1, PALETTE.outline);
+    px(16, 17, 2, 1, PALETTE.outline);
+    px(22, 16, 4, 1, PALETTE.outline);
+    px(22, 17, 2, 1, PALETTE.outline);
 
-    px(11, 15, 3, 2, PALETTE.eyeLawine);
-    px(11, 15, 1, 1, '#c7e8ff');
-    px(18, 15, 3, 2, PALETTE.eyeLawine);
-    px(18, 15, 1, 1, '#c7e8ff');
+    px(14, 18, 4, 3, PALETTE.eyeLawine);
+    px(15, 18, 1, 1, '#d6eeff');
+    px(22, 18, 4, 3, PALETTE.eyeLawine);
+    px(23, 18, 1, 1, '#d6eeff');
 
-    // Irritated scolding mouth
-    px(14, 18, 4, 1, '#b8535c');
-    px(15, 19, 2, 1, '#8c3b42');
+    px(18, 23, 4, 1, '#b8535c');
+    px(19, 24, 2, 1, '#8c3b42');
   } else if (mood === 'smile') {
-    // Calm confident eyes + proud small smile
-    px(11, 14, 3, 1, PALETTE.outline);
-    px(18, 14, 3, 1, PALETTE.outline);
-    px(11, 15, 3, 2, PALETTE.eyeLawine);
-    px(11, 15, 1, 1, '#ffffff');
-    px(18, 15, 3, 2, PALETTE.eyeLawine);
-    px(18, 15, 1, 1, '#ffffff');
+    px(14, 17, 4, 1, PALETTE.outline);
+    px(22, 17, 4, 1, PALETTE.outline);
+    px(14, 18, 4, 3, PALETTE.eyeLawine);
+    px(15, 18, 1, 1, '#ffffff');
+    px(22, 18, 4, 3, PALETTE.eyeLawine);
+    px(23, 18, 1, 1, '#ffffff');
 
-    px(10, 17, 2, 1, PALETTE.blush);
-    px(20, 17, 2, 1, PALETTE.blush);
-    px(14, 18, 4, 1, '#c7616b');
-    px(15, 19, 2, 1, '#c7616b');
+    px(13, 21, 2, 1, PALETTE.blush);
+    px(25, 21, 2, 1, PALETTE.blush);
+    px(18, 23, 4, 1, '#c4646c');
+    px(19, 24, 2, 1, '#c4646c');
   } else if (mood === 'flustered') {
-    // Surprised wider blue eyes + soft blush + tiny sweat drop
-    px(11, 13, 3, 1, PALETTE.outline);
-    px(18, 13, 3, 1, PALETTE.outline);
-    px(11, 14, 3, 3, PALETTE.eyeLawine);
-    px(11, 14, 1, 1, '#ffffff');
-    px(18, 14, 3, 3, PALETTE.eyeLawine);
-    px(18, 14, 1, 1, '#ffffff');
+    px(14, 17, 4, 1, PALETTE.outline);
+    px(22, 17, 4, 1, PALETTE.outline);
+    px(14, 18, 4, 3, PALETTE.eyeLawine);
+    px(15, 18, 1, 1, '#ffffff');
+    px(22, 18, 4, 3, PALETTE.eyeLawine);
+    px(23, 18, 1, 1, '#ffffff');
 
-    px(10, 17, 2, 1, PALETTE.blush);
-    px(20, 17, 2, 1, PALETTE.blush);
-    px(15, 18, 2, 1, '#b85c66');
-    px(25, 12, 2, 3, '#7ae8ff');
+    px(13, 21, 2, 1, PALETTE.blush);
+    px(25, 21, 2, 1, PALETTE.blush);
+    px(19, 23, 2, 1, '#b85c66');
+    px(32, 11, 2, 4, '#7ae8ff');
   } else {
-    // Iconic deadpan aloof expression from the anime screenshot!
-    px(11, 14, 3, 1, PALETTE.outline);
-    px(18, 14, 3, 1, PALETTE.outline);
-    px(11, 15, 3, 2, PALETTE.eyeLawine);
-    px(12, 15, 1, 1, '#c7e8ff');
-    px(18, 15, 3, 2, PALETTE.eyeLawine);
-    px(19, 15, 1, 1, '#c7e8ff');
-    // Tiny flat calm mouth
-    px(15, 18, 2, 1, '#ad7878');
+    // Classic aloof cool gaze from sheet 2!
+    px(14, 17, 4, 1, PALETTE.outline);
+    px(22, 17, 4, 1, PALETTE.outline);
+    px(14, 18, 4, 3, PALETTE.eyeLawine);
+    px(15, 18, 1, 1, '#d6eeff');
+    px(22, 18, 4, 3, PALETTE.eyeLawine);
+    px(23, 18, 1, 1, '#d6eeff');
+    px(19, 23, 2, 1, '#b37a7a');
   }
 
   return c;
@@ -928,7 +969,7 @@ function buildCharacterSpriteSet(
   for (const m of moods) {
     const canvas = id === 'kanne' ? buildKannePortrait(m) : buildLawinePortrait(m);
     portraits[m] = canvas;
-    portraitUrls[m] = bakeScaledDataUrl(canvas, 4);
+    portraitUrls[m] = bakeScaledDataUrl(canvas, 3);
   }
 
   return {
@@ -938,7 +979,7 @@ function buildCharacterSpriteSet(
     flashLeft,
     portraits,
     portraitUrls,
-    previewSpriteUrl: bakeScaledDataUrl(right[0], 4),
+    previewSpriteUrl: bakeScaledDataUrl(right[0], 3),
   };
 }
 

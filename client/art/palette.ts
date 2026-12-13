@@ -1,52 +1,52 @@
 /**
- * Harmonious retro 16-bit fantasy pixel-art palette tuned to canonical
- * anime colors for Kanne & Lawine (Magic School era).
+ * Harmonious retro 16-bit fantasy pixel-art palette matched directly to
+ * official character design sheets for Kanne & Lawine.
  */
 export const PALETTE = {
   // Outlines & shadow
   outline: '#1a1826',
   shadow: 'rgba(12, 11, 22, 0.42)',
 
-  // Kanne (Ginger-orange twin side-ups, white cold-shoulder top w/ forest-green trim, pale green shorts, silver trident staff)
-  kanneHairDark: '#8f3816',
-  kanneHair: '#cf6129',
-  kanneHairLight: '#f09254',
-  kanneWhite: '#f5f8f5',
-  kanneWhiteShade: '#cbd6ce',
-  kanneGreenDark: '#235930',
-  kanneGreen: '#3b8248',
-  kanneShorts: '#78ab7c',
-  kanneShortsShade: '#538259',
-  kanneBoots: '#543728',
+  // Kanne (Copper-ginger bob w/ downward flared side pigtails, white cold-shoulder crop top
+  // w/ forest-green diamond trim, olive-green shorts + white belt, white thigh-high boots)
+  kanneHairDark: '#8c391a',
+  kanneHair: '#c75a2b',
+  kanneHairLight: '#eb8d50',
+  kanneWhite: '#f5f8fa',
+  kanneWhiteShade: '#ced7e0',
+  kanneGreenDark: '#1f522d',
+  kanneGreen: '#317543',
+  kanneShorts: '#619642',
+  kanneShortsShade: '#426b2a',
+  kanneBeltBuckle: '#8f99ad',
   kanneStaff: '#a2aec2',
   kanneStaffLight: '#e0e9f7',
   kanneWaterCore: '#45d4ff',
   kanneWaterLight: '#cff7ff',
 
-  // Lawine (Silver-grey waist-length straight hair, white wide-brimmed sun hat w/ periwinkle ribbon, lavender-blue cardigan + white ruffled blouse)
-  lawineHairDark: '#788094',
-  lawineHair: '#adb5c7',
-  lawineHairLight: '#d8dfed',
-  lawineHatWhite: '#f7f9fc',
-  lawineHatShade: '#cfd8e8',
-  lawineRibbonDark: '#4757b3',
-  lawineRibbon: '#6a7de0',
-  lawineCardigan: '#9aaaf2',
-  lawineCardiganLight: '#becafa',
-  lawineCardiganShade: '#6f80cc',
-  lawineWhite: '#f7faff',
-  lawineWhiteShade: '#d5deed',
-  lawineShoe: '#6375cf',
+  // Lawine (Warm ash-grey long straight hair w/ blunt bangs & side braids, royal-blue capelet
+  // w/ white ruffled trim, white laced center blouse, diagonal white belt, flared royal-blue skirt,
+  // white lace-up thigh-high boots w/ black toes)
+  lawineHairDark: '#736f6c',
+  lawineHair: '#a6a19d',
+  lawineHairLight: '#ccc7c2',
+  lawineBlueDark: '#1a2a6b',
+  lawineBlue: '#2b44a1',
+  lawineBlueLight: '#4766cf',
+  lawineWhite: '#f5f7fc',
+  lawineWhiteShade: '#cdd5e6',
+  lawineLace: '#495066',
+  lawineShoe: '#1e202c',
   lawineStaff: '#9eb6d4',
   lawineIceCore: '#9ef2ff',
 
   // Skin & expressions
-  skin: '#ffe0c8',
-  skinShade: '#e3b091',
+  skin: '#ffe0c9',
+  skinShade: '#e3b296',
   blush: '#f59898',
-  eyeDark: '#241e2e',
-  eyeKanne: '#7a3b1e',
-  eyeLawine: '#3660ba',
+  eyeDark: '#231c29',
+  eyeKanne: '#7d381e',
+  eyeLawine: '#2c52ad',
   eyeWhite: '#ffffff',
 
   // Enemies
