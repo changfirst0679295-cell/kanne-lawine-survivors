@@ -1,6 +1,6 @@
 import { CHARACTER_LIST, CHARACTERS } from '@shared/config/characters.js';
 import { CUTSCENES } from '@shared/config/cutscenes.js';
-import { SKILLS, getLearnableSkillsForCharacter } from '@shared/config/skills.js';
+import { SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from '@shared/config/skills.js';
 import { STAGES } from '@shared/config/stages.js';
 import { STAT_LIST } from '@shared/config/stats.js';
 import {
@@ -585,9 +585,17 @@ export class UIController {
       .map((slot) => {
         const cfg = SKILLS[slot.id];
         const isMax = slot.level >= MAX_SKILL_LEVEL;
+        const req = getSkillUpgradeRequirement(slot.level);
         const curLv = cfg.levels[slot.level - 1];
         const nextLv = !isMax ? cfg.levels[slot.level] : null;
-        const canUpgrade = !isMax && player.sp >= 1;
+        const levelMet = req ? player.level >= req.minPlayerLevel : false;
+        const spMet = req ? player.sp >= req.spCost : false;
+        const canUpgrade = !isMax && levelMet && spMet;
+        const btnLabel = isMax
+          ? 'MAX'
+          : !levelMet && req
+            ? `需 LV ${req.minPlayerLevel} (${req.spCost} SP)`
+            : `升級 (${req?.spCost ?? 1} SP)`;
         return `
           <div class="prep-skill-card pixel-box elem-${cfg.element}">
             <div class="prep-skill-head">
@@ -598,7 +606,7 @@ export class UIController {
               </div>
               <button class="pixel-btn small-btn ${canUpgrade ? 'primary-btn' : 'disabled-btn'}"
                 data-upgrade-skill="${slot.id}" ${canUpgrade ? '' : 'disabled'} type="button">
-                ${isMax ? 'MAX' : '升級 (1 SP)'}
+                ${btnLabel}
               </button>
             </div>
             <div class="prep-skill-desc">目前：${curLv.summary}${nextLv ? ` → 下一級：<strong>${nextLv.summary}</strong>` : ''}</div>

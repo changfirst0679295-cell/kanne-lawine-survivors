@@ -86,6 +86,13 @@ test('tutorial stage lifecycle: story toggle, branching cutscene flags, strict S
   assert.equal(engine.getSnapshot().players[0].sp, spBefore - 1);
   assert.equal(engine.getSnapshot().players[0].skills.some((s) => s.id === 'spring_puddle'), true);
 
+  // Escalating upgrade gate: cannot rush water_bolt to Lv.4+ while player level < 7
+  for (let i = 0; i < 5; i++) {
+    engine.handleCommand('p1', { type: 'prep_upgrade_skill', skillId: 'water_bolt' });
+  }
+  const wbSlot = engine.getSnapshot().players[0].skills.find((s) => s.id === 'water_bolt')!;
+  assert.ok(wbSlot.level <= 3, `Early player (LV ${engine.getSnapshot().players[0].level}) must not rush skill past Lv.3, got Lv.${wbSlot.level}`);
+
   // Valid AP allocation: vitality increases maxHp by 15
   const maxHpBefore = engine.getSnapshot().players[0].maxHp;
   engine.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });

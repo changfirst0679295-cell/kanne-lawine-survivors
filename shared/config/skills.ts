@@ -1,5 +1,25 @@
 import type { CharacterId, QuickPerkOption, SkillConfig, SkillId } from '../types.js';
 
+export interface SkillUpgradeRequirement {
+  spCost: number;
+  minPlayerLevel: number;
+}
+
+/**
+ * Escalating SP cost & character level gate so players cannot rush a MAX Lv.5
+ * skill during early Magic School drills — encouraging gradual multi-stage growth.
+ */
+export const SKILL_UPGRADE_REQUIREMENTS: Record<number, SkillUpgradeRequirement> = {
+  1: { spCost: 1, minPlayerLevel: 2 },  // Lv.1 -> Lv.2
+  2: { spCost: 2, minPlayerLevel: 4 },  // Lv.2 -> Lv.3
+  3: { spCost: 3, minPlayerLevel: 7 },  // Lv.3 -> Lv.4
+  4: { spCost: 4, minPlayerLevel: 10 }, // Lv.4 -> Lv.5
+};
+
+export function getSkillUpgradeRequirement(currentLevel: number): SkillUpgradeRequirement | null {
+  return SKILL_UPGRADE_REQUIREMENTS[currentLevel] ?? null;
+}
+
 export const SKILLS: Record<SkillId, SkillConfig> = {
   water_bolt: {
     id: 'water_bolt',
@@ -10,11 +30,11 @@ export const SKILLS: Record<SkillId, SkillConfig> = {
     description: '朝最近魔物發射水球，命中炸開水花造成濺射並附加「潮濕」狀態。',
     iconKey: 'water_bolt',
     levels: [
-      { damage: 22, cooldown: 0.62, count: 1, radius: 24, pierce: 1, duration: 3.8, speed: 245, summary: '基礎水彈 + 水花濺射潮濕' },
-      { damage: 27, cooldown: 0.56, count: 2, radius: 28, pierce: 1, duration: 4.0, speed: 255, summary: '水彈數量 +1、傷害提升' },
-      { damage: 32, cooldown: 0.50, count: 2, radius: 32, pierce: 2, duration: 4.2, speed: 265, summary: '穿透 +1、水花濺射擴大' },
-      { damage: 39, cooldown: 0.45, count: 3, radius: 36, pierce: 2, duration: 4.5, speed: 275, summary: '三連發水彈、冷卻縮短' },
-      { damage: 48, cooldown: 0.38, count: 4, radius: 42, pierce: 3, duration: 5.0, speed: 290, summary: '四連高壓水彈＋大水花' },
+      { damage: 19, cooldown: 0.72, count: 1, radius: 20, pierce: 1, duration: 3.5, speed: 240, summary: '基礎水彈 + 小水花潮濕' },
+      { damage: 23, cooldown: 0.66, count: 1, radius: 24, pierce: 2, duration: 3.8, speed: 250, summary: '穿透 +1、水花範圍與傷害提升' },
+      { damage: 28, cooldown: 0.60, count: 2, radius: 28, pierce: 2, duration: 4.0, speed: 260, summary: '雙發水彈、穩定控場濺射' },
+      { damage: 34, cooldown: 0.54, count: 2, radius: 32, pierce: 3, duration: 4.4, speed: 270, summary: '高穿透 3 體＋廣域水花' },
+      { damage: 43, cooldown: 0.46, count: 3, radius: 38, pierce: 3, duration: 5.0, speed: 285, summary: '三連高壓水彈＋大水花！' },
     ],
   },
   spring_puddle: {
@@ -58,11 +78,11 @@ export const SKILLS: Record<SkillId, SkillConfig> = {
     description: '自動鎖敵發射貫穿冰箭；命中潮濕或水邊敵人直接凍結並觸發碎冰暴擊！',
     iconKey: 'ice_arrow',
     levels: [
-      { damage: 22, cooldown: 0.68, count: 1, radius: 7, pierce: 3, duration: 2.0, speed: 310, summary: '貫穿 3 體的銳利冰箭' },
-      { damage: 27, cooldown: 0.62, count: 2, radius: 7, pierce: 3, duration: 2.2, speed: 325, summary: '雙發冰箭、傷害提升' },
-      { damage: 33, cooldown: 0.56, count: 2, radius: 8, pierce: 4, duration: 2.4, speed: 340, summary: '高穿透 4 體、凍結更久' },
-      { damage: 40, cooldown: 0.50, count: 3, radius: 8, pierce: 5, duration: 2.6, speed: 355, summary: '三連發散射貫穿冰矢' },
-      { damage: 50, cooldown: 0.42, count: 4, radius: 9, pierce: 6, duration: 3.0, speed: 375, summary: '四連疾速冰箭風暴！' },
+      { damage: 20, cooldown: 0.78, count: 1, radius: 7, pierce: 2, duration: 1.8, speed: 305, summary: '貫穿 2 體的銳利冰箭' },
+      { damage: 25, cooldown: 0.72, count: 1, radius: 7, pierce: 3, duration: 2.0, speed: 320, summary: '穿透 +1、傷害與凍結提升' },
+      { damage: 30, cooldown: 0.65, count: 2, radius: 8, pierce: 3, duration: 2.2, speed: 335, summary: '雙發冰箭、壓制直線魔物' },
+      { damage: 37, cooldown: 0.58, count: 2, radius: 8, pierce: 4, duration: 2.5, speed: 350, summary: '高穿透 4 體、碎冰連發' },
+      { damage: 46, cooldown: 0.50, count: 3, radius: 9, pierce: 5, duration: 2.8, speed: 370, summary: '三連極速貫穿冰矢風暴！' },
     ],
   },
   frost_nova: {

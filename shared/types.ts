@@ -247,6 +247,7 @@ export interface EnemyState {
   freezeTimer: number; // seconds remaining of Freeze status
   slowTimer: number;   // seconds remaining of Slow status
   hitFlashTicks: number;
+  attackCooldown: number;
 }
 
 export interface ProjectileState {
@@ -262,6 +263,17 @@ export interface ProjectileState {
   damage: number;
   pierceLeft: number;
   hitEnemyIds: number[];
+  ttl: number;
+}
+
+export interface EnemyProjectileState {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
   ttl: number;
 }
 
@@ -364,6 +376,7 @@ export interface RoomSnapshot {
   players: PlayerState[];
   enemies: EnemyState[];
   projectiles: ProjectileState[];
+  enemyProjectiles: EnemyProjectileState[];
   puddles: PuddleState[];
   icicles: IcicleStrikeState[];
   orbitOrbs: OrbitOrbState[];

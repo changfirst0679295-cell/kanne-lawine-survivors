@@ -1,6 +1,6 @@
 import { CHARACTERS } from './config/characters.js';
 import { CUTSCENES } from './config/cutscenes.js';
-import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter } from './config/skills.js';
+import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from './config/skills.js';
 import { INITIAL_STAGE_ID, STAGES } from './config/stages.js';
 import { STATS } from './config/stats.js';
 import { SeededRng } from './rng.js';
@@ -13,6 +13,7 @@ import {
   type ClientCommand,
   type CutsceneRuntimeState,
   type ElementType,
+  type EnemyProjectileState,
   type EnemyState,
   type EnemyType,
   type IcicleStrikeState,
@@ -107,6 +108,7 @@ export class GameEngine {
   private inputs = new Map<string, PlayerInput>();
   private enemies: EnemyState[] = [];
   private projectiles: ProjectileState[] = [];
+  private enemyProjectiles: EnemyProjectileState[] = [];
   private puddles: PuddleState[] = [];
   private icicles: IcicleStrikeState[] = [];
   private orbitOrbs: OrbitOrbState[] = [];
@@ -171,7 +173,7 @@ export class GameEngine {
       maxHp: cfg.baseHp,
       level: 1,
       xp: 0,
-      xpToNext: 18,
+      xpToNext: 24,
       sp: 0,
       ap: 0,
       inWaterSource: false,
@@ -328,11 +330,13 @@ export class GameEngine {
 
       case 'prep_upgrade_skill': {
         if (this.phase !== 'STAGE_PREP') return;
-        if (player.sp < 1) return;
         const slot = player.skills.find((s) => s.id === cmd.skillId);
         if (!slot || slot.level >= MAX_SKILL_LEVEL) return;
+        const req = getSkillUpgradeRequirement(slot.level);
+        if (!req) return;
+        if (player.sp < req.spCost || player.level < req.minPlayerLevel) return;
 
-        player.sp -= 1;
+        player.sp -= req.spCost;
         slot.level += 1;
         player.ready = false;
         break;
@@ -519,6 +523,7 @@ export class GameEngine {
   private clearBattleEntities(): void {
     this.enemies = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
     this.puddles = [];
     this.icicles = [];
     this.orbitOrbs = [];
@@ -571,8 +576,9 @@ export class GameEngine {
     // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
     this.updatePlayers(stage);
 
-    // 3. Update projectiles, puddles, icicles, orbits, beams
+    // 3. Update projectiles, enemy projectiles, puddles, icicles, orbits, beams
     this.updateProjectiles(stage);
+    this.updateEnemyProjectiles(stage);
     this.updatePuddles();
     this.updateIcicles();
     this.updateOrbitOrbs();
@@ -703,8 +709,8 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Gentle HP scaling for Stage 2+ (EX) and 2P co-op
-    const stageScale = stage.index > 1 ? 1.25 : 1.0;
+    // Meaningful HP scaling for Stage 2+ (EX) and 2P co-op
+    const stageScale = stage.index > 1 ? 1.45 : 1.0;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
 
@@ -728,6 +734,7 @@ export class GameEngine {
       freezeTimer: 0,
       slowTimer: 0,
       hitFlashTicks: 0,
+      attackCooldown: tpl.isElite ? 1.8 : 3.2,
     });
   }
 
@@ -738,15 +745,15 @@ export class GameEngine {
   private getPlayerAreaMult(player: PlayerState, element: ElementType): number {
     let mult = 1 + player.stats.area * 0.1 + player.stageBonuses.areaPct;
     if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
-      mult *= 1.2;
+      mult *= 1.14;
     }
     return mult;
   }
 
   private getPlayerCooldownMult(player: PlayerState, element: ElementType): number {
-    let mult = Math.max(0.42, 1 - player.stats.haste * 0.07 - player.stageBonuses.hastePct);
+    let mult = Math.max(0.45, 1 - player.stats.haste * 0.07 - player.stageBonuses.hastePct);
     if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
-      mult *= 0.78;
+      mult *= 0.86;
     }
     return mult;
   }
@@ -1118,6 +1125,60 @@ export class GameEngine {
     this.projectiles = alive;
   }
 
+  private updateEnemyProjectiles(stage: StageConfig): void {
+    const alive: EnemyProjectileState[] = [];
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+    const pad = stage.wallThickness - 4;
+
+    for (const ep of this.enemyProjectiles) {
+      ep.x += ep.vx * SIM_DT;
+      ep.y += ep.vy * SIM_DT;
+      ep.ttl -= SIM_DT;
+
+      if (
+        ep.ttl <= 0 ||
+        ep.x < pad ||
+        ep.x > stage.width - pad ||
+        ep.y < pad ||
+        ep.y > stage.height - pad
+      ) {
+        continue;
+      }
+
+      // Blocked by solid stone pillars, but flies right over the central fountain!
+      let blocked = false;
+      for (const obs of stage.obstacles) {
+        if (obs.kind !== 'pillar') continue;
+        if (obs.shape === 'rect' && obs.w && obs.h) {
+          if (
+            ep.x + ep.radius > obs.x - obs.w / 2 &&
+            ep.x - ep.radius < obs.x + obs.w / 2 &&
+            ep.y + ep.radius > obs.y - obs.h / 2 &&
+            ep.y - ep.radius < obs.y + obs.h / 2
+          ) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+      if (blocked) continue;
+
+      let hitPlayer = false;
+      for (const p of alivePlayers) {
+        if (p.invulnTicks > 0) continue;
+        if (Math.hypot(p.x - ep.x, p.y - ep.y) <= ep.radius + 7) {
+          this.hurtPlayer(p, ep.damage);
+          hitPlayer = true;
+          break;
+        }
+      }
+      if (!hitPlayer) {
+        alive.push(ep);
+      }
+    }
+    this.enemyProjectiles = alive;
+  }
+
   private updatePuddles(): void {
     const alive: PuddleState[] = [];
     for (const pd of this.puddles) {
@@ -1416,6 +1477,26 @@ export class GameEngine {
         if (Math.abs(e.vx) > 1) {
           e.facing = e.vx >= 0 ? 1 : -1;
         }
+
+        // Anti-camping ranged pressure: Elite Golems (and Stage EX Mana Birds) lob dodgeable rune orbs!
+        if (e.isElite || (stage.index > 1 && e.type === 'mana_bird')) {
+          e.attackCooldown -= SIM_DT;
+          if (e.attackCooldown <= 0 && dist <= 270 && dist >= 46) {
+            e.attackCooldown = e.isElite ? 2.5 : 4.2;
+            const orbSpeed = e.isElite ? 108 : 96;
+            const ang = Math.atan2(dy, dx);
+            this.enemyProjectiles.push({
+              id: this.nextEntityId++,
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang) * orbSpeed,
+              vy: Math.sin(ang) * orbSpeed,
+              radius: e.isElite ? 5 : 4,
+              damage: e.isElite ? 12 : 8,
+              ttl: 3.2,
+            });
+          }
+        }
       }
 
       // Soft separation between nearby enemies so swarms stay readable
@@ -1437,7 +1518,8 @@ export class GameEngine {
         }
       }
 
-      this.resolveActorCollisions(e, e.radius, stage);
+      // Flying mana birds glide straight over the fountain & crates to break static camping!
+      this.resolveActorCollisions(e, e.radius, stage, e.type === 'mana_bird');
 
       // Contact damage against alive players
       for (const p of alivePlayers) {
@@ -1571,7 +1653,7 @@ export class GameEngine {
       while (r.xp >= r.xpToNext) {
         r.xp -= r.xpToNext;
         r.level += 1;
-        r.xpToNext = Math.round(18 + (r.level - 1) * 11 + Math.pow(r.level - 1, 1.35) * 3);
+        r.xpToNext = Math.round(24 + (r.level - 1) * 14 + Math.pow(r.level - 1, 1.45) * 4);
         r.sp += 1;
         r.ap += 1;
         r.hp = Math.min(r.maxHp, r.hp + 8);
@@ -1606,6 +1688,7 @@ export class GameEngine {
     actor: { x: number; y: number },
     radius: number,
     stage: StageConfig,
+    isFlying = false,
   ): void {
     const minX = stage.wallThickness + radius;
     const maxX = stage.width - stage.wallThickness - radius;
@@ -1616,6 +1699,7 @@ export class GameEngine {
     actor.y = Math.max(minY, Math.min(maxY, actor.y));
 
     for (const obs of stage.obstacles) {
+      if (isFlying && obs.kind !== 'pillar') continue;
       this.pushOutOfObstacle(actor, radius, obs);
     }
 
@@ -1718,6 +1802,7 @@ export class GameEngine {
       })),
       enemies: this.enemies.map((e) => ({ ...e })),
       projectiles: this.projectiles.map((p) => ({ ...p, hitEnemyIds: [...p.hitEnemyIds] })),
+      enemyProjectiles: this.enemyProjectiles.map((ep) => ({ ...ep })),
       puddles: this.puddles.map((p) => ({ ...p })),
       icicles: this.icicles.map((ic) => ({ ...ic })),
       orbitOrbs: this.orbitOrbs.map((o) => ({ ...o })),

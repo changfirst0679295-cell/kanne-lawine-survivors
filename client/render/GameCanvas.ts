@@ -404,11 +404,12 @@ export class GameCanvas {
       item.draw();
     }
 
-    // 6. Combat projectiles, orbits, Zoltraak beams, falling icicles
+    // 6. Combat projectiles, enemy rune orbs, orbits, Zoltraak beams, falling icicles
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawBeams(ctx, snapshot);
       this.drawOrbitOrbs(ctx, snapshot);
       this.drawProjectiles(ctx, snapshot);
+      this.drawEnemyProjectiles(ctx, snapshot);
       this.drawFallingIcicles(ctx, snapshot);
     }
 
@@ -808,6 +809,23 @@ export class GameCanvas {
   private drawOrbitOrbs(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
     for (const orb of snapshot.orbitOrbs) {
       this.drawPixelWaterOrb(ctx, Math.round(orb.x), Math.round(orb.y));
+    }
+  }
+
+  private drawEnemyProjectiles(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    for (const ep of snapshot.enemyProjectiles) {
+      const x = Math.round(ep.x);
+      const y = Math.round(ep.y);
+      const r = Math.max(4, Math.round(ep.radius));
+      ctx.fillStyle = PALETTE.outline;
+      ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+      ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
+      ctx.fillStyle = '#d92b48';
+      ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
+      ctx.fillStyle = '#ff9157';
+      ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
+      ctx.fillStyle = '#fff5c2';
+      ctx.fillRect(x - 1, y - 1, 2, 2);
     }
   }
 

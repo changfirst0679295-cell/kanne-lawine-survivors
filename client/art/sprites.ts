@@ -37,9 +37,9 @@ export interface SpriteAtlas {
 }
 
 // =========================================================================
-// KANNE (22x26) — Copper-ginger bob w/ downward flared side pigtails,
-// white cold-shoulder crop top + forest-green diamond trim, bare midriff,
-// white belt + olive-green shorts, WHITE THIGH-HIGH BOOTS, silver trident
+// KANNE (24x26) — Distinct twin side pigtails (clear top ties & wide flared
+// bunches), white cold-shoulder crop top + forest-green diamond trim, bare
+// midriff, white belt + olive-green shorts, WHITE THIGH-HIGH BOOTS, trident
 // =========================================================================
 const KANNE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
@@ -63,90 +63,90 @@ const KANNE_COLORS: Record<string, string> = {
 };
 
 const KANNE_IDLE = [
-  '.................o.o.o',
-  '.....ooooooo.....MoMoM',
-  '...ooHHhhhHHoo...oMMMo',
-  '..oHhhHHHHHhhHo...obo.',
-  '..oHHHdHHHdHHHo....m..',
-  '.oHHHdsssssdHHHo...m..',
-  '.oHHdsewswesdHHo...m..',
-  '.odHdspssspsdHdo...m..',
-  '..ooddsssssddoo....m..',
-  '....ooossssoo......m..',
-  '...oogwgggwgwoo....m..',
-  '..oswwgwggwgwwso...m..',
-  '.oWwwWwwggwwWwwWo..m..',
-  '.oWw.oWwwwwWo.wWoom...',
-  '..oo.oGggggGo.oo.o.m..',
-  '.....oossssso......m..',
-  '....oowwkwwwoo.....m..',
-  '....oqqqqqqqqo.....m..',
-  '....oQqqooqqQo.....m..',
-  '....oWwooowwWo.....m..',
-  '.....os....so......o..',
-  '.....ow....wo.........',
-  '.....oW....Wo.........',
-  '.....ow....wo.........',
-  '....oWw....wWo........',
-  '....ooo....ooo........',
+  '...................o.o.o',
+  '.......ooooo.......MoMoM',
+  '...oo.oHhhhHo.oo...oMMMo',
+  '..oHhoHHHHHHHoHhO...obo.'.replace('O', 'o'),
+  '..oHdoHHdHdHHodHo....m..',
+  '.oHHdoHdsssdHodHHo...m..',
+  '.oHHdoHsewseHodHHo...m..',
+  'oHHHd.ospspso.dHHHo..m..',
+  'odddo..odssdo..odddo.m..',
+  '.ooo...oossoo...ooo..m..',
+  '.....oogwggwgoo......m..',
+  '....oswwgwggwwso.....m..',
+  '...oWwwWwwggWwwWo....m..',
+  '...oWw.oWwwWo.wWo...om..',
+  '....oo.oGggGo.oo...o.m..',
+  '.......osssso........m..',
+  '......oowkwwwo.......m..',
+  '......oqqqqqqo.......m..',
+  '......oQqqoqQo.......m..',
+  '......oWwoowWo.......m..',
+  '.......os..so........o..',
+  '.......ow..wo...........',
+  '.......oW..Wo...........',
+  '.......ow..wo...........',
+  '......oWw..wWo..........',
+  '......ooo..ooo..........',
 ];
 
 const KANNE_WALK1 = [
-  '..................o.o.',
-  '.................MoMoM',
-  '.....ooooooo.....oMMMo',
-  '...ooHHhhhHHoo....obo.',
-  '..oHhhHHHHHhhHo....m..',
-  '..oHHHdHHHdHHHo....m..',
-  '.oHHHdsssssdHHHo...m..',
-  '.oHHdsewswesdHHo...m..',
-  '.odHdspssspsdHdo...m..',
-  '..ooddsssssddoo....m..',
-  '...oogwgggwgwoo....m..',
-  '..oswwgwggwgwwso...m..',
-  '.oWwwWwwggwwWwwWoom...',
-  '.oWw.oWwwwwWo.wWoo.m..',
-  '..oo.oGggggGo.oo...m..',
-  '.....oossssso......m..',
-  '....oowwkwwwoo.....m..',
-  '....oqqqqqqqqo.....m..',
-  '...oQqqo..oqqQo....m..',
-  '...oWwo....owWo....o..',
-  '...os........so.......',
-  '..ow..........wo......',
-  '..oW..........Wo......',
-  '.oWw..........wWo.....',
-  '.ooo..........ooo.....',
-  '......................',
+  '....................o.o.',
+  '...................MoMoM',
+  '.......ooooo.......oMMMo',
+  '..ooo.oHhhhHo.ooo...obo.',
+  '.oHHhoHHHHHHHoHHho...m..',
+  '.oHHdoHHdHdHHodHHo...m..',
+  'oHHHdoHdsssdHodHHHo..m..',
+  'oHHHd.oHsewseHodHHo..m..',
+  'odddo..ospspso.odddo.m..',
+  '.ooo....odssdo..ooo..m..',
+  '.....oogwggwgoo......m..',
+  '....oswwgwggwwso....om..',
+  '...oWwwWwwggWwwWo..o.m..',
+  '...oWw.oWwwWo.wWo....m..',
+  '....oo.oGggGo.oo.....m..',
+  '.......osssso........m..',
+  '......oowkwwwo.......m..',
+  '......oqqqqqqo.......m..',
+  '.....oQqqooqqQo......m..',
+  '.....oWwo..owWo......o..',
+  '.....os......so.........',
+  '....ow........wo........',
+  '....oW........Wo........',
+  '...oWw........wWo.......',
+  '...ooo........ooo.......',
+  '........................',
 ];
 
 const KANNE_WALK2 = [
-  '.................o.o.o',
-  '.................MoMoM',
-  '.....ooooooo.....oMMMo',
-  '...ooHHhhhHHoo....obo.',
-  '..oHhhHHHHHhhHo....m..',
-  '..oHHHdHHHdHHHo....m..',
-  '.oHHHdsssssdHHHo...m..',
-  '.oHHdsewswesdHHo...m..',
-  '.odHdspssspsdHdo...m..',
-  '..ooddsssssddoo....m..',
-  '...oogwgggwgwoo....m..',
-  '..oswwgwggwgwwso...m..',
-  '.oWwwWwwggwwWwwWo..m..',
-  '.oWw.oWwwwwWo.wWoom...',
-  '..oo.oGggggGo.oo.o.m..',
-  '.....oossssso......m..',
-  '....oowwkwwwoo.....m..',
-  '....oqqqqqqqqo.....m..',
-  '.....oQqooqqo......m..',
-  '.....oWwoowWo......m..',
-  '......os..so.......o..',
-  '.....ow....wo.........',
-  '.....oW....Wo.........',
-  '.....oWw..wWo.........',
-  '.....ooo..ooo.........',
-  '......................',
+  '...................o.o.o',
+  '...................MoMoM',
+  '.......ooooo.......oMMMo',
+  '...oo.oHhhhHo.oo....obo.',
+  '..oHhoHHHHHHHoHho....m..',
+  '..oHdoHHdHdHHodHo....m..',
+  '.oHHdoHdsssdHodHHo...m..',
+  '.oHHdoHsewseHodHHo...m..',
+  'oHHHd.ospspso.dHHHo..m..',
+  '.oddo..odssdo..oddo..m..',
+  '.....oogwggwgoo......m..',
+  '....oswwgwggwwso.....m..',
+  '...oWwwWwwggWwwWo....m..',
+  '...oWw.oWwwWo.wWo...om..',
+  '....oo.oGggGo.oo...o.m..',
+  '.......osssso........m..',
+  '......oowkwwwo.......m..',
+  '......oqqqqqqo.......m..',
+  '.......oQqqQo........m..',
+  '.......oWwwWo........m..',
+  '........osso.........o..',
+  '.......ow..wo...........',
+  '.......oW..Wo...........',
+  '.......oWw.wWo..........',
+  '.......ooo.ooo..........',
+  '........................',
 ];
 
 // =========================================================================
@@ -280,38 +280,50 @@ function buildKannePortrait(mood: PortraitMood): HTMLCanvasElement {
   px(0, 0, 40, 40, '#1a2333');
   px(1, 1, 38, 38, '#26394e');
 
-  // Downward-flared A-frame side pigtails (matching sheet 1 exactly!)
-  // Left flared pigtail hanging beside cheek to jaw
-  px(6, 11, 5, 13, PALETTE.outline);
-  px(5, 14, 5, 10, PALETTE.outline);
-  px(4, 18, 4, 6, PALETTE.outline);
-  px(7, 12, 4, 11, PALETTE.kanneHair);
-  px(6, 15, 4, 8, PALETTE.kanneHair);
-  px(5, 19, 3, 4, PALETTE.kanneHairDark);
-  px(7, 13, 2, 4, PALETTE.kanneHairLight);
+  // Clearly separated, puffy downward-flared twin side pigtails (matching sheet 1!)
+  // Left pigtail: distinct pinched top arch + wide A-frame flare + feathered tips
+  px(6, 7, 4, 2, PALETTE.outline);
+  px(5, 9, 6, 15, PALETTE.outline);
+  px(3, 13, 7, 12, PALETTE.outline);
+  px(2, 18, 6, 7, PALETTE.outline);
+  px(6, 8, 3, 15, PALETTE.kanneHair);
+  px(5, 10, 5, 13, PALETTE.kanneHair);
+  px(4, 14, 5, 9, PALETTE.kanneHair);
+  px(3, 19, 4, 4, PALETTE.kanneHairDark);
+  px(6, 9, 2, 5, PALETTE.kanneHairLight);
+  px(4, 23, 2, 2, PALETTE.kanneHairDark); // feathery lower tip
+  // Crisp dark parting crease + tie notch between crown and left pigtail
+  px(10, 8, 1, 16, PALETTE.outline);
+  px(9, 9, 2, 2, PALETTE.kanneHairDark);
 
-  // Right flared pigtail hanging beside cheek to jaw
-  px(29, 11, 5, 13, PALETTE.outline);
-  px(30, 14, 5, 10, PALETTE.outline);
-  px(32, 18, 4, 6, PALETTE.outline);
-  px(29, 12, 4, 11, PALETTE.kanneHair);
-  px(30, 15, 4, 8, PALETTE.kanneHair);
-  px(32, 19, 3, 4, PALETTE.kanneHairDark);
-  px(31, 13, 2, 4, PALETTE.kanneHairLight);
+  // Right pigtail: distinct pinched top arch + wide A-frame flare + feathered tips
+  px(30, 7, 4, 2, PALETTE.outline);
+  px(29, 9, 6, 15, PALETTE.outline);
+  px(30, 13, 7, 12, PALETTE.outline);
+  px(32, 18, 6, 7, PALETTE.outline);
+  px(31, 8, 3, 15, PALETTE.kanneHair);
+  px(30, 10, 5, 13, PALETTE.kanneHair);
+  px(31, 14, 5, 9, PALETTE.kanneHair);
+  px(33, 19, 4, 4, PALETTE.kanneHairDark);
+  px(32, 9, 2, 5, PALETTE.kanneHairLight);
+  px(34, 23, 2, 2, PALETTE.kanneHairDark); // feathery lower tip
+  // Crisp dark parting crease + tie notch between crown and right pigtail
+  px(29, 8, 1, 16, PALETTE.outline);
+  px(29, 9, 2, 2, PALETTE.kanneHairDark);
 
-  // Main rounded bob crown silhouette
-  px(13, 5, 14, 1, PALETTE.outline);
-  px(11, 6, 18, 19, PALETTE.outline);
-  px(10, 9, 20, 16, PALETTE.outline);
-  px(13, 6, 14, 18, PALETTE.kanneHair);
-  px(11, 8, 18, 16, PALETTE.kanneHair);
+  // Main rounded central crown silhouette (kept compact so side pigtails clearly pop out!)
+  px(14, 5, 12, 1, PALETTE.outline);
+  px(12, 6, 16, 19, PALETTE.outline);
+  px(11, 8, 18, 17, PALETTE.outline);
+  px(14, 6, 12, 18, PALETTE.kanneHair);
+  px(12, 8, 16, 16, PALETTE.kanneHair);
   // Warm ginger hair highlight arc
-  px(13, 7, 14, 2, PALETTE.kanneHairLight);
-  px(12, 9, 4, 2, PALETTE.kanneHairLight);
-  px(24, 9, 4, 2, PALETTE.kanneHairLight);
+  px(14, 7, 12, 2, PALETTE.kanneHairLight);
+  px(13, 9, 3, 2, PALETTE.kanneHairLight);
+  px(24, 9, 3, 2, PALETTE.kanneHairLight);
   // Subtle lower hair shading
-  px(11, 21, 3, 4, PALETTE.kanneHairDark);
-  px(26, 21, 3, 4, PALETTE.kanneHairDark);
+  px(12, 21, 2, 4, PALETTE.kanneHairDark);
+  px(26, 21, 2, 4, PALETTE.kanneHairDark);
 
   // Neck & White cold-shoulder top w/ distinctive forest-green diamond collar!
   px(17, 25, 6, 5, PALETTE.skinShade);
@@ -373,9 +385,9 @@ function buildKannePortrait(mood: PortraitMood): HTMLCanvasElement {
     px(24, 21, 3, 1, PALETTE.blush);
     px(18, 22, 4, 3, '#d9727b');
     px(18, 22, 4, 1, '#a6444e');
-    // Sweat drop
-    px(33, 8, 2, 4, '#6ce2ff');
-    px(33, 8, 1, 1, '#ffffff');
+    // Sweat drop cleanly above right pigtail
+    px(35, 4, 2, 4, '#6ce2ff');
+    px(35, 4, 1, 1, '#ffffff');
   } else if (mood === 'smile') {
     // Bright cheerful amber eyes + warm open smile
     px(14, 17, 4, 1, PALETTE.eyeDark);

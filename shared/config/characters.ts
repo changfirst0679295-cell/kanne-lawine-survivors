@@ -9,7 +9,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     element: 'water',
     startingSkill: 'water_bolt',
     passiveName: '水源感應',
-    passiveDesc: '靠近噴水池或站在水窪上時，水系冷卻 -22%、範圍 +20%',
+    passiveDesc: '靠近噴水池或站在水窪上時，水系冷卻 -14%、範圍 +14%',
     baseHp: 100,
     baseSpeed: 100,
     accentColor: '#4ed4ff',
