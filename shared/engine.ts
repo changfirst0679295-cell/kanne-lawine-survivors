@@ -2,7 +2,7 @@ import { CHARACTERS } from './config/characters.js';
 import { CUTSCENES } from './config/cutscenes.js';
 import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from './config/skills.js';
 import { INITIAL_STAGE_ID, STAGES } from './config/stages.js';
-import { STATS } from './config/stats.js';
+import { STATS, getStatUpgradeCost } from './config/stats.js';
 import { SeededRng } from './rng.js';
 import {
   MAX_SKILL_LEVEL,
@@ -211,7 +211,7 @@ export class GameEngine {
       maxHp: cfg.baseHp,
       level: 1,
       xp: 0,
-      xpToNext: 24,
+      xpToNext: 80,
       sp: 0,
       ap: 0,
       inWaterSource: false,
@@ -373,16 +373,18 @@ export class GameEngine {
 
       case 'prep_allocate_stat': {
         if (this.phase !== 'STAGE_PREP') return;
-        if (player.ap < 1) return;
         const cfg = STATS[cmd.statId];
         if (!cfg) return;
-        if (player.stats[cmd.statId] >= cfg.maxRank) return;
+        const curRank = player.stats[cmd.statId];
+        if (curRank >= cfg.maxRank) return;
+        const cost = getStatUpgradeCost(curRank);
+        if (player.ap < cost) return;
 
-        player.ap -= 1;
+        player.ap -= cost;
         player.stats[cmd.statId] += 1;
         if (cmd.statId === 'vitality') {
-          player.maxHp += 15;
-          player.hp = Math.min(player.maxHp, player.hp + 15);
+          player.maxHp += 12;
+          player.hp = Math.min(player.maxHp, player.hp + 12);
         }
         player.ready = false;
         break;
@@ -788,11 +790,11 @@ export class GameEngine {
   }
 
   private getPlayerPowerMult(player: PlayerState): number {
-    return 1 + player.stats.power * 0.1 + player.stageBonuses.powerPct;
+    return 1 + player.stats.power * 0.06 + player.stageBonuses.powerPct;
   }
 
   private getPlayerAreaMult(player: PlayerState, element: ElementType): number {
-    let mult = 1 + player.stats.area * 0.1 + player.stageBonuses.areaPct;
+    let mult = 1 + player.stats.area * 0.06 + player.stageBonuses.areaPct;
     if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
       mult *= 1.14;
     }
@@ -800,7 +802,7 @@ export class GameEngine {
   }
 
   private getPlayerCooldownMult(player: PlayerState, element: ElementType): number {
-    let mult = Math.max(0.45, 1 - player.stats.haste * 0.07 - player.stageBonuses.hastePct);
+    let mult = Math.max(0.42, 1 - player.stats.haste * 0.04 - player.stageBonuses.hastePct);
     if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
       mult *= 0.86;
     }
@@ -813,11 +815,11 @@ export class GameEngine {
   private getPlayerSpeed(player: PlayerState): number {
     const base = CHARACTERS[player.characterId].baseSpeed;
     const rushMult = player.rushTimer > 0 ? 1.18 : 1.0;
-    return base * (1 + player.stats.speed * 0.06 + player.stageBonuses.speedPct) * rushMult;
+    return base * (1 + player.stats.speed * 0.04 + player.stageBonuses.speedPct) * rushMult;
   }
 
   private getPlayerMagnetRadius(player: PlayerState): number {
-    return 54 * (1 + player.stats.magnet * 0.22 + player.stageBonuses.magnetPct);
+    return 54 * (1 + player.stats.magnet * 0.14 + player.stageBonuses.magnetPct);
   }
 
   private updatePlayers(stage: StageConfig): void {
@@ -1858,7 +1860,7 @@ export class GameEngine {
     while (r.xp >= r.xpToNext) {
       r.xp -= r.xpToNext;
       r.level += 1;
-      r.xpToNext = Math.round(24 + (r.level - 1) * 14 + Math.pow(r.level - 1, 1.45) * 4);
+      r.xpToNext = Math.round(80 + (r.level - 1) * 55 + Math.pow(r.level - 1, 1.75) * 28);
       r.sp += 1;
       r.ap += 1;
       r.hp = Math.min(r.maxHp, r.hp + 8);

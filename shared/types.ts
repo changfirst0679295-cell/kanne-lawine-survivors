@@ -1,7 +1,7 @@
 export const SIM_TICK_RATE = 30;
 export const SIM_DT = 1 / SIM_TICK_RATE;
 export const MAX_SKILL_SLOTS = 4;
-export const MAX_SKILL_LEVEL = 5;
+export const MAX_SKILL_LEVEL = 8;
 
 export type CharacterId = 'kanne' | 'lawine';
 export type ElementType = 'water' | 'ice' | 'arcane';
@@ -75,13 +75,7 @@ export interface SkillConfig {
   element: ElementType;
   description: string;
   iconKey: string;
-  levels: [
-    SkillLevelStats,
-    SkillLevelStats,
-    SkillLevelStats,
-    SkillLevelStats,
-    SkillLevelStats,
-  ];
+  levels: readonly SkillLevelStats[];
 }
 
 export interface StatConfig {

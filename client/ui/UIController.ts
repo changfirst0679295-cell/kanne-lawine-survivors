@@ -2,7 +2,7 @@ import { CHARACTER_LIST, CHARACTERS } from '@shared/config/characters.js';
 import { CUTSCENES } from '@shared/config/cutscenes.js';
 import { SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from '@shared/config/skills.js';
 import { STAGES } from '@shared/config/stages.js';
-import { STAT_LIST } from '@shared/config/stats.js';
+import { STAT_LIST, getStatUpgradeCost } from '@shared/config/stats.js';
 import {
   MAX_SKILL_LEVEL,
   MAX_SKILL_SLOTS,
@@ -609,7 +609,8 @@ export class UIController {
     const statsHtml = STAT_LIST.map((st) => {
       const rank = player.stats[st.id];
       const isMax = rank >= st.maxRank;
-      const canAdd = !isMax && player.ap >= 1;
+      const cost = getStatUpgradeCost(rank);
+      const canAdd = !isMax && player.ap >= cost;
       const pips = Array.from({ length: st.maxRank }, (_, i) =>
         `<span class="pip ${i < rank ? 'filled' : ''}"></span>`,
       ).join('');
@@ -618,7 +619,7 @@ export class UIController {
         <div class="prep-stat-row pixel-box">
           <div class="prep-stat-meta">
             <div class="prep-stat-top">
-              <strong>${st.name}</strong>
+              <strong>${st.name} <span class="lv-tag">${rank}/${st.maxRank}</span></strong>
               <span class="stat-bonus">${st.perRankLabel}</span>
             </div>
             <div class="prep-stat-desc">${st.shortDesc}</div>
@@ -626,7 +627,7 @@ export class UIController {
           </div>
           <button class="pixel-btn small-btn ${canAdd ? 'primary-btn' : 'disabled-btn'}"
             data-alloc-stat="${st.id}" ${canAdd ? '' : 'disabled'} type="button">
-            ${isMax ? 'MAX' : '+1 AP'}
+            ${isMax ? 'MAX' : `+1 (${cost} AP)`}
           </button>
         </div>
       `;

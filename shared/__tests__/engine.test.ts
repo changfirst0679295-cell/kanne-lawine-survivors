@@ -40,10 +40,35 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
   engine.handleCommand('p1', { type: 'cutscene_skip' });
   assert.equal(engine.getSnapshot().phase, 'PLAYING');
 
-  // Run full 75 seconds of Stage 1 tutorial with player moving safely around fountain
+  // Run full 75 seconds of Stage 1 tutorial with basic kiting movement
   for (let t = 0; t < 76 * SIM_TICK_RATE; t++) {
-    const angle = t * 0.03;
-    engine.handleCommand('p1', { type: 'input', dx: Math.cos(angle), dy: Math.sin(angle) });
+    const cur = engine.getSnapshot();
+    const p = cur.players[0];
+    let dx = (480 - p.x) * 0.002;
+    let dy = (320 - p.y) * 0.002;
+    for (const en of cur.enemies) {
+      const d = Math.hypot(p.x - en.x, p.y - en.y);
+      if (d < 85 && d > 0.1) {
+        dx += ((p.x - en.x) / d) * (90 - d) * 0.06;
+        dy += ((p.y - en.y) / d) * (90 - d) * 0.06;
+      }
+    }
+    for (const ep of cur.enemyProjectiles) {
+      const d = Math.hypot(p.x - ep.x, p.y - ep.y);
+      if (d < 65 && d > 0.1) {
+        dx += ((p.x - ep.x) / d) * 4;
+        dy += ((p.y - ep.y) / d) * 4;
+      }
+    }
+    for (const pk of cur.pickups) {
+      const d = Math.hypot(pk.x - p.x, pk.y - p.y);
+      if (d < 130 && d > 1) {
+        dx += ((pk.x - p.x) / d) * 0.6;
+        dy += ((pk.y - p.y) / d) * 0.6;
+        break;
+      }
+    }
+    engine.handleCommand('p1', { type: 'input', dx, dy });
     const snap = engine.step();
     if (snap.players[0].pendingQuickPerks) {
       engine.handleCommand('p1', { type: 'pick_quick_perk', index: 0 });
@@ -79,17 +104,20 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
   assert.equal(engine.getSnapshot().players[0].sp, spBefore - 1);
   assert.equal(engine.getSnapshot().players[0].skills.some((s) => s.id === 'spring_puddle'), true);
 
-  // Escalating upgrade gate: cannot rush water_bolt to Lv.4+ while player level < 7
-  for (let i = 0; i < 5; i++) {
+  // Escalating upgrade gate: after Stage 1, player must NOT be able to rush skill past Lv.2!
+  for (let i = 0; i < 6; i++) {
     engine.handleCommand('p1', { type: 'prep_upgrade_skill', skillId: 'water_bolt' });
   }
   const wbSlot = engine.getSnapshot().players[0].skills.find((s) => s.id === 'water_bolt')!;
-  assert.ok(wbSlot.level <= 3, `Early player (LV ${engine.getSnapshot().players[0].level}) must not rush skill past Lv.3, got Lv.${wbSlot.level}`);
+  assert.ok(
+    wbSlot.level <= 2,
+    `After Stage 1 (LV ${engine.getSnapshot().players[0].level}), skill must not rush past Lv.2, got Lv.${wbSlot.level}`,
+  );
 
-  // Valid AP allocation: vitality increases maxHp by 15
+  // Valid AP allocation: vitality increases maxHp by 12
   const maxHpBefore = engine.getSnapshot().players[0].maxHp;
   engine.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
-  assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 15);
+  assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 12);
 
   // Ready -> enters Stage 2 linear intro cutscene -> Stage 2 Creek Woods gameplay!
   engine.handleCommand('p1', { type: 'prep_ready', ready: true });
