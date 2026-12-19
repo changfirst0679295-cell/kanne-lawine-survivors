@@ -1030,6 +1030,10 @@ export class GameEngine {
 
   private getPlayerPowerMult(player: PlayerState, element?: ElementType): number {
     let mult = 1 + player.stats.power * 0.06 + player.stageBonuses.powerPct;
+    if (player.characterId === 'lawine') {
+      // Lawine's elite individual mage proficiency (+10% baseline magic power even without water!)
+      mult *= 1.1;
+    }
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).damageMult;
     }
@@ -1740,7 +1744,7 @@ export class GameEngine {
       if (canTriggerCombo) {
         const bonusMult = enemy.isBoss
           ? attacker.characterId === 'lawine'
-            ? 1.25
+            ? 1.32
             : 1.15
           : attacker.characterId === 'lawine'
             ? 1.45
