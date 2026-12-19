@@ -156,7 +156,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   frost_core: {
     radius: 13,
-    maxHp: 6,
+    maxHp: 8,
     speed: 0,
     contactDamage: 0,
     xpValue: 0,
@@ -946,9 +946,9 @@ export class GameEngine {
         if (kind === 'nova') {
           this.fireBossNovaVolley(x, y, ang + Math.PI / 10, 10, 'wisp');
         } else if (kind === 'frost_nova') {
-          this.fireBossNovaVolley(x, y, ang + Math.PI / 14, 14, 'frost', 132, 22);
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'frost', 148, 24);
         } else if (kind === 'frost_fan') {
-          this.fireBossFanVolley(x, y, ang, 7, 0.17, 'frost', 158, 22);
+          this.fireBossFanVolley(x, y, ang, 7, 0.16, 'frost', 164, 24);
         } else {
           this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
@@ -2640,28 +2640,31 @@ export class GameEngine {
             }
           }
           if (partialBreak) {
-            // Partial 1/2 break: reduced (still dangerous!) cataclysm + brief 0.85s stagger opening!
+            // Partial 1/2 break: reduced (still threatening!) cataclysm + brief 0.85s stagger opening!
             e.stunTimer = 0.85;
             if (this.frozenWaterZoneId) {
               this.frozenWaterZoneTimer = Math.min(this.frozenWaterZoneTimer, 2.5);
             }
             this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
-            this.fireBossNovaVolley(e.x, e.y, 0.25, 10, 'frost', 128, 22);
+            this.fireBossNovaVolley(e.x, e.y, 0.25, 12, 'frost', 138, 22);
             this.spawnEnemy(stage, 'canyon_hawk');
             const pad = stage.wallThickness + 34;
-            for (let h = 0; h < 4; h++) {
+            for (let h = 0; h < 5; h++) {
               const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
-              const ang = (h / 4) * Math.PI * 2 + 0.5;
-              const bx = pTarget ? pTarget.x + Math.cos(ang) * 52 : e.x + Math.cos(ang) * 100;
-              const by = pTarget ? pTarget.y + Math.sin(ang) * 52 : e.y + Math.sin(ang) * 100;
+              const ang = (h / 5) * Math.PI * 2 + 0.45;
+              const leadX = pTarget ? pTarget.x + pTarget.vx * 0.28 : e.x;
+              const leadY = pTarget ? pTarget.y + pTarget.vy * 0.28 : e.y;
+              const distR = h === 0 ? 10 : 56;
+              const bx = leadX + Math.cos(ang) * distR;
+              const by = leadY + Math.sin(ang) * distR;
               this.hazardZones.push({
                 id: this.nextEntityId++,
                 x: Math.max(pad, Math.min(stage.width - pad, bx)),
                 y: Math.max(pad, Math.min(stage.height - pad, by)),
-                radius: 44,
+                radius: 45,
                 damage: 24,
-                delay: 0.68 + h * 0.13,
-                maxDelay: 0.68 + h * 0.13,
+                delay: 0.56 + h * 0.10,
+                maxDelay: 0.56 + h * 0.10,
               });
             }
             this.activeBanner = {
@@ -2670,32 +2673,55 @@ export class GameEngine {
               ttl: 2.1,
             };
           } else {
-            // 0/2 cores broken: full devastating Frost Cataclysm!
+            // 0/2 cores broken: devastating double-weave Frost Cataclysm cutting off escape lanes!
             if (this.frozenWaterZoneId) {
-              this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 5.5);
+              this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 6.0);
             }
-            this.fireBossNovaVolley(e.x, e.y, 0.25, 14, 'frost', 136, 24);
+            this.fireBossNovaVolley(e.x, e.y, 0.22, 16, 'frost', 152, 26);
+            this.bossSecondVolleyTimer = 0.32;
+            this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: 0.22, kind: 'frost_nova' };
             this.spawnEnemy(stage, 'canyon_hawk');
             this.spawnEnemy(stage, 'dash_wolf');
             const pad = stage.wallThickness + 34;
-            for (let h = 0; h < 7; h++) {
+            for (let h = 0; h < 9; h++) {
               const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
-              const ang = (h / 7) * Math.PI * 2 + 0.4;
-              const bx = pTarget ? pTarget.x + Math.cos(ang) * (h < 2 ? 20 : 72) : e.x + Math.cos(ang) * 115;
-              const by = pTarget ? pTarget.y + Math.sin(ang) * (h < 2 ? 20 : 72) : e.y + Math.sin(ang) * 115;
+              const ang = (h / 8) * Math.PI * 2 + 0.35;
+              const leadX = pTarget ? pTarget.x + pTarget.vx * (0.22 + (h % 3) * 0.12) : e.x;
+              const leadY = pTarget ? pTarget.y + pTarget.vy * (0.22 + (h % 3) * 0.12) : e.y;
+              const ringR = h === 0 ? 0 : h <= 4 ? 54 : 104;
+              const bx = leadX + Math.cos(ang) * ringR;
+              const by = leadY + Math.sin(ang) * ringR;
               this.hazardZones.push({
                 id: this.nextEntityId++,
                 x: Math.max(pad, Math.min(stage.width - pad, bx)),
                 y: Math.max(pad, Math.min(stage.height - pad, by)),
-                radius: 48,
-                damage: 28,
-                delay: 0.62 + h * 0.11,
-                maxDelay: 0.62 + h * 0.11,
+                radius: 50,
+                damage: 30,
+                delay: 0.50 + h * 0.08,
+                maxDelay: 0.50 + h * 0.08,
               });
             }
+            // Drop 3 chilling frost zones around player escape lanes so jogging straight out is punished!
+            const pEsc = alivePlayers[0];
+            if (pEsc) {
+              for (let f = 0; f < 3 && this.acidPools.length < 20; f++) {
+                const fa = (f / 3) * Math.PI * 2 + 0.6;
+                this.acidPools.push({
+                  id: this.nextEntityId++,
+                  x: Math.max(pad, Math.min(stage.width - pad, pEsc.x + Math.cos(fa) * 74)),
+                  y: Math.max(pad, Math.min(stage.height - pad, pEsc.y + Math.sin(fa) * 74)),
+                  radius: 36,
+                  damagePerTick: 15,
+                  tickTimer: 0.2,
+                  ttl: 4.5,
+                  maxTtl: 4.5,
+                  variant: 'frost',
+                });
+              }
+            }
             this.activeBanner = {
-              title: '❄ 極寒大招爆發！全場冰爆與魔物襲來！',
-              subtitle: '未能擊碎冰核 — 閃避連續冰爆並注意走位！',
+              title: '❄ 極寒大招爆發！雙層極寒彈幕與連環冰爆！',
+              subtitle: '未能擊碎冰核 — 全力閃避雙重星環與封位冰霜帶！',
               ttl: 2.3,
             };
           }
@@ -2806,24 +2832,25 @@ export class GameEngine {
                 this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.11, kind: 'fan' };
               }
             } else if (e.bossAttackKind === 'frost_dive') {
-              const diveSpd = e.bossPhase >= 3 ? 380 : e.bossPhase === 2 ? 345 : 315;
-              e.dashTimer = 0.62;
+              const diveSpd = e.bossPhase >= 3 ? 425 : e.bossPhase === 2 ? 355 : 320;
+              e.dashTimer = 0.60;
               e.dashVx = Math.cos(ang) * diveSpd;
               e.dashVy = Math.sin(ang) * diveSpd;
               e.facing = e.dashVx >= 0 ? 1 : -1;
               this.bossDiveTrailTimer = 0;
             } else if (e.bossAttackKind === 'frost_breath') {
-              const frostDmg = e.bossPhase >= 3 ? 26 : e.bossPhase === 2 ? 23 : 20;
+              const frostDmg = e.bossPhase >= 3 ? 28 : e.bossPhase === 2 ? 23 : 20;
               const shardCnt = e.bossPhase >= 3 ? 9 : e.bossPhase === 2 ? 8 : 7;
-              this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.16, 'frost', 158, frostDmg);
+              const breathSpd = e.bossPhase >= 3 ? 172 : 160;
+              this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.15, 'frost', breathSpd, frostDmg);
               if (e.bossPhase >= 2) {
-                this.bossSecondVolleyTimer = 0.28;
+                this.bossSecondVolleyTimer = e.bossPhase >= 3 ? 0.24 : 0.28;
                 this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.08, kind: 'frost_fan' };
               }
             } else if (e.bossAttackKind === 'nova_barrage') {
               if (e.type === 'boss_frost_wyrm') {
-                this.fireBossNovaVolley(e.x, e.y, ang, 14, 'frost', 132, 22);
-                this.bossSecondVolleyTimer = 0.36;
+                this.fireBossNovaVolley(e.x, e.y, ang, 16, 'frost', 148, 24);
+                this.bossSecondVolleyTimer = 0.30;
                 this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'frost_nova' };
               } else {
                 this.fireBossNovaVolley(e.x, e.y, ang, 10, 'wisp');
@@ -2832,21 +2859,22 @@ export class GameEngine {
               }
             } else if (e.bossAttackKind === 'ice_barrage') {
               const pad = stage.wallThickness + 30;
-              const ringCount = e.bossPhase >= 3 ? 7 : e.bossPhase === 2 ? 6 : 5;
+              const ringCount = e.bossPhase >= 3 ? 8 : e.bossPhase === 2 ? 6 : 5;
               const ringDmg = e.bossPhase >= 3 ? 30 : e.bossPhase === 2 ? 26 : 24;
               for (let r = 0; r < ringCount; r++) {
-                const leadX = target ? target.x + target.vx * (0.24 * r) : e.telegraphTargetX;
-                const leadY = target ? target.y + target.vy * (0.24 * r) : e.telegraphTargetY;
-                const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-20, 20)));
-                const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-20, 20)));
+                const leadX = target ? target.x + target.vx * (0.28 * r) : e.telegraphTargetX;
+                const leadY = target ? target.y + target.vy * (0.28 * r) : e.telegraphTargetY;
+                const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-18, 18)));
+                const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-18, 18)));
+                const baseDelay = e.bossPhase >= 3 ? 0.50 : 0.56;
                 this.hazardZones.push({
                   id: this.nextEntityId++,
                   x: hx,
                   y: hy,
-                  radius: 46,
+                  radius: e.bossPhase >= 3 ? 48 : 46,
                   damage: ringDmg,
-                  delay: 0.64 + r * 0.18,
-                  maxDelay: 0.64 + r * 0.18,
+                  delay: baseDelay + r * 0.14,
+                  maxDelay: baseDelay + r * 0.14,
                 });
               }
             } else if (e.bossAttackKind === 'crystal_channel') {
@@ -3015,9 +3043,9 @@ export class GameEngine {
           const phaseSpeedBoost =
             e.type === 'boss_frost_wyrm'
               ? e.bossPhase >= 3
-                ? 1.42
+                ? 1.62
                 : e.bossPhase === 2
-                  ? 1.18
+                  ? 1.22
                   : 1.0
               : e.isBoss && e.bossPhase >= 3
                 ? 1.26
@@ -3038,7 +3066,7 @@ export class GameEngine {
               if (e.type === 'boss_frost_wyrm') {
                 const patterns: Array<'frost_dive' | 'frost_breath' | 'ice_barrage' | 'crystal_channel' | 'nova_barrage'> =
                   e.bossPhase >= 3
-                    ? ['frost_dive', 'nova_barrage', 'ice_barrage', 'frost_breath', 'crystal_channel']
+                    ? ['frost_dive', 'nova_barrage', 'ice_barrage', 'frost_breath', 'frost_dive', 'crystal_channel']
                     : e.bossPhase === 2
                       ? ['frost_dive', 'frost_breath', 'ice_barrage', 'crystal_channel', 'frost_dive']
                       : ['frost_dive', 'frost_breath', 'ice_barrage', 'crystal_channel'];
@@ -3048,19 +3076,23 @@ export class GameEngine {
                   pick = 'frost_dive';
                 }
                 e.bossAttackKind = pick;
-                e.attackCooldown = e.bossPhase >= 3 ? 0.88 : e.bossPhase === 2 ? 1.20 : 1.55;
+                e.attackCooldown = e.bossPhase >= 3 ? 0.62 : e.bossPhase === 2 ? 1.15 : 1.50;
                 const telegraphDur =
                   pick === 'crystal_channel'
-                    ? 0.45
+                    ? 0.42
                     : pick === 'ice_barrage'
-                      ? 0.45
-                      : pick === 'frost_dive'
-                        ? e.bossPhase >= 3
-                          ? 0.48
-                          : 0.56
-                        : e.bossPhase >= 3
-                          ? 0.48
-                          : 0.58;
+                      ? e.bossPhase >= 3
+                        ? 0.36
+                        : 0.44
+                      : pick === 'nova_barrage'
+                        ? 0.46
+                        : pick === 'frost_dive'
+                          ? e.bossPhase >= 3
+                            ? 0.42
+                            : 0.54
+                          : e.bossPhase >= 3
+                            ? 0.42
+                            : 0.56;
                 e.telegraphTimer = telegraphDur;
                 e.telegraphMax = telegraphDur;
                 e.telegraphTargetX = target.x;

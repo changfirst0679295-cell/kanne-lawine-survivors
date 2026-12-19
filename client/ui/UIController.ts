@@ -382,23 +382,21 @@ export class UIController {
       this.hudHint.classList.add('hidden');
     }
 
-    // Equipped skills strip
+    // Equipped skills strip (renders only learned skills so top-right HUD stays ultra-clean!)
     const skillsKey = player.skills.map((s) => `${s.id}:${s.level}`).join(',');
     if (skillsKey !== this.lastHudSkillsKey) {
       this.lastHudSkillsKey = skillsKey;
-      this.hudSkills.innerHTML = Array.from({ length: MAX_SKILL_SLOTS }, (_, idx) => {
-        const slot = player.skills[idx];
-        if (!slot) {
-          return `<div class="hud-skill-slot empty"><span>空</span></div>`;
-        }
-        const cfg = SKILLS[slot.id];
-        return `
-          <div class="hud-skill-slot elem-${cfg.element}" title="${cfg.name} Lv.${slot.level}">
-            <img class="pixel-img" src="${this.atlas.skillIconUrls[slot.id]}" alt="${cfg.name}" />
-            <span class="slot-lv">Lv.${slot.level}</span>
-          </div>
-        `;
-      }).join('');
+      this.hudSkills.innerHTML = player.skills
+        .map((slot) => {
+          const cfg = SKILLS[slot.id];
+          return `
+            <div class="hud-skill-slot elem-${cfg.element}" title="${cfg.name} Lv.${slot.level}">
+              <img class="pixel-img" src="${this.atlas.skillIconUrls[slot.id]}" alt="${cfg.name}" />
+              <span class="slot-lv">Lv.${slot.level}</span>
+            </div>
+          `;
+        })
+        .join('');
     }
 
     // Non-pausing 1 / 2 / 3 quick tactical perks on level up!

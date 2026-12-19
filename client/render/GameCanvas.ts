@@ -1917,11 +1917,11 @@ export class GameCanvas {
       ctx.fillRect(fx + 2, fy + 3, 1, 2);
     }
 
-    // Discrete crystal hit-pip bar on Frost Cores (6 crisp segments in solo, 9 in co-op!)
+    // Discrete crystal hit-pip bar on Frost Cores (8 crisp segments in solo, 12 in co-op!)
     if (isFrostCore) {
       const totalPips = Math.max(1, Math.round(enemy.maxHp));
       const remPips = Math.max(0, Math.ceil(enemy.hp));
-      const pipW = totalPips <= 6 ? 4 : 3;
+      const pipW = totalPips <= 8 ? 3 : 2;
       const gap = 1;
       const totalW = totalPips * pipW + (totalPips - 1) * gap;
       const startX = Math.round(ex - totalW / 2);

@@ -946,11 +946,11 @@ test('Stage 8 Frost Core 1/2 partial break: auto-aim prioritizes nearby core, 1s
     }
   }
 
-  // Verify Frost Cores use exact 6-hit fragile rule AND auto-aim prioritizes nearby core over a closer body-blocking mob!
+  // Verify Frost Cores use exact 8-hit fragile rule AND auto-aim prioritizes nearby core over a closer body-blocking mob!
   const cores = internal.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0);
   assert.equal(cores.length, 2);
   const targetCore = cores[0];
-  assert.equal(targetCore.hp, 6, 'Solo Frost Core must require exact 6 skill hits to shatter');
+  assert.equal(targetCore.hp, 8, 'Solo Frost Core must require exact 8 skill hits to shatter');
   ip.x = targetCore.x + 110;
   ip.y = targetCore.y;
   // Place a closer body-blocking mob directly between Kanne and the Frost Core!
@@ -962,19 +962,19 @@ test('Stage 8 Frost Core 1/2 partial break: auto-aim prioritizes nearby core, 1s
   const picked = internal.findNearestEnemies(ip.x, ip.y, 1, 240);
   assert.equal(picked[0]?.type, 'frost_core', 'Auto-aim must prioritize nearby Frost Core even with a swarm mob closer');
 
-  // Verify Kanne's water_bolt passes straight past the body-blocking mob and cracks exact 1 pip (6 -> 5)!
+  // Verify Kanne's water_bolt passes straight past the body-blocking mob and cracks exact 1 pip (8 -> 7)!
   let sawExactOnePipCrack = false;
   for (let t = 0; t < 2 * SIM_TICK_RATE; t++) {
     ip.hp = ip.maxHp;
     engine.handleCommand('p1', { type: 'input', dx: 0, dy: 0 });
     const s = engine.step();
     const curCore = s.enemies.find((e) => e.id === targetCore.id);
-    if (curCore && curCore.hp === 5) {
+    if (curCore && curCore.hp === 7) {
       sawExactOnePipCrack = true;
       break;
     }
   }
-  assert.equal(sawExactOnePipCrack, true, 'Locked shot must pass past body-blocking mob and crack exact 1 pip (6 -> 5)');
+  assert.equal(sawExactOnePipCrack, true, 'Locked shot must pass past body-blocking mob and crack exact 1 pip (8 -> 7)');
 
   // Now shatter ONLY the 1st Frost Core (leave 2nd core alive!) via player attack
   targetCore.hp = 1;
@@ -1001,5 +1001,28 @@ test('Stage 8 Frost Core 1/2 partial break: auto-aim prioritizes nearby core, 1s
   const expiredSnap = engine.step();
   const bossAfterExpire = expiredSnap.enemies.find((e) => e.isBoss)!;
   assert.ok(bossAfterExpire.stunTimer >= 0.7, `Partial 1/2 core break must still stagger Boss ~0.85s on channel end, got ${bossAfterExpire.stunTimer}`);
-  assert.ok(expiredSnap.hazardZones.length <= 4, `Partial 1/2 core break must reduce cataclysm blasts (<=4), got ${expiredSnap.hazardZones.length}`);
+  assert.ok(expiredSnap.hazardZones.length <= 5, `Partial 1/2 core break must reduce cataclysm blasts (<=5), got ${expiredSnap.hazardZones.length}`);
+});
+
+test('Skill slots allow learning ALL 5 character + shared spells (including Zoltraak & Defense Barrier)', () => {
+  const engine = new GameEngine({ mode: 'solo', seed: 5511, storyEnabled: false });
+  engine.addPlayer('p1', 'Mage', 'lawine');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const internal = engine as unknown as {
+    phase: string;
+    players: Map<string, { sp: number; skills: Array<{ id: string }> }>;
+  };
+  internal.phase = 'STAGE_PREP';
+  const p = internal.players.get('p1')!;
+  p.sp = 10;
+
+  engine.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'frost_nova' });
+  engine.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'icicle_drop' });
+  engine.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'defense_barrier' });
+  engine.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'zoltraak' });
+
+  const learned = engine.getSnapshot().players[0].skills.map((s) => s.id);
+  assert.equal(learned.length, 5, `Lawine must be able to equip all 5 available spells, got ${learned.join(',')}`);
+  assert.ok(learned.includes('zoltraak'), 'Must be able to learn Zoltraak alongside all signature spells + barrier');
+  assert.ok(learned.includes('defense_barrier'));
 });
