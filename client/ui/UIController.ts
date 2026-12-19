@@ -498,9 +498,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業 → 五級／四級 → 三級魔法使認證 BOSS（第 1～8 關實裝 / 全 10 關規劃）</div>
+          <div class="title-kicker">KANNE × LAWINE — 復古像素魔導倖存者</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">學校畢業 BOSS → 五級峽谷 → 四級古河床 → 三級古堡前哨 → 第 8 關「霜鎧古龍」三級認證決戰！</p>
+          <p class="game-subtitle">從魔法學校的午後庭院出發，與同窗並肩走過北境荒原與古老遺跡</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -510,23 +510,23 @@ export class UIController {
             <input type="checkbox" id="story-toggle-input" ${snap.storyEnabled ? 'checked' : ''} />
             <span class="toggle-box"></span>
             <span class="toggle-text">
-              <strong>幕間劇情演繹：${snap.storyEnabled ? '開啟' : '略過（純戰鬥）'}</strong>
-              <small>關卡間角色對話演出，不想看劇情也可關閉或隨時跳過</small>
+              <strong>幕間劇情：${snap.storyEnabled ? '開啟' : '略過'}</strong>
+              <small>播放關卡間的角色對話演出，也可隨時按略過</small>
             </span>
           </label>
 
           <div class="lobby-actions">
             <button class="pixel-btn primary-btn" id="start-solo-btn" type="button">
-              ▶ 開始單人教學關（本機免 Server）
+              ▶ 開始單人冒險
             </button>
             <button class="pixel-btn secondary-btn" id="open-coop-btn" type="button">
-              👥 雙人連線（認證制・架構預覽）
+              👥 雙人合作（即將開放）
             </button>
           </div>
         </div>
 
         <div class="lobby-footer-tips">
-          操作：<strong>WASD / 方向鍵</strong> 移動・自動詠唱・升級按 <strong>1 / 2 / 3</strong> 不暫停秒選・過關進入整備室嚴格分配 <strong>SP / AP</strong>
+          操作：<strong>WASD / 方向鍵</strong> 移動・自動詠唱・升級按 <strong>1 / 2 / 3</strong> 挑選強化・過關後於整備室配置術式與能力
         </div>
       </div>
     `;
@@ -569,39 +569,39 @@ export class UIController {
     this.modalEl.innerHTML = `
       <div class="modal-card pixel-box">
         <div class="modal-header">
-          <h2>👥 雙人線上合作（認證制權威伺服器預覽）</h2>
+          <h2>👥 雙人合作模式（籌備中）</h2>
           <button class="pixel-btn tiny-btn" id="close-coop-modal" type="button">✕</button>
         </div>
         <div class="modal-body">
           <p class="modal-lead">
-            底層模擬核心 <code>shared/</code> 與房間狀態機已原生支援<strong>雙人同步（強制 1 人康涅 ＋ 1 人拉比涅）</strong>與跨玩家「奔流巨球 × 冰箭凍結碎冰」連攜。
+            雙人模式將由兩位玩家分別扮演<strong>康涅</strong>與<strong>拉比涅</strong>並肩作戰，並觸發跨角色「操水潮濕 × 冰箭凍結碎冰」連攜技。
           </p>
           <div class="coop-spec-grid">
             <div class="coop-spec-item">
-              <strong>單人模式（目前開放）</strong>
-              <span>走 <code>LocalTransport</code>，純靜態免費託管、完全零伺服器成本。</span>
+              <strong>單人冒險（現已開放）</strong>
+              <span>隨時即可於本機單人暢玩完整試煉章節。</span>
             </div>
             <div class="coop-spec-item">
-              <strong>雙人模式（下一階段接入）</strong>
-              <span>房主輸入通行碼認證開房（控管 <code>MAX_ROOMS</code> 預算上限），隊友憑 6 碼房號免費加入。</span>
+              <strong>雙人連線（即將開放）</strong>
+              <span>由房主輸入通行碼開房，夥伴輸入 6 碼房號即可組隊加入。</span>
             </div>
           </div>
           <div class="coop-preview-form">
             <label>
-              房主通行碼（認證開房）
-              <input type="password" placeholder="例：FRIEREN-2P-DEV" disabled />
+              房主通行碼
+              <input type="password" placeholder="尚未開放" disabled />
             </label>
             <label>
-              或輸入 6 碼房號加入隊友
+              或輸入 6 碼房號加入隊伍
               <input type="text" placeholder="例：K7M2P9" disabled />
             </label>
           </div>
           <div class="modal-note">
-            💡 本次 MVP 先專注完成「教學關手感、基礎像素美術、分支幕間與整備室配點」，確認滿意後即可直接將 <code>server/</code> 接上 WebSocket 啟用線上雙人！
+            雙人連線大廳正在準備中，敬請期待！
           </div>
         </div>
         <div class="modal-footer">
-          <button class="pixel-btn primary-btn" id="close-coop-modal-ok" type="button">了解，返回大廳</button>
+          <button class="pixel-btn primary-btn" id="close-coop-modal-ok" type="button">返回大廳</button>
         </div>
       </div>
     `;
@@ -783,11 +783,11 @@ export class UIController {
             <img class="anime-portrait prep-portrait" src="${this.atlas.characters[player.characterId].portraitUrls.smile}" alt="${charCfg.name}" />
             <div>
               <div class="prep-title-row">
-                <h2>整備室 — 關卡前嚴格配點</h2>
-                ${snap.lastBossBountyXp > 0 ? `<span class="prep-bounty-pill">🏆 BOSS 討伐獎勵 +${snap.lastBossBountyXp} XP 已吸收！</span>` : ''}
+                <h2>魔導整備室</h2>
+                ${snap.lastBossBountyXp > 0 ? `<span class="prep-bounty-pill">🏆 討伐獎勵 +${snap.lastBossBountyXp} XP 已吸收</span>` : ''}
               </div>
               <div class="prep-sub">
-                ${charCfg.name}（LV ${player.level}・HP ${Math.ceil(player.hp)}/${player.maxHp}）｜下一關：<strong>${nextStage ? nextStage.name : '最終結算'}</strong>
+                ${charCfg.name}（LV ${player.level}・HP ${Math.ceil(player.hp)}/${player.maxHp}）｜下一站：<strong>${nextStage ? nextStage.name : '旅程結算'}</strong>
               </div>
             </div>
           </div>
@@ -818,7 +818,7 @@ export class UIController {
           <div class="prep-footer-btns">
             <button class="pixel-btn tiny-btn" id="prep-lobby-btn" type="button">返回大廳</button>
             <button class="pixel-btn primary-btn" id="prep-ready-btn" type="button">
-              ✓ 整備完成・進入${nextStage ? `「${nextStage.name}」` : '結算'}（Ready）
+              ✓ 整備完成・前往${nextStage ? `「${nextStage.name}」` : '結算'}
             </button>
           </div>
         </div>
@@ -877,10 +877,10 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
         <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charCfg.name}" />
-        <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
-        <h2 class="end-title">${victory ? '三級魔法使認證通關！' : '魔力耗盡・演習中止'}</h2>
+        <div class="end-kicker">${victory ? 'CHAPTER COMPLETE' : 'TRIAL FAILED'}</div>
+        <h2 class="end-title">${victory ? '三級魔法使認證合格！' : '魔力耗盡・試煉中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功討伐第 8 關「霜鎧古龍」，正式取得三級魔法使資格！魔法都市奧伊薩斯特的大門近在眼前，接下來將準備踏上第 9～10 關的一級魔法使測驗「結界破碎」終章！` : snap.stageId === 'stage_8_frost_ruins' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰霜鎧古龍時，利用 4 根冰柱遮蔽冰霜吐息；古龍蓄力凍封地熱泉時，務必優先擊碎場上 2 顆「魔力冰核」斷招破防並解凍水源！` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體、水源轉點與走位拉扯再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}討伐了鎮守冰原的「霜鎧古龍」，親手摘下三級魔法使的銀色證章。遠方的魔法都市歐伊薩斯特正等待著新的旅程——故事未完待續。` : snap.stageId === 'stage_8_frost_ruins' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰霜鎧古龍時善用冰柱遮蔽吐息，古龍蓄力時優先擊碎場上的「魔力冰核」即可削弱或中斷極寒大招。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。引誘古代水道巨獸衝撞石牆可擊碎水壓護膜，製造寶貴的破防反擊空檔。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體與走位拉扯再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">

@@ -1,13 +1,13 @@
 import type { CutsceneScript } from '../types.js';
 
 /**
- * Clean linear intermission cutscenes tracing Kanne & Lawine's steady
- * progression from Magic School drills toward the distant First-Class Mage Exam.
+ * In-world intermission dialogues tracing Kanne & Lawine's journey
+ * from noisy magic-school classmates to seasoned mages on the road to Äußerst.
  */
 export const CUTSCENES: Record<string, CutsceneScript> = {
   intro_academy: {
     id: 'intro_academy',
-    title: '序幕：魔法學校的庭院實技課',
+    title: '序幕・魔法學校的午後庭院',
     startNodeId: 'n1',
     nodes: {
       n1: {
@@ -17,7 +17,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'right',
-        text: '喂，康涅。連魔法學校最基礎的庭院實技課都想溜走，妳還想不想拿學分畢業啊？',
+        text: '喂，康涅。實技課鐘都敲了，妳還想往花壇後面躲到什麼時候？',
         nextNodeId: 'n2',
       },
       n2: {
@@ -27,7 +27,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '好痛、好痛！拉比涅妳別扯我頭髮啦！可是老師一口氣放出這麼多練習魔偶，真的很嚇人嘛……！',
+        text: '好痛、好痛！拉比涅妳別又扯我頭髮啦！可是老師今天一口氣放出這麼多木頭魔偶，萬一被圍住怎麼辦……！',
         nextNodeId: 'n3',
       },
       n3: {
@@ -37,7 +37,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '少囉嗦。在學生階段連這種基礎演習都撐不過，以後怎麼考取正式魔法使資格？更別提妳上次作夢喊著「總有一天要挑戰一級魔法使測驗」了。',
+        text: '那就別被圍住啊。連校內演習都要腳軟，將來出了這道校門妳打算靠什麼吃飯？',
         nextNodeId: 'n4',
       },
       n4: {
@@ -47,7 +47,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'neutral',
         activeSide: 'right',
-        text: '庭院正中央有座大噴水池。好好利用水源和石柱，先把今天的基礎實技課撐過去吧。',
+        text: '庭院中間的噴水池還滿著水，總不會讓妳兩手空空吧。快點，魔偶靠過來了。',
         nextNodeId: 'n5',
       },
       n5: {
@@ -57,7 +57,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '唔……說得也是！成為厲害的魔法使本來就得一步一步鍛鍊——好，先從這堂課開始加油！',
+        text: '唔……嘴上老是不饒人。好啦好啦，我會好好撐住的！',
         nextNodeId: null,
       },
     },
@@ -65,7 +65,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_tutorial: {
     id: 'clear_tutorial',
-    title: '幕間 1：庭院演習合格・踏出校門',
+    title: '幕間・演習鐘響之後',
     startNodeId: 'c1',
     nodes: {
       c1: {
@@ -75,7 +75,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '呼……呼……太好了！庭院的基礎實技課終於撐過去了！剛才那隻菁英魔偶丟魔彈的時候我差點嚇哭！',
+        text: '呼……呼……差點以為要被壓扁了！不過剛才那幾發水彈，我自己都覺得準了不少耶！',
         nextNodeId: 'c2',
       },
       c2: {
@@ -85,7 +85,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'neutral',
         activeSide: 'right',
-        text: '別太得意，這才只是校內熱身而已。老師剛剛宣布，合格的學生下一節要前往「後山溪畔林地」進行野外實習——那裡可是真的會有野生魔狼的。',
+        text: '別高興得太早。老師剛貼了公告，明天上午要帶合格的人去後山溪谷實習——那裡可不是校內的練習木偶，是真的會遇見野狼。',
         nextNodeId: 'c3',
       },
       c3: {
@@ -95,7 +95,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '嗯！我們先回整備室把剛剛賺到的技能點（SP）跟屬性點（AP）配好，再出發去後山溪畔吧！',
+        text: '野、野狼！？那今晚得先把魔導書再翻幾遍、把新術式練熟才行……拉比涅妳要陪我複習喔！',
         nextNodeId: null,
       },
     },
@@ -103,7 +103,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_creek_woods: {
     id: 'intro_creek_woods',
-    title: '第二章序幕：魔法學校・後山溪畔林地',
+    title: '後山溪畔・林間微風',
     startNodeId: 'w1',
     nodes: {
       w1: {
@@ -113,7 +113,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '哇……好清澈的小溪，直接斜穿整片林地耶！跟學校裡小小的噴水池完全不一樣！',
+        text: '哇……林子裡的風好涼，溪水比想像中還要清澈耶！在這裡就算站一整天我都願意！',
         nextNodeId: 'w2',
       },
       w2: {
@@ -123,7 +123,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '別只顧著看風景！整條溪流都是天然水源，善用河道就能壓制魔物——但小心林間魔狼的紅色預警直線衝鋒！',
+        text: '噓——別出聲。灌木叢後面有幾雙眼睛盯著我們，魔狼已經靠過來了，動作快一點！',
         nextNodeId: 'w3',
       },
       w3: {
@@ -133,7 +133,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '收到！沿著溪岸和大樹拉扯走位，順便搶老師空投的演習補給箱——野外實習開始！',
+        text: '知道了！靠著溪岸跟樹影周旋，絕不讓牠們近身！',
         nextNodeId: null,
       },
     },
@@ -141,7 +141,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_creek_woods: {
     id: 'clear_creek_woods',
-    title: '幕間 2：溪畔生還・日落總測驗前夕',
+    title: '幕間・日落前的溪谷',
     startNodeId: 'm1',
     nodes: {
       m1: {
@@ -151,7 +151,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '魔狼衝過來那瞬間真的超刺激！不過靠著這條溪流邊打邊撤，我好像真的越來越熟練控水了！',
+        text: '剛才魔狼撲過來的瞬間心臟差點停了……但我們真的撐下來了耶，拉比涅！',
         nextNodeId: 'm2',
       },
       m2: {
@@ -161,7 +161,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '嗯，比起剛進庭院時像樣多了。天色開始轉暗了，黃昏時林地魔物會變得更躁動——回整備室把點數用完，撐過最後這場黃昏總測驗吧。',
+        text: '嗯，比起在庭院裡哭喪著臉的時候像樣多了。只是天色快暗了，入夜前林子裡的魔物會更兇——先整理好魔力，把黃昏這最後一輪也撐過去吧。',
         nextNodeId: null,
       },
     },
@@ -169,7 +169,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_woods_to_grad: {
     id: 'clear_woods_to_grad',
-    title: '幕間 3：野外實習合格・畢業考核通知',
+    title: '幕間・封蠟信封',
     startNodeId: 'e1',
     nodes: {
       e1: {
@@ -179,7 +179,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '黃昏的野外總測驗也順利合格了。這下連負責考核的老師也挑不出毛病了吧。',
+        text: '天都黑透了。這下連最挑剔的導師，也找不到理由把我們留級了吧。',
         nextNodeId: 'e2',
       },
       e2: {
@@ -189,7 +189,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '欸、老師剛剛遞過來的封蠟信封是……「魔法學校畢業實地考核：清理近郊古老地下水道」！？',
+        text: '欸、等等，導師剛剛塞給我們的封蠟信封裡寫的是……「畢業實地測驗：清剿城郊古老地下水道」！？',
         nextNodeId: 'e3',
       },
       e3: {
@@ -199,7 +199,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '終於來到離開學校前的畢業大關了。聽說遺跡裡盤踞著會穿牆的水道幽靈，最深處還有守關巨獸——先回整備室配好術式再下去吧。',
+        text: '終於到這一天了啊。聽高年級說，那條廢棄水道深處一直盤踞著一頭古怪的巨獸——別慌，回去把術式準備周全再下去。',
         nextNodeId: null,
       },
     },
@@ -207,7 +207,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_aqueduct: {
     id: 'intro_aqueduct',
-    title: '第四章序幕：畢業考核・古老地下水道',
+    title: '古老地下水道・潮濕回音',
     startNodeId: 'a1',
     nodes: {
       a1: {
@@ -217,7 +217,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '好陰涼……到處都是破敗石牆和岔路，連回音都好重，總覺得隨時會有魔物從死角冒出來耶！',
+        text: '好陰涼……到處都是長滿青苔的石牆，連腳步聲都會一直迴盪，總覺得背後涼涼的耶……',
         nextNodeId: 'a2',
       },
       a2: {
@@ -227,7 +227,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '別傻站著！水道幽靈會飄過石牆逼你移動，而且 30 秒後守關的「古代水道巨獸」就會甦醒——想贏就得把它徹底擊倒！',
+        text: '別停下來，牆縫裡飄出來的是怨靈！而且最深處那道沈重的魔力已經醒了——那頭巨獸很快就會衝出來！',
         nextNodeId: 'a3',
       },
       a3: {
@@ -237,7 +237,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '聽說那隻巨獸衝撞石牆時會露出大破綻！先撐過前哨戰，再想辦法引它撞牆擊破它——我們上吧！',
+        text: '只要擺平牠，我們就能從魔法學校畢業了對吧？好……那我就不躲了，拉比涅，看緊我背後喔！',
         nextNodeId: null,
       },
     },
@@ -245,7 +245,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_aqueduct: {
     id: 'clear_aqueduct',
-    title: '第一部終幕：魔法學校畢業合格！',
+    title: '幕間・離開校門的那天',
     startNodeId: 'g1',
     nodes: {
       g1: {
@@ -255,7 +255,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '打倒古代水道巨獸了！！我們真的通過魔法學校的畢業考核了耶！',
+        text: '倒、倒下了！！那隻這麼大的巨獸，竟然真的被我們打倒了！！',
         nextNodeId: 'g2',
       },
       g2: {
@@ -265,7 +265,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '討伐這隻守關巨獸後吸收的龐大魔力，讓我們整個人都成長了一大截。總算能抬頭挺胸走出魔法學校的大門了。',
+        text: '……嗯，這次妳表現得比平常可靠一點。走吧，該回地面拿畢業證書了。',
         nextNodeId: 'g3',
       },
       g3: {
@@ -275,7 +275,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'none',
-        text: '—— 數個月後。兩人歷經多次城鎮防務與魔物清剿，已考取「五級魔法使」資格，並接下北境荒原的高風險委託。',
+        text: '—— 那年春天，兩人告別了喧鬧的魔法學校。數個月的城鎮委託與風霜歷練過後，她們在北境荒原接下了一紙報酬高得不尋常的清剿令。',
         nextNodeId: null,
       },
     },
@@ -283,7 +283,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_canyon: {
     id: 'intro_canyon',
-    title: '第五章序幕：五級實戰・乾涸礫石峽谷',
+    title: '北境赤岩峽谷・乾風',
     startNodeId: 'cn1',
     nodes: {
       cn1: {
@@ -293,7 +293,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '哇……北境邊境的風沙好大！都當上五級魔法使好幾個月了，接到這種高危委託還是會緊張耶。',
+        text: '咳咳……這風沙也太大了吧！明明已經在外面接委託好幾個月了，還是好討厭這種刮臉的乾風喔。',
         nextNodeId: 'cn2',
       },
       cn2: {
@@ -303,7 +303,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '既然敢接高報酬的邊境清剿就別抱怨。這裡的「岩殼甲蟲」外殼厚到一般魔法都難打穿，天上還有會高速俯衝的「峽谷魔鷹」。',
+        text: '嫌苦就別盯著委託板上的賞金流口水。抬頭看——峽谷上空盤旋著成群魔鷹，地面的石甲蟲也圍過來了。',
         nextNodeId: 'cn3',
       },
       cn3: {
@@ -313,7 +313,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '沒問題！這幾個月也不是白練的——保持距離看清俯衝路線、火力集中把這群荒原魔物清乾淨！',
+        text: '才沒有流口水！只是順便想存點旅費嘛——來吧，讓牠們見識一下我們這幾個月的長進！',
         nextNodeId: null,
       },
     },
@@ -321,7 +321,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_canyon: {
     id: 'clear_canyon',
-    title: '幕間 5：邊境清剿立功・四級晉升通知',
+    title: '幕間・酒館裡的協會書信',
     startNodeId: 'cc1',
     nodes: {
       cc1: {
@@ -331,7 +331,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '呼……連雙菁英魔偶加整片甲蟲潮都頂下來了，協會的評定官應該不會再把我們當菜鳥了吧！',
+        text: '呼……總算把峽谷裡的魔物全清乾淨了！鎮長看到報告時下巴都快掉下來了耶！',
         nextNodeId: 'cc2',
       },
       cc2: {
@@ -341,7 +341,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '剛收到魔導協會的晉升考核函——只要再歷練一陣、通過「枯涸古河床」的四級試煉，我們就能晉升四級魔法使。先去整備吧。',
+        text: '不只鎮長。剛剛旅店老闆轉交了一封大陸魔法協會的考評函——我們的實績已經夠資格參加下一階的實地評測了。先整頓行李吧。',
         nextNodeId: null,
       },
     },
@@ -349,7 +349,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_dry_riverbed: {
     id: 'intro_dry_riverbed',
-    title: '第六章序幕：四級晉升試煉・枯涸古河床',
+    title: '枯涸古河床・腐霧',
     startNodeId: 'dr1',
     nodes: {
       dr1: {
@@ -359,7 +359,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'neutral',
         activeSide: 'none',
-        text: '—— 又歷經數次北境遠征後，兩人迎來了大陸魔法協會核發的「四級魔法使晉升試煉」：獨自撐過枯涸古河床的魔潮。',
+        text: '—— 又過了幾個寒暑。協會指派的實地評測地點，是一條早已乾涸、終年籠罩在刺鼻瘴氣裡的古代河谷。',
         nextNodeId: 'dr2',
       },
       dr2: {
@@ -369,7 +369,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '這片古河床的霧氣好重，空氣裡還有一股刺鼻的酸味……泥地裡全是會噴腐蝕毒窪的「沼澤酸液蛙」耶！',
+        text: '好嗆……泥地裡全是冒泡的毒液，連靴子踩久了都要被溶掉啦！協會的考官挑這種地方根本是故意的吧！',
         nextNodeId: 'dr3',
       },
       dr3: {
@@ -379,7 +379,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '四級試煉本來就不是給軟弱的人過的。見綠圈預警立刻換位、別被毒沼逼進死角——拿下四級資格，離三級認證就只差一步了！',
+        text: '嫌髒就別踩進去。那些毒蛙不會給我們喘氣的空檔，想拿到更上一階的魔法使資格，就撐給協會看。',
         nextNodeId: null,
       },
     },
@@ -387,7 +387,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_dry_riverbed: {
     id: 'clear_dry_riverbed',
-    title: '幕間 6：晉升四級魔法使・邁向三級認證',
+    title: '幕間・通往古堡的邀請',
     startNodeId: 'dc1',
     nodes: {
       dc1: {
@@ -397,7 +397,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '通過四級試煉了！！酸液毒窪配雙菁英一起湧上來時心臟都快停了，但我們真的硬生生撐下來了耶！',
+        text: '活下來了……！剛才毒霧跟魔物一起壓過來的時候，我真的以為今天要交代在河床裡了！',
         nextNodeId: 'dc2',
       },
       dc2: {
@@ -407,7 +407,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '嗯，從今天起我們就是正式的四級魔法使了。再積累一段實戰歷練，就能挑戰大陸魔法協會的「三級魔法使認證」了！',
+        text: '但妳沒有退後一步。考官已經簽完名了——只要再通過協會古堡的三級認證，我們就能站上真正獨當一面的起跑線。',
         nextNodeId: 'dc3',
       },
       dc3: {
@@ -417,7 +417,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'none',
-        text: '—— 半年後。作為四級魔法使累積足夠功績的兩人，終於獲准踏入魔導協會的「古堡試煉迴廊」，迎戰三級認證前哨試煉。',
+        text: '—— 半年後，兩人背著磨舊的法杖，推開了大陸魔法協會北境古堡的沉重鐵門。',
         nextNodeId: null,
       },
     },
@@ -425,7 +425,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_fortress: {
     id: 'intro_fortress',
-    title: '第七章序幕：三級前哨・古堡試煉迴廊',
+    title: '古堡試煉迴廊・火光搖曳',
     startNodeId: 'ft1',
     nodes: {
       ft1: {
@@ -435,7 +435,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '這座協會古堡的魔力壓迫感完全不一樣……連石柱上都刻滿了封印紋章，果然三級認證的門檻好高喔！',
+        text: '這座大廳好安靜……石柱上全都是古老的封印術式，空氣沉得讓人有點喘不過氣來。',
         nextNodeId: 'ft2',
       },
       ft2: {
@@ -445,7 +445,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '別分心，看走廊上方！那些「魔導幻眼」會發射微追蹤魔球，必須善用大廳石柱把球甩掉！',
+        text: '頭頂有動靜！那些懸在半空的魔導眼已經鎖定我們了，往石柱後面躲——牠們的魔彈會轉彎！',
         nextNodeId: 'ft3',
       },
       ft3: {
@@ -455,7 +455,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '還有厚重裝甲的「黑曜魔像」在前面擋路……沒問題，繞柱閃球、抓破綻集火——撐過這關就能挑戰三級認證 BOSS 了！',
+        text: '連黑曜石造的守衛魔像都醒過來了……既然都走到這裡了，就把大廳裡的試煉全部跨過去吧！',
         nextNodeId: null,
       },
     },
@@ -463,7 +463,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_fortress: {
     id: 'clear_fortress',
-    title: '幕間 7：古堡試煉合格・三級認證決戰前夕',
+    title: '幕間・冰封之門開啟',
     startNodeId: 'fc1',
     nodes: {
       fc1: {
@@ -473,7 +473,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '追蹤魔球加黑曜魔像簡直像地獄一樣……但我們還是硬生生撐到最後一秒了！',
+        text: '呼……大廳裡的封印燈火全熄了！剛剛差點被魔彈追到繞暈頭耶……',
         nextNodeId: 'fc2',
       },
       fc2: {
@@ -483,7 +483,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '做得很好，康涅。古堡深處的蒼藍冰原大門已經開啟了——去整備室做最後確認，準備迎戰「三級魔法使認證」BOSS！',
+        text: '走廊盡頭那扇結霜的大門開了。透出來的寒氣非比尋常——在踏進去之前，先好好調整呼吸和魔力吧。',
         nextNodeId: null,
       },
     },
@@ -491,7 +491,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_frost_ruins: {
     id: 'intro_frost_ruins',
-    title: '第八章序幕：三級魔法使認證・蒼藍冰原遺跡',
+    title: '蒼藍冰原遺跡・極寒之息',
     startNodeId: 'fr1',
     nodes: {
       fr1: {
@@ -501,7 +501,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '嘶……好冷！一踏進這座遺跡連呼吸都在冒白煙，空氣裡滿滿都是古老又狂暴的冰系魔力！',
+        text: '嘶……好冷！一踏進這座遺跡連睫毛都要結霜了，遠處傳來的那股魔力簡直像暴風雪一樣……',
         nextNodeId: 'fr2',
       },
       fr2: {
@@ -511,7 +511,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '這就是大陸魔法協會用來認證三級魔法使的最終試煉場——30 秒後鎮守冰原的「霜鎧古龍」就會帶著魔物群現身。',
+        text: '這就是三級魔法使認證的最終考驗。盤踞在冰原深處的「霜鎧古龍」已經察覺到我們了，別被牠的寒氣吞掉！',
         nextNodeId: 'fr3',
       },
       fr3: {
@@ -521,7 +521,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '聽說古龍不僅會高速俯衝留下極寒冰帶，血量見底還會徹底暴走！蓄力時一定要搶先擊碎「魔力冰核」斷招——拉比涅，我們上吧！',
+        text: '就算腿還有點發抖，但我早就不是當年躲在花壇後面的那個膽小鬼了——拉比涅，我們上吧！',
         nextNodeId: null,
       },
     },
@@ -529,7 +529,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_frost_ruins: {
     id: 'clear_frost_ruins',
-    title: '第二部終幕：三級魔法使認證合格！',
+    title: '終幕・北境的銀色證章',
     startNodeId: 'fc8_1',
     nodes: {
       fc8_1: {
@@ -539,7 +539,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '打倒霜鎧古龍了！！這枚刻著紋章的銀色證章……我們真的成為正式的「三級魔法使」了耶！',
+        text: '霜鎧古龍……真的倒下了！妳看考官遞過來的這枚銀色證章，冰涼涼的好有份量……我們終於成為三級魔法使了！',
         nextNodeId: 'fc8_2',
       },
       fc8_2: {
@@ -549,7 +549,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '嗯，從魔法學校一路摸爬滾打到今天，這份資格是我們親手拼出來的。聽說大陸魔法協會在歐伊薩斯特即將舉辦「一級魔法使測驗」……',
+        text: '嗯，從魔法學校的庭院一路走到這裡，花了這麼多年呢。對了……剛剛協會的人說，魔法都市歐伊薩斯特即將舉辦三年一度的一級魔法使測驗。',
         nextNodeId: 'fc8_3',
       },
       fc8_3: {
@@ -559,7 +559,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '沒錯！拿到三級資格就代表我們終於有入場門票了——下一站就是歐伊薩斯特，一起朝「結界破碎」的終點前進吧！（第 1～8 關全數通關！）',
+        text: '一級魔法使測驗……！拉比涅，我們一起去吧！不管前面等著我們的是什麼考驗，只要兩個人一起一定沒問題的！',
         nextNodeId: null,
       },
     },
