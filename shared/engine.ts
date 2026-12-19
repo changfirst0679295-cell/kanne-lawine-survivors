@@ -156,7 +156,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   frost_core: {
     radius: 13,
-    maxHp: 560,
+    maxHp: 340,
     speed: 0,
     contactDamage: 0,
     xpValue: 0,
@@ -286,6 +286,7 @@ export class GameEngine {
   private bossStunRewardCooldown = 0;
   private bossSecondVolleyTimer = 0;
   private bossDiveTrailTimer = 0;
+  private bossChannelCoresBroken = 0;
   private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' | 'frost_fan' | 'frost_nova' } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
@@ -673,6 +674,7 @@ export class GameEngine {
     this.bossStunRewardCooldown = 0;
     this.bossSecondVolleyTimer = 0;
     this.bossDiveTrailTimer = 0;
+    this.bossChannelCoresBroken = 0;
     this.bossSecondVolleyOrigin = null;
     this.currentWaveIndex = -1;
     this.eliteSpawnedWaves.clear();
@@ -2114,7 +2116,9 @@ export class GameEngine {
     const waterEmp = element === 'water' ? this.getPlayerWaterEmpower(attacker) : null;
     const rawArmor = enemy.isBoss
       ? enemy.channelTimer > 0
-        ? 0.55
+        ? this.bossChannelCoresBroken >= 1
+          ? 0.20
+          : 0.55
         : enemy.type === 'boss_frost_wyrm'
           ? enemy.bossPhase >= 3
             ? 0.30
@@ -2129,7 +2133,7 @@ export class GameEngine {
       : enemy.armorPct;
 
     if (enemy.stunTimer > 0) {
-      finalDamage = Math.round(finalDamage * (enemy.type === 'boss_frost_wyrm' ? 1.35 : 1.45));
+      finalDamage = Math.round(finalDamage * (enemy.type === 'boss_frost_wyrm' ? 1.4 : 1.45));
       isCrit = true;
     } else if (rawArmor > 0) {
       const effectiveArmor = rawArmor * (1 - (waterEmp?.active ? waterEmp.armorPierceFrac : 0));
@@ -2304,6 +2308,44 @@ export class GameEngine {
       return;
     }
 
+    if (enemy.type === 'frost_core') {
+      this.bossChannelCoresBroken += 1;
+      // Resonant icy shockwave blasts, knocks back & freezes swarming mobs crowding the core!
+      const blastRadius = 105;
+      this.tickEvents.push({ type: 'shatter', x: enemy.x, y: enemy.y, radius: blastRadius });
+      for (const other of this.enemies) {
+        if (other.id === enemy.id || other.hp <= 0 || other.isBoss || other.type === 'frost_core') continue;
+        const d = Math.hypot(other.x - enemy.x, other.y - enemy.y);
+        if (d <= blastRadius) {
+          const ang = d > 0.5 ? Math.atan2(other.y - enemy.y, other.x - enemy.x) : 0;
+          other.x += Math.cos(ang) * 36;
+          other.y += Math.sin(ang) * 36;
+          other.freezeTimer = Math.max(other.freezeTimer, 2.0);
+          other.hp -= 120;
+          other.hitFlashTicks = 4;
+          if (other.hp <= 0) {
+            this.handleEnemyKilled(other, killer);
+          }
+        }
+      }
+      // Breaking even the 1st Frost Core immediately exposes a meaningful opening:
+      // thaws frozen geothermal vent, cracks Boss channel shield (55% -> 20%), and buys +1.5s!
+      if (this.bossChannelCoresBroken === 1) {
+        this.frozenWaterZoneId = null;
+        this.frozenWaterZoneTimer = 0;
+        const boss = this.enemies.find((b) => b.isBoss && b.channelTimer > 0 && b.hp > 0);
+        if (boss) {
+          boss.channelTimer = Math.min(boss.channelMax, boss.channelTimer + 1.5);
+        }
+        this.activeBanner = {
+          title: '✦ 擊碎 1/2 冰核！活水解凍、古龍護盾龜裂！',
+          subtitle: '衝擊波凍結周圍魔物並爭取 +1.5 秒 — 再碎第 2 核即可完全斷招！',
+          ttl: 2.2,
+        };
+      }
+      return;
+    }
+
     if (enemy.isElite) {
       // Elite drops 4 rich mana gems + guaranteed healing herb
       for (let i = 0; i < 4; i++) {
@@ -2329,7 +2371,7 @@ export class GameEngine {
       if (enemy.xpValue > 0) {
         this.spawnOrMergeXpPickup(enemy.x, enemy.y, enemy.xpValue);
       }
-      if (enemy.type !== 'frost_core' && this.rng.next() < 0.045) {
+      if (this.rng.next() < 0.045) {
         this.pickups.push({
           id: this.nextEntityId++,
           kind: 'herb',
@@ -2442,6 +2484,7 @@ export class GameEngine {
         e.channelMax = 0;
         e.attackCooldown = 0.65;
         if (e.type === 'boss_frost_wyrm') {
+          this.bossChannelCoresBroken = 0;
           this.frozenWaterZoneId = null;
           this.frozenWaterZoneTimer = 0;
           for (const other of this.enemies) {
@@ -2523,8 +2566,9 @@ export class GameEngine {
       }
 
       // Stage 8 Frost Wyrm Active Crystal Channeling:
-      // Destroy BOTH Frost Cores in time -> interrupt cataclysm, thaw frozen geothermal vent, brief 1.6s stun (+35% dmg), NO free herbs!
-      // Otherwise -> Devastating Frost Cataclysm (14-way frost nova + 7 ground ice explosions + 2 extra guards)!
+      // - Break 1/2 Frost Core -> shockwave clears mobs, thaws vent, cracks shield (55%->20%), +1.5s, and halves cataclysm + 1.1s stagger!
+      // - Break 2/2 Frost Cores -> full interrupt (zero cataclysm!) + 2.2s guard-break stun (+40% dmg)!
+      // - Break 0/2 Frost Cores -> full Frost Cataclysm (14-way frost nova + 7 blasts + 2 extra guards)!
       if (e.isBoss && e.channelTimer > 0) {
         e.channelTimer = Math.max(0, e.channelTimer - SIM_DT);
         e.vx = 0;
@@ -2535,21 +2579,24 @@ export class GameEngine {
           e.channelTimer = 0;
           e.channelMax = 0;
           e.bossAttackKind = 'none';
-          e.stunTimer = 1.6;
-          e.attackCooldown = e.bossPhase >= 3 ? 0.85 : 1.25;
+          e.stunTimer = 2.2;
+          e.attackCooldown = e.bossPhase >= 3 ? 0.9 : 1.3;
+          this.bossChannelCoresBroken = 0;
           this.frozenWaterZoneId = null;
           this.frozenWaterZoneTimer = 0;
           this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
           this.activeBanner = {
-            title: '★ 雙冰核擊碎！成功斷招並破防 1.6 秒！',
-            subtitle: '凍封活水已解凍 — 把握短暫空檔集中反擊（+35% 傷）！',
-            ttl: 2.1,
+            title: '★ 雙冰核全碎！古龍完全斷招破防 2.2 秒！',
+            subtitle: '極寒大招完全中斷 — 把握空檔集中反擊（+40% 傷）！',
+            ttl: 2.2,
           };
         } else if (e.channelTimer <= 0) {
+          const partialBreak = this.bossChannelCoresBroken >= 1;
+          this.bossChannelCoresBroken = 0;
           e.channelMax = 0;
           e.bossAttackKind = 'none';
           e.attackCooldown = e.bossPhase >= 3 ? 0.95 : 1.35;
-          // Consume remaining frost cores to unleash Frost Cataclysm!
+          // Consume remaining frost cores
           for (const other of this.enemies) {
             if (other.type === 'frost_core' && other.hp > 0) {
               other.hp = 0;
@@ -2562,33 +2609,64 @@ export class GameEngine {
               });
             }
           }
-          if (this.frozenWaterZoneId) {
-            this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 5.5);
+          if (partialBreak) {
+            // Partial 1/2 break: disrupted half-power blast + 1.1s unbalanced stagger opening!
+            e.stunTimer = 1.1;
+            this.frozenWaterZoneId = null;
+            this.frozenWaterZoneTimer = 0;
+            this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
+            this.fireBossNovaVolley(e.x, e.y, 0.25, 6, 'frost', 118, 18);
+            const pad = stage.wallThickness + 34;
+            for (let h = 0; h < 3; h++) {
+              const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
+              const ang = (h / 3) * Math.PI * 2 + 0.5;
+              const bx = pTarget ? pTarget.x + Math.cos(ang) * 58 : e.x + Math.cos(ang) * 100;
+              const by = pTarget ? pTarget.y + Math.sin(ang) * 58 : e.y + Math.sin(ang) * 100;
+              this.hazardZones.push({
+                id: this.nextEntityId++,
+                x: Math.max(pad, Math.min(stage.width - pad, bx)),
+                y: Math.max(pad, Math.min(stage.height - pad, by)),
+                radius: 42,
+                damage: 20,
+                delay: 0.72 + h * 0.14,
+                maxDelay: 0.72 + h * 0.14,
+              });
+            }
+            this.activeBanner = {
+              title: '✦ 單核反噬！大招威力減半，古龍失衡破防 1.1 秒！',
+              subtitle: '抓準失衡空檔反擊並閃避殘餘冰爆！',
+              ttl: 2.2,
+            };
+          } else {
+            // 0/2 cores broken: full devastating Frost Cataclysm!
+            if (this.frozenWaterZoneId) {
+              this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 5.5);
+            }
+            this.fireBossNovaVolley(e.x, e.y, 0.25, 14, 'frost', 136, 24);
+            this.spawnEnemy(stage, 'canyon_hawk');
+            this.spawnEnemy(stage, 'dash_wolf');
+            const pad = stage.wallThickness + 34;
+            for (let h = 0; h < 7; h++) {
+              const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
+              const ang = (h / 7) * Math.PI * 2 + 0.4;
+              const bx = pTarget ? pTarget.x + Math.cos(ang) * (h < 2 ? 20 : 72) : e.x + Math.cos(ang) * 115;
+              const by = pTarget ? pTarget.y + Math.sin(ang) * (h < 2 ? 20 : 72) : e.y + Math.sin(ang) * 115;
+              this.hazardZones.push({
+                id: this.nextEntityId++,
+                x: Math.max(pad, Math.min(stage.width - pad, bx)),
+                y: Math.max(pad, Math.min(stage.height - pad, by)),
+                radius: 48,
+                damage: 28,
+                delay: 0.62 + h * 0.11,
+                maxDelay: 0.62 + h * 0.11,
+              });
+            }
+            this.activeBanner = {
+              title: '❄ 極寒大招爆發！全場冰爆與魔物襲來！',
+              subtitle: '未能擊碎冰核 — 閃避連續冰爆並注意走位！',
+              ttl: 2.3,
+            };
           }
-          this.fireBossNovaVolley(e.x, e.y, 0.25, 14, 'frost', 136, 24);
-          this.spawnEnemy(stage, 'canyon_hawk');
-          this.spawnEnemy(stage, 'dash_wolf');
-          const pad = stage.wallThickness + 34;
-          for (let h = 0; h < 7; h++) {
-            const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
-            const ang = (h / 7) * Math.PI * 2 + 0.4;
-            const bx = pTarget ? pTarget.x + Math.cos(ang) * (h < 2 ? 20 : 72) : e.x + Math.cos(ang) * 115;
-            const by = pTarget ? pTarget.y + Math.sin(ang) * (h < 2 ? 20 : 72) : e.y + Math.sin(ang) * 115;
-            this.hazardZones.push({
-              id: this.nextEntityId++,
-              x: Math.max(pad, Math.min(stage.width - pad, bx)),
-              y: Math.max(pad, Math.min(stage.height - pad, by)),
-              radius: 48,
-              damage: 28,
-              delay: 0.62 + h * 0.11,
-              maxDelay: 0.62 + h * 0.11,
-            });
-          }
-          this.activeBanner = {
-            title: '❄ 極寒大招爆發！全場冰爆與魔物襲來！',
-            subtitle: '未能及時斷招 — 閃避連續冰爆並注意走位！',
-            ttl: 2.3,
-          };
         }
         continue;
       }
@@ -2740,6 +2818,7 @@ export class GameEngine {
                 });
               }
             } else if (e.bossAttackKind === 'crystal_channel') {
+              this.bossChannelCoresBroken = 0;
               this.spawnFrostCores(stage, e.x, e.y);
               // Summon 2 agile 0-XP guard mobs to pressure players while shattering Frost Cores!
               this.spawnEnemy(stage, 'canyon_hawk');
@@ -3403,15 +3482,17 @@ export class GameEngine {
   }
 
   private findNearestEnemies(x: number, y: number, count: number, maxRange: number): EnemyState[] {
-    const scored: Array<{ enemy: EnemyState; dist: number }> = [];
+    const scored: Array<{ enemy: EnemyState; score: number }> = [];
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= maxRange) {
-        scored.push({ enemy: e, dist: d });
+        // Prioritize nearby Frost Cores so swarming support mobs never hijack skills away from the crystal!
+        const score = e.type === 'frost_core' && d <= 195 ? d * 0.22 : d;
+        scored.push({ enemy: e, score });
       }
     }
-    scored.sort((a, b) => a.dist - b.dist);
+    scored.sort((a, b) => a.score - b.score);
     return scored.slice(0, count).map((s) => s.enemy);
   }
 

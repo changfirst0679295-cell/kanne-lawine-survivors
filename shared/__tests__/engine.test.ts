@@ -894,3 +894,95 @@ test('Stage 8 Frost Ruins Boss Gate: 30s vanguard -> Frost Wyrm, Crystal Channel
     `4600 XP bounty should grant multiple levels from LV ${lvBeforeKill}, got LV ${finalSnap.players[0].level}`,
   );
 });
+
+test('Stage 8 Frost Core 1/2 partial break: auto-aim prioritizes nearby core, 1st core thaws vent & blasts mobs, expiry still staggers Boss 1.1s', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 8181,
+    storyEnabled: false,
+    initialStageId: 'stage_8_frost_ruins',
+  });
+  engine.addPlayer('p1', 'KannePartial', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+
+  const internal = engine as unknown as {
+    stageElapsed: number;
+    frozenWaterZoneId: string | null;
+    enemies: Array<{
+      id: number;
+      type: string;
+      isBoss: boolean;
+      channelTimer: number;
+      channelMax: number;
+      stunTimer: number;
+      hp: number;
+      x: number;
+      y: number;
+    }>;
+    players: Map<string, { hp: number; maxHp: number; level: number; x: number; y: number; stats: Record<string, number> }>;
+    findNearestEnemies: (x: number, y: number, count: number, maxRange: number) => Array<{ type: string }>;
+  };
+  const ip = internal.players.get('p1')!;
+  ip.maxHp = 500;
+  ip.hp = 500;
+  ip.level = 14;
+  ip.stats.power = 10;
+
+  // Spawn Frost Wyrm and advance to crystal_channel
+  internal.enemies = [];
+  internal.stageElapsed = 29.95;
+  for (let i = 0; i < 6; i++) engine.step();
+  for (let t = 0; t < 26 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const boss = cur.enemies.find((e) => e.isBoss);
+    if (boss) {
+      engine.handleCommand('p1', { type: 'input', dx: boss.x + 210 - cur.players[0].x, dy: boss.y - cur.players[0].y });
+    }
+    const snap = engine.step();
+    const b = snap.enemies.find((e) => e.isBoss);
+    if (b && b.channelTimer > 0 && snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length === 2) {
+      break;
+    }
+  }
+
+  // Verify auto-aim prioritizes nearby Frost Core over a closer swarm mob!
+  const cores = internal.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0);
+  assert.equal(cores.length, 2);
+  const targetCore = cores[0];
+  ip.x = targetCore.x + 110;
+  ip.y = targetCore.y;
+  // Place a closer mob right next to Kanne at +40px
+  const otherMob = internal.enemies.find((e) => !e.isBoss && e.type !== 'frost_core');
+  if (otherMob) {
+    otherMob.x = ip.x - 40;
+    otherMob.y = ip.y;
+  }
+  const picked = internal.findNearestEnemies(ip.x, ip.y, 1, 240);
+  assert.equal(picked[0]?.type, 'frost_core', 'Auto-aim must prioritize nearby Frost Core even with a swarm mob closer');
+
+  // Shatter ONLY the 1st Frost Core (leave 2nd core alive!) via player attack
+  targetCore.hp = 1;
+  let sawFirstCoreThaw = false;
+  let sawShatterBlast = false;
+  for (let t = 0; t < 4 * SIM_TICK_RATE; t++) {
+    ip.hp = ip.maxHp;
+    engine.handleCommand('p1', { type: 'input', dx: targetCore.x - ip.x, dy: targetCore.y - ip.y });
+    const s = engine.step();
+    if (s.events.some((ev) => ev.type === 'shatter' && ev.radius >= 100)) sawShatterBlast = true;
+    if (s.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length === 1 && s.frozenWaterZoneId === null) {
+      sawFirstCoreThaw = true;
+      break;
+    }
+  }
+  assert.equal(sawShatterBlast, true, 'Breaking 1st Frost Core should emit a mob-clearing icy shockwave');
+  assert.equal(sawFirstCoreThaw, true, 'Breaking 1st Frost Core must immediately thaw the frozen geothermal vent');
+
+  // Now let remaining channel timer expire with 1/2 core broken -> half-power cataclysm AND 1.1s Boss stagger opening!
+  const bossRef = internal.enemies.find((e) => e.isBoss)!;
+  bossRef.channelTimer = 0.02;
+  const expiredSnap = engine.step();
+  const bossAfterExpire = expiredSnap.enemies.find((e) => e.isBoss)!;
+  assert.ok(bossAfterExpire.stunTimer >= 0.9, `Partial 1/2 core break must still stagger Boss ~1.1s on channel end, got ${bossAfterExpire.stunTimer}`);
+  assert.ok(expiredSnap.hazardZones.length <= 3, `Partial 1/2 core break must halve cataclysm blasts (<=3), got ${expiredSnap.hazardZones.length}`);
+});

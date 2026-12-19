@@ -326,9 +326,14 @@ export class UIController {
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
       this.hudBossTickLow.style.left = isFrostWyrm ? '35%' : '30%';
       this.hudBossName.textContent = snap.bossName ?? '頭目魔物';
+      const liveCores = isFrostWyrm
+        ? snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length
+        : 0;
       this.hudBossPhase.textContent =
         isFrostWyrm && bossEntity && bossEntity.channelTimer > 0
-          ? `❄ 詠唱 ${bossEntity.channelTimer.toFixed(1)}s — 擊碎雙冰核！`
+          ? liveCores <= 1
+            ? `✦ 詠唱 ${bossEntity.channelTimer.toFixed(1)}s・剩 1 核（護盾龜裂！）`
+            : `❄ 詠唱 ${bossEntity.channelTimer.toFixed(1)}s・剩 ${liveCores} 核！`
           : snap.bossPhase >= 3
             ? isFrostWyrm
               ? '🔥 第 3 階段・極寒暴走！'
