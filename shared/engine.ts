@@ -103,10 +103,10 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_aqueduct: {
     radius: 20,
-    maxHp: 6200,
-    speed: 48,
+    maxHp: 14500,
+    speed: 49,
     contactDamage: 18,
-    xpValue: 220,
+    xpValue: 260,
     isElite: true,
     isBoss: true,
   },
@@ -193,7 +193,7 @@ export class GameEngine {
   private bossDefeated = false;
   private bossStunRewardCooldown = 0;
   private bossSecondVolleyTimer = 0;
-  private bossSecondVolleyOrigin: { x: number; y: number; ang: number } | null = null;
+  private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
@@ -732,9 +732,13 @@ export class GameEngine {
     if (this.bossSecondVolleyTimer > 0) {
       this.bossSecondVolleyTimer -= SIM_DT;
       if (this.bossSecondVolleyTimer <= 0 && this.bossSecondVolleyOrigin) {
-        const { x, y, ang } = this.bossSecondVolleyOrigin;
+        const { x, y, ang, kind } = this.bossSecondVolleyOrigin;
         this.bossSecondVolleyOrigin = null;
-        this.fireBossFanVolley(x, y, ang, 4, 0.22);
+        if (kind === 'nova') {
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 10, 10);
+        } else {
+          this.fireBossFanVolley(x, y, ang, 4, 0.22);
+        }
       }
     }
 
@@ -917,6 +921,7 @@ export class GameEngine {
       bossPhase: 1,
       bossAttackKind: 'none',
       bossPatternIdx: 0,
+      phaseInvulnTimer: 0,
       stunTimer: 0,
       facing: 1,
       animPhase: this.rng.next() * 10,
@@ -944,7 +949,7 @@ export class GameEngine {
 
   private spawnBoss(stage: StageConfig, type: EnemyType): void {
     const tpl = ENEMY_TEMPLATES[type];
-    const coopHpScale = this.players.size > 1 ? 1.55 : 1.0;
+    const coopHpScale = this.players.size > 1 ? 1.7 : 1.0;
     const maxHp = Math.round(tpl.maxHp * coopHpScale);
 
     // Spawn Boss at the farthest open canal/chamber spot from living players
@@ -989,6 +994,7 @@ export class GameEngine {
       bossPhase: 1,
       bossAttackKind: 'none',
       bossPatternIdx: 0,
+      phaseInvulnTimer: 0,
       stunTimer: 0,
       facing: 1,
       animPhase: 0,
@@ -1527,6 +1533,29 @@ export class GameEngine {
     }
   }
 
+  private fireBossNovaVolley(
+    x: number,
+    y: number,
+    baseAngle: number,
+    count: number,
+  ): void {
+    const orbSpeed = 102;
+    for (let i = 0; i < count; i++) {
+      const ang = baseAngle + (i * Math.PI * 2) / count;
+      this.enemyProjectiles.push({
+        id: this.nextEntityId++,
+        x,
+        y,
+        vx: Math.cos(ang) * orbSpeed,
+        vy: Math.sin(ang) * orbSpeed,
+        radius: 4.5,
+        damage: 10,
+        ttl: 3.4,
+        variant: 'wisp',
+      });
+    }
+  }
+
   private updatePuddles(): void {
     const alive: PuddleState[] = [];
     for (const pd of this.puddles) {
@@ -1649,16 +1678,22 @@ export class GameEngine {
     freezeDuration: number,
   ): void {
     if (enemy.hp <= 0) return;
+    if (enemy.phaseInvulnTimer > 0) return;
 
     let finalDamage = rawDamage;
     let isCrit = false;
     let isShatter = false;
     let isFreeze = false;
 
-    // Bonus guard-break damage when Boss is stunned after slamming into a stone wall!
+    // Wall-slam stun shatters Boss water-pressure armor and deals +50% guard-break crit!
+    // Otherwise Phase 2/3 water-pressure armor reduces chip damage until stunned!
     if (enemy.stunTimer > 0) {
-      finalDamage = Math.round(finalDamage * 1.45);
+      finalDamage = Math.round(finalDamage * 1.5);
       isCrit = true;
+    } else if (enemy.isBoss && enemy.bossPhase === 2) {
+      finalDamage = Math.max(1, Math.round(finalDamage * 0.8));
+    } else if (enemy.isBoss && enemy.bossPhase === 3) {
+      finalDamage = Math.max(1, Math.round(finalDamage * 0.75));
     }
 
     if (element === 'water') {
@@ -1856,6 +1891,15 @@ export class GameEngine {
         }
       }
 
+      if (e.phaseInvulnTimer > 0) {
+        e.phaseInvulnTimer = Math.max(0, e.phaseInvulnTimer - SIM_DT);
+        e.telegraphTimer = 0;
+        e.dashTimer = 0;
+        e.vx = 0;
+        e.vy = 0;
+        continue;
+      }
+
       if (e.stunTimer > 0) {
         e.stunTimer = Math.max(0, e.stunTimer - SIM_DT);
         e.telegraphTimer = 0;
@@ -1876,23 +1920,49 @@ export class GameEngine {
         continue;
       }
 
-      // Boss Phase 2 enrage trigger at 50% HP: shatters water gates for 10s + summons 2 wisps!
-      if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.5) {
+      // Boss 3-Phase Escalation (65% HP -> Phase 2 Water Armor, 30% HP -> Phase 3 Final Overload!)
+      if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
         e.bossPhase = 2;
+        e.phaseInvulnTimer = 1.2;
+        e.bossAttackKind = 'none';
+        e.attackCooldown = 0.8;
         this.floodActive = true;
         this.floodRemaining = Math.max(this.floodRemaining, 10);
         this.spawnEnemy(stage, 'aqueduct_wisp');
         this.spawnEnemy(stage, 'aqueduct_wisp');
         this.activeBanner = {
-          title: '⚡ 古代水道巨獸狂暴！震裂古老水閘！',
-          subtitle: '攻擊加速並引發 10 秒全圖漲潮 — 把握機會全力反擊！',
-          ttl: 3.4,
+          title: '⚡ 古代水道巨獸・第 2 階段！展開水壓護膜！',
+          subtitle: '減傷 20% 並引發 10 秒漲潮 — 引導撞牆可擊碎護膜打出 +50% 破防傷！',
+          ttl: 3.6,
         };
         this.tickEvents.push({
           type: 'wave_banner',
           title: this.activeBanner.title,
           subtitle: this.activeBanner.subtitle,
         });
+        continue;
+      }
+
+      if (e.isBoss && e.bossPhase === 2 && e.hp <= e.maxHp * 0.30) {
+        e.bossPhase = 3;
+        e.phaseInvulnTimer = 1.2;
+        e.bossAttackKind = 'none';
+        e.attackCooldown = 0.7;
+        this.floodActive = true;
+        this.floodRemaining = Math.max(this.floodRemaining, 12);
+        this.spawnEnemy(stage, 'aqueduct_wisp');
+        this.spawnEnemy(stage, 'aqueduct_wisp');
+        this.activeBanner = {
+          title: '🔥 最終過載・第 3 階段！全周水壓彈幕解鎖！',
+          subtitle: '水壓護膜強化至 25% 並引發 12 秒大漲潮 — 抓準撞牆破防做最後一擊！',
+          ttl: 3.8,
+        };
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
+        continue;
       }
 
       e.animPhase += SIM_DT * (e.type === 'mana_bird' || e.type === 'dash_wolf' ? 8 : 5);
@@ -1923,13 +1993,13 @@ export class GameEngine {
             e.dashTimer = 0;
             e.bossAttackKind = 'none';
             e.stunTimer = 2.0;
-            e.attackCooldown = e.bossPhase === 2 ? 1.3 : 1.75;
+            e.attackCooldown = e.bossPhase >= 3 ? 1.15 : e.bossPhase === 2 ? 1.3 : 1.75;
             this.floodActive = true;
             this.floodRemaining = Math.max(this.floodRemaining, 6);
             this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
             this.activeBanner = {
-              title: '★ 巨獸撞牆破防！暈眩 2.0 秒！',
-              subtitle: '承受 +45% 破防傷害並震出水流！',
+              title: '★ 巨獸撞牆碎甲！暈眩 2.0 秒！',
+              subtitle: '水壓護膜破碎！承受 +50% 破防傷害並震出水流！',
               ttl: 2.4,
             };
             if (this.bossStunRewardCooldown <= 0 && this.supplyCrates.length < 1) {
@@ -1955,14 +2025,18 @@ export class GameEngine {
           const ang = Math.atan2(e.telegraphTargetY - e.y, e.telegraphTargetX - e.x);
           if (e.isBoss) {
             if (e.bossAttackKind === 'fan_barrage') {
-              this.fireBossFanVolley(e.x, e.y, ang, 5, 0.21);
-              if (e.bossPhase === 2) {
-                this.bossSecondVolleyTimer = 0.38;
-                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.11 };
+              this.fireBossFanVolley(e.x, e.y, ang, e.bossPhase >= 3 ? 6 : 5, 0.20);
+              if (e.bossPhase >= 2) {
+                this.bossSecondVolleyTimer = 0.36;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.11, kind: 'fan' };
               }
+            } else if (e.bossAttackKind === 'nova_barrage') {
+              this.fireBossNovaVolley(e.x, e.y, ang, 10);
+              this.bossSecondVolleyTimer = 0.42;
+              this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'nova' };
             } else if (e.bossAttackKind === 'slam_ring') {
               const pad = stage.wallThickness + 28;
-              const ringCount = e.bossPhase === 2 ? 4 : 3;
+              const ringCount = e.bossPhase >= 3 ? 5 : e.bossPhase === 2 ? 4 : 3;
               for (let r = 0; r < ringCount; r++) {
                 const leadX = target ? target.x + target.vx * (0.28 * r) : e.telegraphTargetX;
                 const leadY = target ? target.y + target.vy * (0.28 * r) : e.telegraphTargetY;
@@ -1979,7 +2053,7 @@ export class GameEngine {
                 });
               }
             } else if (e.bossAttackKind === 'charge') {
-              const chargeSpd = e.bossPhase === 2 ? 268 : 242;
+              const chargeSpd = e.bossPhase >= 3 ? 286 : e.bossPhase === 2 ? 268 : 242;
               e.dashTimer = 0.70;
               e.dashVx = Math.cos(ang) * chargeSpd;
               e.dashVy = Math.sin(ang) * chargeSpd;
@@ -2058,7 +2132,8 @@ export class GameEngine {
               ? { dx: dx / dist, dy: dy / dist }
               : this.flowField.sampleDirection(e.x, e.y, target.x, target.y);
 
-          const phaseSpeedBoost = e.isBoss && e.bossPhase === 2 ? 1.18 : 1.0;
+          const phaseSpeedBoost =
+            e.isBoss && e.bossPhase >= 3 ? 1.26 : e.isBoss && e.bossPhase === 2 ? 1.15 : 1.0;
           e.vx = moveDir.dx * e.speed * speedMult * phaseSpeedBoost;
           e.vy = moveDir.dy * e.speed * speedMult * phaseSpeedBoost;
           e.x += e.vx * SIM_DT;
@@ -2070,16 +2145,22 @@ export class GameEngine {
           if (e.isBoss) {
             e.attackCooldown -= SIM_DT;
             if (e.attackCooldown <= 0 && dist <= 390) {
-              const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge'> = [
-                'fan_barrage',
-                'slam_ring',
-                'charge',
-              ];
+              const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge' | 'nova_barrage'> =
+                e.bossPhase >= 3
+                  ? ['fan_barrage', 'slam_ring', 'charge', 'nova_barrage']
+                  : ['fan_barrage', 'slam_ring', 'charge'];
               const pick = patterns[e.bossPatternIdx % patterns.length];
               e.bossPatternIdx += 1;
               e.bossAttackKind = pick;
-              e.attackCooldown = e.bossPhase === 2 ? 1.3 : 1.85;
-              const telegraphDur = pick === 'charge' ? 0.72 : pick === 'slam_ring' ? 0.50 : 0.65;
+              e.attackCooldown = e.bossPhase >= 3 ? 1.15 : e.bossPhase === 2 ? 1.35 : 1.85;
+              const telegraphDur =
+                pick === 'charge'
+                  ? 0.72
+                  : pick === 'nova_barrage'
+                    ? 0.70
+                    : pick === 'slam_ring'
+                      ? 0.50
+                      : 0.65;
               e.telegraphTimer = telegraphDur;
               e.telegraphMax = telegraphDur;
               e.telegraphTargetX = target.x;

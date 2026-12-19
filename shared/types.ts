@@ -271,9 +271,10 @@ export interface EnemyState {
   xpValue: number;
   isElite: boolean;
   isBoss: boolean;
-  bossPhase: 1 | 2;
-  bossAttackKind: 'none' | 'fan_barrage' | 'slam_ring' | 'charge';
+  bossPhase: 1 | 2 | 3;
+  bossAttackKind: 'none' | 'fan_barrage' | 'slam_ring' | 'charge' | 'nova_barrage';
   bossPatternIdx: number;
+  phaseInvulnTimer: number;
   stunTimer: number;
   facing: -1 | 1;
   animPhase: number;
@@ -439,7 +440,7 @@ export interface RoomSnapshot {
   bossActive: boolean;
   bossName: string | null;
   bossTitle: string | null;
-  bossPhase: 1 | 2;
+  bossPhase: 1 | 2 | 3;
   bossHp: number;
   bossMaxHp: number;
   floodActive: boolean;

@@ -316,7 +316,7 @@ export class GameCanvas {
           maxTtl: 0.48,
         });
         this.burstParticles(ev.x, ev.y, 20, '#ffe875', 95, 0.55);
-        this.spawnText(ev.x, ev.y - 24, '破防暈眩! +45%', '#ffe97a', true);
+        this.spawnText(ev.x, ev.y - 24, '破防碎甲! +50%', '#ffe97a', true);
         this.triggerShake(0.24, 3.2);
         break;
       }
@@ -843,6 +843,23 @@ export class GameCanvas {
         ctx.beginPath();
         ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (enemy.bossAttackKind === 'nova_barrage') {
+        // 360-degree radial nova burst warning ring + spoke ticks!
+        const cx = Math.round(enemy.x);
+        const cy = Math.round(enemy.y);
+        const r = Math.round(20 + progress * 26);
+        ctx.strokeStyle = flash ? '#ff78d8' : '#7df2ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 10; k++) {
+          const a = (k * Math.PI * 2) / 10;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4));
+          ctx.lineTo(cx + Math.cos(a) * (r + 7), cy + Math.sin(a) * (r + 7));
+          ctx.stroke();
+        }
       } else {
         // slam_ring shockwave windup
         const r = Math.round(24 + progress * 20);
@@ -1277,10 +1294,14 @@ export class GameCanvas {
 
     // Boss menacing aura OR Elite golden ground aura
     if (enemy.isBoss) {
-      const pulse = 2 + Math.sin(this.visualTime * (enemy.bossPhase === 2 ? 9 : 4.5)) * 2;
+      const pulse = 2 + Math.sin(this.visualTime * (enemy.bossPhase >= 2 ? 9 : 4.5)) * 2;
       ctx.strokeStyle =
-        enemy.bossPhase === 2 ? 'rgba(255, 68, 92, 0.85)' : 'rgba(255, 198, 72, 0.72)';
-      ctx.lineWidth = enemy.bossPhase === 2 ? 1.5 : 1;
+        enemy.bossPhase >= 3
+          ? 'rgba(255, 84, 210, 0.92)'
+          : enemy.bossPhase === 2
+            ? 'rgba(255, 68, 92, 0.85)'
+            : 'rgba(255, 198, 72, 0.72)';
+      ctx.lineWidth = enemy.bossPhase >= 2 ? 1.5 : 1;
       ctx.beginPath();
       ctx.ellipse(ex, ey + enemy.radius - 1, enemy.radius + 6 + pulse, 8, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -1320,6 +1341,26 @@ export class GameCanvas {
       ctx.fillRect(ex - enemy.radius - 1, ey - 4 + dropY, 2, 3);
       ctx.fillStyle = PALETTE.waterMid;
       ctx.fillRect(ex + enemy.radius, ey - 2 - dropY, 2, 3);
+    }
+
+    // Boss Phase 2/3 Water-Pressure Armor shimmer (visibly shatters while stunned!)
+    if (enemy.isBoss && enemy.bossPhase >= 2 && enemy.stunTimer <= 0) {
+      ctx.save();
+      const shieldR = enemy.radius + 5;
+      ctx.strokeStyle =
+        enemy.phaseInvulnTimer > 0
+          ? 'rgba(255, 240, 140, 0.95)'
+          : enemy.bossPhase >= 3
+            ? 'rgba(232, 118, 255, 0.72)'
+            : 'rgba(104, 224, 255, 0.68)';
+      ctx.lineWidth = enemy.phaseInvulnTimer > 0 ? 2 : 1.2;
+      ctx.setLineDash([4, 3]);
+      ctx.lineDashOffset = -Math.floor(this.visualTime * 18);
+      ctx.beginPath();
+      ctx.arc(ex, ey + 2, shieldR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Orbiting golden dizzy stars when Boss is wall-slammed & stunned!

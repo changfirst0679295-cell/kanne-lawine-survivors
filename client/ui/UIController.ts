@@ -122,7 +122,9 @@ export class UIController {
             <div class="hud-boss-title" id="hud-boss-title">水閘守護者・畢業考核 BOSS</div>
             <div class="bar-track boss-track">
               <div class="bar-fill boss-fill" id="hud-boss-fill"></div>
-              <span class="bar-label" id="hud-boss-hp-text">1200 / 1200</span>
+              <span class="boss-tick" style="left: 30%"></span>
+              <span class="boss-tick" style="left: 65%"></span>
+              <span class="bar-label" id="hud-boss-hp-text">14500 / 14500</span>
             </div>
           </div>
           <div class="hud-flood-badge pixel-box hidden" id="hud-flood-badge">🌊 水閘漲潮中</div>
@@ -288,9 +290,15 @@ export class UIController {
     if (snap.bossActive && snap.bossMaxHp > 0) {
       this.hudBossWrap.classList.remove('hidden');
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
+      this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
       this.hudBossName.textContent = snap.bossName ?? '頭目魔物';
       this.hudBossTitle.textContent = snap.bossTitle ?? '';
-      this.hudBossPhase.textContent = snap.bossPhase === 2 ? '⚡ 狂暴第 2 階段' : '第 1 階段';
+      this.hudBossPhase.textContent =
+        snap.bossPhase >= 3
+          ? '🔥 第 3 階段・最終過載'
+          : snap.bossPhase === 2
+            ? '⚡ 第 2 階段・水壓護膜'
+            : '第 1 階段';
       const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
       this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
@@ -823,7 +831,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功擊倒「古代水道巨獸」，通過魔法學校畢業考核全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終第 10 關「結界破碎」的終點邁進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，觸發 2.0 秒破防暈眩、+45% 傷害與補給箱！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用水域增幅、地形掩體與小地圖補給箱再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}成功擊倒「古代水道巨獸」，通過魔法學校畢業考核全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終第 10 關「結界破碎」的終點邁進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 2.0 秒破防暈眩、+50% 傷害與補給箱！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用水域增幅、地形掩體與小地圖補給箱再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">
