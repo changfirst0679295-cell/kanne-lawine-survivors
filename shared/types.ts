@@ -279,6 +279,7 @@ export interface EnemyState {
   animPhase: number;
   wetTimer: number;    // seconds remaining of Wet status
   freezeTimer: number; // seconds remaining of Freeze status
+  freezeResistTimer: number; // Boss frost-immunity cooldown to prevent perma-freeze
   slowTimer: number;   // seconds remaining of Slow status
   hitFlashTicks: number;
   attackCooldown: number;

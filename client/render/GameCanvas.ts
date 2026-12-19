@@ -316,7 +316,7 @@ export class GameCanvas {
           maxTtl: 0.48,
         });
         this.burstParticles(ev.x, ev.y, 20, '#ffe875', 95, 0.55);
-        this.spawnText(ev.x, ev.y - 24, '破防暈眩! +35%', '#ffe97a', true);
+        this.spawnText(ev.x, ev.y - 24, '破防暈眩! +45%', '#ffe97a', true);
         this.triggerShake(0.24, 3.2);
         break;
       }

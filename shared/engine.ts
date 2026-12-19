@@ -103,10 +103,10 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_aqueduct: {
     radius: 20,
-    maxHp: 940,
-    speed: 44,
+    maxHp: 6200,
+    speed: 48,
     contactDamage: 18,
-    xpValue: 180,
+    xpValue: 220,
     isElite: true,
     isBoss: true,
   },
@@ -922,6 +922,7 @@ export class GameEngine {
       animPhase: this.rng.next() * 10,
       wetTimer: 0,
       freezeTimer: 0,
+      freezeResistTimer: 0,
       slowTimer: 0,
       hitFlashTicks: 0,
       attackCooldown: tpl.isElite
@@ -993,9 +994,10 @@ export class GameEngine {
       animPhase: 0,
       wetTimer: 0,
       freezeTimer: 0,
+      freezeResistTimer: 0,
       slowTimer: 0,
       hitFlashTicks: 0,
-      attackCooldown: 1.6,
+      attackCooldown: 0.9,
       telegraphTimer: 0,
       telegraphMax: 0,
       telegraphTargetX: best.x,
@@ -1655,7 +1657,7 @@ export class GameEngine {
 
     // Bonus guard-break damage when Boss is stunned after slamming into a stone wall!
     if (enemy.stunTimer > 0) {
-      finalDamage = Math.round(finalDamage * 1.35);
+      finalDamage = Math.round(finalDamage * 1.45);
       isCrit = true;
     }
 
@@ -1668,12 +1670,23 @@ export class GameEngine {
       enemy.slowTimer = Math.max(enemy.slowTimer, 1.5);
       const canTriggerCombo = enemy.wetTimer > 0 || enemy.freezeTimer > 0;
       if (canTriggerCombo) {
-        const bonusMult = attacker.characterId === 'lawine' ? 1.45 : 1.25;
+        const bonusMult = enemy.isBoss
+          ? attacker.characterId === 'lawine'
+            ? 1.25
+            : 1.15
+          : attacker.characterId === 'lawine'
+            ? 1.45
+            : 1.25;
         finalDamage = Math.round(finalDamage * bonusMult);
         isCrit = true;
         isShatter = true;
 
-        if (enemy.freezeTimer <= 0) {
+        const bossBusy = enemy.isBoss && (enemy.telegraphTimer > 0 || enemy.dashTimer > 0);
+        const canFreeze =
+          enemy.freezeTimer <= 0 &&
+          (!enemy.isBoss || (enemy.freezeResistTimer <= 0 && !bossBusy));
+
+        if (canFreeze) {
           isFreeze = true;
           const dur = enemy.isBoss
             ? 0.55
@@ -1681,6 +1694,10 @@ export class GameEngine {
               ? Math.min(0.85, (freezeDuration || 1.6) * 0.45)
               : freezeDuration || 1.8;
           enemy.freezeTimer = Math.max(enemy.freezeTimer, dur);
+          if (enemy.isBoss) {
+            // Prevent perma-freezing the Boss while keeping water×ice shatter bursts rewarding!
+            enemy.freezeResistTimer = 7.0;
+          }
           this.tickEvents.push({ type: 'freeze', x: enemy.x, y: enemy.y });
         }
 
@@ -1819,6 +1836,7 @@ export class GameEngine {
       const e = this.enemies[i];
       if (e.hitFlashTicks > 0) e.hitFlashTicks -= 1;
       if (e.wetTimer > 0) e.wetTimer = Math.max(0, e.wetTimer - SIM_DT);
+      if (e.freezeResistTimer > 0) e.freezeResistTimer = Math.max(0, e.freezeResistTimer - SIM_DT);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - SIM_DT);
 
       // Splash wet onto enemies during flood surge, near fountain rim, or wading in creek/canal!
@@ -1904,15 +1922,15 @@ export class GameEngine {
             // Skillful counterplay: Boss slammed into a stone wall -> Stun + Guard Break + Local Surge + Earned Supply!
             e.dashTimer = 0;
             e.bossAttackKind = 'none';
-            e.stunTimer = 1.6;
-            e.attackCooldown = e.bossPhase === 2 ? 1.4 : 1.9;
+            e.stunTimer = 2.0;
+            e.attackCooldown = e.bossPhase === 2 ? 1.3 : 1.75;
             this.floodActive = true;
             this.floodRemaining = Math.max(this.floodRemaining, 6);
             this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
             this.activeBanner = {
-              title: '★ 巨獸撞牆破防！暈眩 1.6 秒！',
-              subtitle: '承受 +35% 破防傷害並震出水流！',
-              ttl: 2.2,
+              title: '★ 巨獸撞牆破防！暈眩 2.0 秒！',
+              subtitle: '承受 +45% 破防傷害並震出水流！',
+              ttl: 2.4,
             };
             if (this.bossStunRewardCooldown <= 0 && this.supplyCrates.length < 1) {
               this.bossStunRewardCooldown = 22;
@@ -2051,7 +2069,7 @@ export class GameEngine {
 
           if (e.isBoss) {
             e.attackCooldown -= SIM_DT;
-            if (e.attackCooldown <= 0 && dist <= 340) {
+            if (e.attackCooldown <= 0 && dist <= 390) {
               const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge'> = [
                 'fan_barrage',
                 'slam_ring',
@@ -2060,7 +2078,7 @@ export class GameEngine {
               const pick = patterns[e.bossPatternIdx % patterns.length];
               e.bossPatternIdx += 1;
               e.bossAttackKind = pick;
-              e.attackCooldown = e.bossPhase === 2 ? 2.15 : 2.85;
+              e.attackCooldown = e.bossPhase === 2 ? 1.3 : 1.85;
               const telegraphDur = pick === 'charge' ? 0.72 : pick === 'slam_ring' ? 0.50 : 0.65;
               e.telegraphTimer = telegraphDur;
               e.telegraphMax = telegraphDur;

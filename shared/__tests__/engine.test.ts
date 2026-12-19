@@ -300,8 +300,8 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
   let sawEarnedStunFlood = false;
   let sawEarnedStunCrate = false;
 
-  // Position player right next to NW wall so Boss charge slams straight into wall_nw_h!
-  for (let t = 0; t < 24 * SIM_TICK_RATE; t++) {
+  // Position player right next to the top stone wall aligned with Boss so Boss charge slams cleanly into wall!
+  for (let t = 0; t < 26 * SIM_TICK_RATE; t++) {
     const cur = engine.getSnapshot();
     const p = cur.players[0];
     // Keep player healthy for deterministic boss behavior observation
@@ -309,9 +309,9 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
 
     const boss = cur.enemies.find((e) => e.isBoss);
     if (boss) {
-      // Bait boss near horizontal wall_nw_h (x=270, y=232): stand just above the wall when boss is below it, or near outer wall
-      const baitX = boss.bossAttackKind === 'charge' ? 270 : Math.min(310, Math.max(120, boss.x));
-      const baitY = boss.y > 232 ? 196 : 62;
+      // Stand right near the top perimeter stone wall directly above the Boss (within charge reach ~168px)
+      const baitX = Math.max(120, Math.min(980, boss.x));
+      const baitY = Math.max(46, boss.y - 95);
       engine.handleCommand('p1', { type: 'input', dx: baitX - p.x, dy: baitY - p.y });
     }
     const snap = engine.step();
@@ -355,4 +355,55 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
 
   bossSnap = engine.getSnapshot();
   assert.equal(bossSnap.phase, 'VICTORY', 'Defeating Boss must clear Stage 4 into VICTORY');
+});
+
+test('Boss frost resistance prevents Lawine from perma-freezing the Boss during combat', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 5151,
+    storyEnabled: false,
+    initialStageId: 'stage_4_aqueduct',
+  });
+  engine.addPlayer('p1', 'IceTester', 'lawine');
+  engine.handleCommand('p1', { type: 'start_game' });
+
+  const internal = engine as unknown as {
+    stageElapsed: number;
+    players: Map<string, { hp: number; maxHp: number; skills: Array<{ id: string; level: number; cooldown: number }> }>;
+  };
+  const ip = internal.players.get('p1')!;
+  ip.maxHp = 300;
+  ip.hp = 300;
+  ip.skills = [
+    { id: 'ice_arrow', level: 4, cooldown: 0 },
+    { id: 'icicle_drop', level: 3, cooldown: 0 },
+  ];
+  internal.stageElapsed = 29.9;
+  for (let i = 0; i < 6; i++) engine.step();
+
+  let bossAttackStarts = 0;
+  let prevTelegraph = 0;
+  let sawFrostResist = false;
+  for (let t = 0; t < 18 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const boss = cur.enemies.find((e) => e.isBoss);
+    if (!boss) break;
+    if (boss.freezeResistTimer > 0) sawFrostResist = true;
+    if (boss.telegraphTimer > 0 && prevTelegraph <= 0) bossAttackStarts++;
+    prevTelegraph = boss.telegraphTimer;
+    const p = cur.players[0];
+    engine.handleCommand('p1', {
+      type: 'input',
+      dx: boss.x + Math.cos(t * 0.03) * 100 - p.x,
+      dy: boss.y + Math.sin(t * 0.03) * 100 - p.y,
+    });
+    engine.step();
+  }
+
+  assert.equal(sawFrostResist, true, 'Boss should activate frost resistance cooldown after being frozen');
+  assert.ok(
+    bossAttackStarts >= 4,
+    `Boss must execute multiple attacks even against Lawine instead of being perma-frozen, got ${bossAttackStarts}`,
+  );
 });
