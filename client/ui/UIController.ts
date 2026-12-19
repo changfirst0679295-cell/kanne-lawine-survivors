@@ -1,4 +1,4 @@
-import { CHARACTER_LIST, CHARACTERS, getKanneWaterEmpowerBonus } from '@shared/config/characters.js';
+import { CHARACTER_LIST, getKanneWaterEmpowerBonus } from '@shared/config/characters.js';
 import { CUTSCENES } from '@shared/config/cutscenes.js';
 import { SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from '@shared/config/skills.js';
 import { STAGES } from '@shared/config/stages.js';
@@ -11,6 +11,22 @@ import {
   type RoomSnapshot,
 } from '@shared/types.js';
 import { getSpriteAtlas } from '../art/sprites.js';
+import {
+  getCharacterText,
+  getCutsceneText,
+  getLocale,
+  getQuickPerkText,
+  getSkillText,
+  getStageBossName,
+  getStageName,
+  getStatText,
+  getUiStrings,
+  localizeBanner,
+  localizeHint,
+  onLocaleChange,
+  renderLangToggleButton,
+  toggleLocale,
+} from '../i18n.js';
 
 export class UIController {
   private readonly root: HTMLElement;
@@ -29,6 +45,7 @@ export class UIController {
   private hudLvText!: HTMLElement;
   private hudSpText!: HTMLElement;
   private hudApText!: HTMLElement;
+  private hudKillsLabel!: HTMLElement;
   private hudPortrait!: HTMLImageElement;
   private hudCharName!: HTMLElement;
   private hudWaterBadge!: HTMLElement;
@@ -46,15 +63,19 @@ export class UIController {
   private hudBossFill!: HTMLElement;
   private hudBossHpText!: HTMLElement;
   private hudEliteWrap!: HTMLElement;
+  private hudEliteTitle!: HTMLElement;
   private hudEliteFill!: HTMLElement;
   private hudBanner!: HTMLElement;
   private hudBannerTitle!: HTMLElement;
   private hudBannerSub!: HTMLElement;
   private hudHint!: HTMLElement;
   private hudHintToggleBtn!: HTMLButtonElement;
+  private hudLobbyBtn!: HTMLButtonElement;
+  private hudLangBtn!: HTMLButtonElement;
   private hudSkills!: HTMLElement;
   private hudQuickPerks!: HTMLElement;
 
+  private lastSnapshot: RoomSnapshot | null = null;
   private lastOverlayKey = '';
   private lastHudSkillsKey = '';
   private lastQuickPerkKey = '';
@@ -82,19 +103,34 @@ export class UIController {
     this.modalEl = this.root.querySelector('#modal-layer')!;
 
     this.mountHudSkeleton();
+
+    onLocaleChange(() => {
+      this.refreshStaticHudLabels();
+      this.lastOverlayKey = '';
+      this.lastHudSkillsKey = '';
+      this.lastQuickPerkKey = '';
+      this.lastHudCharId = '';
+      if (this.showCoopModal) {
+        this.renderCoopModal();
+      }
+      if (this.lastSnapshot) {
+        this.update(this.lastSnapshot);
+      }
+    });
   }
 
   private mountHudSkeleton(): void {
+    const ui = getUiStrings();
     this.hudEl.innerHTML = `
       <div class="hud-top">
         <div class="hud-player-card pixel-box">
           <img class="hud-portrait anime-portrait" id="hud-portrait" alt="portrait" />
           <div class="hud-player-meta">
             <div class="hud-name-row">
-              <span class="hud-char-name" id="hud-char-name">康涅</span>
+              <span class="hud-char-name" id="hud-char-name"></span>
               <span class="hud-lv" id="hud-lv">LV 1</span>
-              <span class="hud-water-pill hidden" id="hud-water-badge">💧 水源增幅</span>
-              <span class="hud-rush-pill hidden" id="hud-rush-badge">⚡ 魔力湧動</span>
+              <span class="hud-water-pill hidden" id="hud-water-badge"></span>
+              <span class="hud-rush-pill hidden" id="hud-rush-badge">${ui.hudRushBadge}</span>
             </div>
             <div class="bar-track hp-track">
               <div class="bar-fill hp-fill" id="hud-hp-fill"></div>
@@ -106,21 +142,21 @@ export class UIController {
             <div class="hud-points-row">
               <span class="pt-badge sp">SP <strong id="hud-sp">0</strong></span>
               <span class="pt-badge ap">AP <strong id="hud-ap">0</strong></span>
-              <span class="pt-badge kills">擊倒 <strong id="hud-kills">0</strong></span>
+              <span class="pt-badge kills"><span id="hud-kills-label">${ui.hudKillsLabel}</span> <strong id="hud-kills">0</strong></span>
             </div>
           </div>
         </div>
 
         <div class="hud-center-col">
           <div class="hud-stage-box pixel-box" id="hud-stage-box">
-            <span class="hud-stage-name" id="hud-stage-name">魔法學校・庭院演習場</span>
-            <span class="hud-timer-caption hidden" id="hud-timer-caption">前哨倒數</span>
+            <span class="hud-stage-name" id="hud-stage-name"></span>
+            <span class="hud-timer-caption hidden" id="hud-timer-caption">${ui.hudVanguardCaption}</span>
             <span class="hud-timer" id="hud-timer">01:15</span>
           </div>
           <div class="hud-boss-wrap pixel-box hidden" id="hud-boss-wrap">
             <div class="hud-boss-head">
-              <span class="hud-boss-name" id="hud-boss-name">古代水道巨獸</span>
-              <span class="hud-boss-phase" id="hud-boss-phase">第 1 階段</span>
+              <span class="hud-boss-name" id="hud-boss-name"></span>
+              <span class="hud-boss-phase" id="hud-boss-phase"></span>
             </div>
             <div class="bar-track boss-track">
               <div class="bar-fill boss-fill" id="hud-boss-fill"></div>
@@ -129,9 +165,9 @@ export class UIController {
               <span class="bar-label" id="hud-boss-hp-text">14500 / 14500</span>
             </div>
           </div>
-          <div class="hud-flood-badge pixel-box hidden" id="hud-flood-badge">🌊 水閘漲潮中</div>
+          <div class="hud-flood-badge pixel-box hidden" id="hud-flood-badge"></div>
           <div class="hud-elite-wrap pixel-box hidden" id="hud-elite-wrap">
-            <div class="hud-elite-title">⚠ 演習菁英魔偶</div>
+            <div class="hud-elite-title" id="hud-elite-title">${ui.hudEliteTitle(true)}</div>
             <div class="bar-track elite-track">
               <div class="bar-fill elite-fill" id="hud-elite-fill"></div>
             </div>
@@ -141,8 +177,9 @@ export class UIController {
         <div class="hud-right-col">
           <div class="hud-skills-box pixel-box" id="hud-skills"></div>
           <div class="hud-right-btns">
-            <button class="pixel-btn tiny-btn" id="hud-hint-toggle" type="button">提示:自動</button>
-            <button class="pixel-btn tiny-btn" id="hud-lobby-btn" type="button">返回大廳</button>
+            ${renderLangToggleButton('hud-lang-btn', true)}
+            <button class="pixel-btn tiny-btn" id="hud-hint-toggle" type="button">${ui.hudHintsOn}</button>
+            <button class="pixel-btn tiny-btn" id="hud-lobby-btn" type="button">${ui.hudLobbyBtn}</button>
           </div>
         </div>
       </div>
@@ -167,6 +204,7 @@ export class UIController {
     this.hudXpFill = this.hudEl.querySelector('#hud-xp-fill')!;
     this.hudSpText = this.hudEl.querySelector('#hud-sp')!;
     this.hudApText = this.hudEl.querySelector('#hud-ap')!;
+    this.hudKillsLabel = this.hudEl.querySelector('#hud-kills-label')!;
     this.hudKills = this.hudEl.querySelector('#hud-kills')!;
     this.hudStageBox = this.hudEl.querySelector('#hud-stage-box')!;
     this.hudStageName = this.hudEl.querySelector('#hud-stage-name')!;
@@ -180,6 +218,7 @@ export class UIController {
     this.hudBossFill = this.hudEl.querySelector('#hud-boss-fill')!;
     this.hudBossHpText = this.hudEl.querySelector('#hud-boss-hp-text')!;
     this.hudEliteWrap = this.hudEl.querySelector('#hud-elite-wrap')!;
+    this.hudEliteTitle = this.hudEl.querySelector('#hud-elite-title')!;
     this.hudEliteFill = this.hudEl.querySelector('#hud-elite-fill')!;
     this.hudBanner = this.hudEl.querySelector('#hud-banner')!;
     this.hudBannerTitle = this.hudEl.querySelector('#hud-banner-title')!;
@@ -188,17 +227,39 @@ export class UIController {
     this.hudQuickPerks = this.hudEl.querySelector('#hud-quick-perks')!;
     this.hudHint = this.hudEl.querySelector('#hud-hint')!;
     this.hudHintToggleBtn = this.hudEl.querySelector('#hud-hint-toggle')!;
+    this.hudLobbyBtn = this.hudEl.querySelector('#hud-lobby-btn')!;
+    this.hudLangBtn = this.hudEl.querySelector('#hud-lang-btn')!;
+
+    this.hudLangBtn.addEventListener('click', () => {
+      toggleLocale();
+    });
 
     this.hudHintToggleBtn.addEventListener('click', () => {
       this.hintsMode = this.hintsMode === 'off' ? 'on' : 'off';
+      if (this.lastSnapshot) {
+        this.update(this.lastSnapshot);
+      }
     });
 
-    this.hudEl.querySelector('#hud-lobby-btn')!.addEventListener('click', () => {
+    this.hudLobbyBtn.addEventListener('click', () => {
       this.sendCmd({ type: 'return_lobby' });
     });
   }
 
+  private refreshStaticHudLabels(): void {
+    const ui = getUiStrings();
+    const isZh = getLocale() === 'zh-TW';
+    this.hudRushBadge.textContent = ui.hudRushBadge;
+    this.hudKillsLabel.textContent = ui.hudKillsLabel;
+    this.hudLobbyBtn.textContent = ui.hudLobbyBtn;
+    this.hudLangBtn.innerHTML = `<span class="${isZh ? 'lang-active' : 'lang-muted'}">繁</span><span class="lang-sep">/</span><span class="${!isZh ? 'lang-active' : 'lang-muted'}">EN</span>`;
+    const aria = isZh ? 'Switch language to English' : '切換語言為繁體中文';
+    this.hudLangBtn.title = aria;
+    this.hudLangBtn.setAttribute('aria-label', aria);
+  }
+
   public update(snapshot: RoomSnapshot): void {
+    this.lastSnapshot = snapshot;
     const player =
       snapshot.players.find((p) => p.id === this.localPlayerId) ?? snapshot.players[0];
     if (!player) return;
@@ -222,6 +283,7 @@ export class UIController {
 
   private computeOverlayKey(snap: RoomSnapshot, p: PlayerState): string {
     return [
+      getLocale(),
       snap.phase,
       snap.stageId,
       snap.storyEnabled,
@@ -241,11 +303,13 @@ export class UIController {
   }
 
   private updateBattleHud(snap: RoomSnapshot, player: PlayerState): void {
-    const charCfg = CHARACTERS[player.characterId];
-    if (this.lastHudCharId !== player.characterId) {
-      this.lastHudCharId = player.characterId;
+    const locale = getLocale();
+    const ui = getUiStrings(locale);
+    const charTxt = getCharacterText(player.characterId, locale);
+    if (this.lastHudCharId !== `${player.characterId}:${locale}`) {
+      this.lastHudCharId = `${player.characterId}:${locale}`;
       this.hudPortrait.src = this.atlas.characters[player.characterId].portraitUrls.neutral;
-      this.hudCharName.textContent = charCfg.name;
+      this.hudCharName.textContent = charTxt.name;
     }
 
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
@@ -267,8 +331,8 @@ export class UIController {
       this.hudWaterBadge.classList.remove('hidden');
       this.hudWaterBadge.classList.toggle('carrying', !player.inWaterSource);
       this.hudWaterBadge.textContent = player.inWaterSource
-        ? `💧 水源注魔 +${bonus.damagePctLabel}%`
-        : `💧 水勢 ${Math.ceil(player.waterChargeTimer)}s (+${bonus.damagePctLabel}%)`;
+        ? ui.hudWaterActive(bonus.damagePctLabel)
+        : ui.hudWaterCarry(Math.ceil(player.waterChargeTimer), bonus.damagePctLabel);
     } else {
       this.hudWaterBadge.classList.add('hidden');
       this.hudWaterBadge.classList.remove('carrying');
@@ -276,20 +340,20 @@ export class UIController {
     this.hudRushBadge.classList.toggle('hidden', player.rushTimer <= 0);
 
     const stage = STAGES[snap.stageId];
-    this.hudStageName.textContent = stage ? stage.name : snap.stageId;
+    this.hudStageName.textContent = getStageName(snap.stageId, locale);
 
     if (snap.objective === 'defeat_boss') {
       if (snap.bossVictoryActive) {
         this.hudTimerCaption.classList.add('hidden');
-        this.hudTimer.textContent = '★ 討伐成功！';
+        this.hudTimer.textContent = ui.hudBossVictory;
         this.hudTimer.classList.add('boss-duel');
       } else if (snap.bossActive) {
         this.hudTimerCaption.classList.add('hidden');
-        this.hudTimer.textContent = '⚠ BOSS 決戰';
+        this.hudTimer.textContent = ui.hudBossDuel;
         this.hudTimer.classList.add('boss-duel');
       } else {
         this.hudTimerCaption.classList.remove('hidden');
-        this.hudTimerCaption.textContent = '前哨';
+        this.hudTimerCaption.textContent = ui.hudVanguardCaption;
         const rem = Math.max(0, Math.ceil(snap.stageDuration - snap.stageElapsed));
         const mins = Math.floor(rem / 60);
         const secs = rem % 60;
@@ -298,7 +362,7 @@ export class UIController {
       }
     } else if (snap.stageSweepActive) {
       this.hudTimerCaption.classList.add('hidden');
-      this.hudTimer.textContent = '★ 回收結晶…';
+      this.hudTimer.textContent = ui.hudSweepTimer;
       this.hudTimer.classList.add('boss-duel');
     } else {
       this.hudTimerCaption.classList.add('hidden');
@@ -311,7 +375,7 @@ export class UIController {
 
     if (snap.floodActive) {
       this.hudFloodBadge.classList.remove('hidden');
-      this.hudFloodBadge.textContent = `🌊 水閘漲潮・全圖滿水 ${Math.ceil(snap.floodRemaining)}s`;
+      this.hudFloodBadge.textContent = ui.hudFloodBadge(Math.ceil(snap.floodRemaining));
     } else {
       this.hudFloodBadge.classList.add('hidden');
     }
@@ -325,24 +389,24 @@ export class UIController {
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
       this.hudBossTickLow.style.left = isFrostWyrm ? '35%' : '30%';
-      this.hudBossName.textContent = snap.bossName ?? '頭目魔物';
+      this.hudBossName.textContent = getStageBossName(snap.stageId, snap.bossName, locale);
       const liveCores = isFrostWyrm
         ? snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length
         : 0;
       this.hudBossPhase.textContent =
         isFrostWyrm && bossEntity && bossEntity.channelTimer > 0
           ? liveCores <= 1
-            ? `✦ 詠唱 ${bossEntity.channelTimer.toFixed(1)}s・剩 1 核（護盾龜裂！）`
-            : `❄ 詠唱 ${bossEntity.channelTimer.toFixed(1)}s・剩 ${liveCores} 核！`
+            ? ui.hudBossChannelOne(bossEntity.channelTimer.toFixed(1))
+            : ui.hudBossChannelMulti(bossEntity.channelTimer.toFixed(1), liveCores)
           : snap.bossPhase >= 3
             ? isFrostWyrm
-              ? '🔥 第 3 階段・極寒暴走！'
-              : '🔥 第 3 階段・最終過載'
+              ? ui.hudBossPhase3Wyrm
+              : ui.hudBossPhase3Behemoth
             : snap.bossPhase === 2
               ? isFrostWyrm
-                ? '⚡ 第 2 階段・霜鎧護盾'
-                : '⚡ 第 2 階段・水壓護膜'
-              : '第 1 階段';
+                ? ui.hudBossPhase2Wyrm
+                : ui.hudBossPhase2Behemoth
+              : ui.hudBossPhase1;
       const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
       this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
@@ -354,6 +418,7 @@ export class UIController {
       const elite = snap.enemies.find((e) => e.isElite && !e.isBoss && e.hp > 0);
       if (elite) {
         this.hudEliteWrap.classList.remove('hidden');
+        this.hudEliteTitle.textContent = ui.hudEliteTitle((stage?.index ?? 1) === 1);
         this.hudEliteFill.style.width = `${Math.max(0, (elite.hp / elite.maxHp) * 100).toFixed(1)}%`;
       } else {
         this.hudEliteWrap.classList.add('hidden');
@@ -363,9 +428,15 @@ export class UIController {
     // Bottom translucent ticker banner (never blocks center view; yields to quick perks!)
     const hasQuickPerks = Boolean(player.pendingQuickPerks);
     if (snap.activeBanner && !hasQuickPerks) {
+      const locBanner = localizeBanner(
+        snap.stageId,
+        snap.activeBanner.title,
+        snap.activeBanner.subtitle,
+        locale,
+      );
       this.hudBanner.classList.remove('hidden');
-      this.hudBannerTitle.textContent = snap.activeBanner.title;
-      this.hudBannerSub.textContent = snap.activeBanner.subtitle ? `— ${snap.activeBanner.subtitle}` : '';
+      this.hudBannerTitle.textContent = locBanner.title;
+      this.hudBannerSub.textContent = locBanner.subtitle ? `— ${locBanner.subtitle}` : '';
     } else {
       this.hudBanner.classList.add('hidden');
     }
@@ -374,24 +445,25 @@ export class UIController {
     const stageIdx = stage?.index ?? 1;
     const hintsActive =
       this.hintsMode === 'on' || (this.hintsMode === 'auto' && stageIdx === 1);
-    this.hudHintToggleBtn.textContent = hintsActive ? '提示:開' : '提示:關';
+    this.hudHintToggleBtn.textContent = hintsActive ? ui.hudHintsOn : ui.hudHintsOff;
     if (snap.activeHint && hintsActive && !hasQuickPerks && !snap.activeBanner) {
       this.hudHint.classList.remove('hidden');
-      this.hudHint.textContent = snap.activeHint;
+      this.hudHint.textContent = localizeHint(snap.stageId, snap.activeHint, locale);
     } else {
       this.hudHint.classList.add('hidden');
     }
 
     // Equipped skills strip (renders only learned skills so top-right HUD stays ultra-clean!)
-    const skillsKey = player.skills.map((s) => `${s.id}:${s.level}`).join(',');
+    const skillsKey = `${locale}|` + player.skills.map((s) => `${s.id}:${s.level}`).join(',');
     if (skillsKey !== this.lastHudSkillsKey) {
       this.lastHudSkillsKey = skillsKey;
       this.hudSkills.innerHTML = player.skills
         .map((slot) => {
           const cfg = SKILLS[slot.id];
+          const txt = getSkillText(slot.id, locale);
           return `
-            <div class="hud-skill-slot elem-${cfg.element}" title="${cfg.name} Lv.${slot.level}">
-              <img class="pixel-img" src="${this.atlas.skillIconUrls[slot.id]}" alt="${cfg.name}" />
+            <div class="hud-skill-slot elem-${cfg.element}" title="${txt.name} Lv.${slot.level}">
+              <img class="pixel-img" src="${this.atlas.skillIconUrls[slot.id]}" alt="${txt.name}" />
               <span class="slot-lv">Lv.${slot.level}</span>
             </div>
           `;
@@ -401,7 +473,7 @@ export class UIController {
 
     // Non-pausing 1 / 2 / 3 quick tactical perks on level up!
     const perkKey = player.pendingQuickPerks
-      ? player.pendingQuickPerks.map((q) => q.id).join(',')
+      ? `${locale}|` + player.pendingQuickPerks.map((q) => q.id).join(',')
       : '';
     if (perkKey !== this.lastQuickPerkKey) {
       this.lastQuickPerkKey = perkKey;
@@ -411,20 +483,21 @@ export class UIController {
       } else {
         this.hudQuickPerks.classList.remove('hidden');
         this.hudQuickPerks.innerHTML = `
-          <div class="quick-perk-header">★ 升級！已獲得 +1 SP / +1 AP — 不暫停秒選本關戰術增益（按 1 / 2 / 3）</div>
+          <div class="quick-perk-header">${ui.hudQuickPerkHeader}</div>
           <div class="quick-perk-grid">
             ${player.pendingQuickPerks
-              .map(
-                (perk, idx) => `
+              .map((perk, idx) => {
+                const pTxt = getQuickPerkText(perk.id, perk.name, perk.desc, locale);
+                return `
                   <button class="quick-perk-card pixel-box" data-perk-index="${idx}" type="button">
                     <span class="perk-key">[${idx + 1}]</span>
                     <div class="perk-body">
-                      <div class="perk-name">${perk.name}</div>
-                      <div class="perk-desc">${perk.desc}</div>
+                      <div class="perk-name">${pTxt.name}</div>
+                      <div class="perk-desc">${pTxt.desc}</div>
                     </div>
                   </button>
-                `,
-              )
+                `;
+              })
               .join('')}
           </div>
         `;
@@ -460,36 +533,40 @@ export class UIController {
   }
 
   private renderLobby(snap: RoomSnapshot, player: PlayerState): void {
+    const locale = getLocale();
+    const ui = getUiStrings(locale);
+
     const cardsHtml = CHARACTER_LIST.map((ch) => {
       const selected = player.characterId === ch.id;
-      const startSkill = SKILLS[ch.startingSkill];
+      const charTxt = getCharacterText(ch.id, locale);
+      const startSkillTxt = getSkillText(ch.startingSkill, locale);
       const spriteSet = this.atlas.characters[ch.id];
       return `
         <button class="char-card pixel-box ${selected ? 'selected' : ''} elem-${ch.element}" data-select-char="${ch.id}" type="button">
           <div class="char-card-top">
-            <img class="char-portrait anime-portrait" src="${spriteSet.portraitUrls.smile}" alt="${ch.name}" />
+            <img class="char-portrait anime-portrait" src="${spriteSet.portraitUrls.smile}" alt="${charTxt.name}" />
             <div class="char-heading">
               <div class="char-name-line">
-                <span class="char-name">${ch.name}</span>
-                <span class="char-en">${ch.enName}</span>
+                <span class="char-name">${charTxt.name}</span>
+                <span class="char-en">${charTxt.secondaryName}</span>
               </div>
-              <div class="char-title">${ch.title}</div>
+              <div class="char-title">${charTxt.title}</div>
               <div class="char-base-stats">
                 <span>HP ${ch.baseHp}</span>
-                <span>移速 ${ch.baseSpeed}</span>
+                <span>${ui.baseSpeedLabel} ${ch.baseSpeed}</span>
               </div>
             </div>
-            <img class="char-sprite-preview pixel-img" src="${spriteSet.previewSpriteUrl}" alt="${ch.name} sprite" />
+            <img class="char-sprite-preview pixel-img" src="${spriteSet.previewSpriteUrl}" alt="${charTxt.name} sprite" />
           </div>
           <div class="char-skill-row">
-            <img class="pixel-img mini-icon" src="${this.atlas.skillIconUrls[startSkill.id]}" alt="${startSkill.name}" />
+            <img class="pixel-img mini-icon" src="${this.atlas.skillIconUrls[ch.startingSkill]}" alt="${startSkillTxt.name}" />
             <div>
-              <div class="char-skill-name">起始術式：${startSkill.name}</div>
-              <div class="char-skill-desc">${startSkill.description}</div>
+              <div class="char-skill-name">${ui.startingSpellLabel}${startSkillTxt.name}</div>
+              <div class="char-skill-desc">${startSkillTxt.description}</div>
             </div>
           </div>
           <div class="char-passive">
-            <strong>天生特性・${ch.passiveName}：</strong>${ch.passiveDesc}
+            <strong>${ui.passivePrefix}${charTxt.passiveName}${locale === 'en' ? ': ' : '：'}</strong>${charTxt.passiveDesc}
           </div>
         </button>
       `;
@@ -498,9 +575,10 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">KANNE × LAWINE — 復古像素魔導倖存者</div>
-          <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">從魔法學校的午後庭院出發，與同窗並肩走過北境荒原與古老遺跡</p>
+          <div class="title-header-lang">${renderLangToggleButton('lobby-lang-btn')}</div>
+          <div class="title-kicker">${ui.lobbyKicker}</div>
+          <h1 class="game-title">${ui.lobbyTitle}</h1>
+          <p class="game-subtitle">${ui.lobbySubtitle}</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -510,26 +588,30 @@ export class UIController {
             <input type="checkbox" id="story-toggle-input" ${snap.storyEnabled ? 'checked' : ''} />
             <span class="toggle-box"></span>
             <span class="toggle-text">
-              <strong>幕間劇情：${snap.storyEnabled ? '開啟' : '略過'}</strong>
-              <small>播放關卡間的角色對話演出，也可隨時按略過</small>
+              <strong>${snap.storyEnabled ? ui.storyToggleOn : ui.storyToggleOff}</strong>
+              <small>${ui.storyToggleDesc}</small>
             </span>
           </label>
 
           <div class="lobby-actions">
             <button class="pixel-btn primary-btn" id="start-solo-btn" type="button">
-              ▶ 開始單人冒險
+              ${ui.startSoloBtn}
             </button>
             <button class="pixel-btn secondary-btn" id="open-coop-btn" type="button">
-              👥 雙人合作（即將開放）
+              ${ui.coopBtn}
             </button>
           </div>
         </div>
 
         <div class="lobby-footer-tips">
-          操作：<strong>WASD / 方向鍵</strong> 移動・自動詠唱・升級按 <strong>1 / 2 / 3</strong> 挑選強化・過關後於整備室配置術式與能力
+          ${ui.lobbyFooterHtml}
         </div>
       </div>
     `;
+
+    this.overlayEl.querySelector('#lobby-lang-btn')!.addEventListener('click', () => {
+      toggleLocale();
+    });
 
     this.overlayEl.querySelectorAll<HTMLButtonElement>('[data-select-char]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -565,43 +647,44 @@ export class UIController {
       return;
     }
 
+    const ui = getUiStrings();
     this.modalEl.classList.remove('hidden');
     this.modalEl.innerHTML = `
       <div class="modal-card pixel-box">
         <div class="modal-header">
-          <h2>👥 雙人合作模式（籌備中）</h2>
+          <h2>${ui.coopModalTitle}</h2>
           <button class="pixel-btn tiny-btn" id="close-coop-modal" type="button">✕</button>
         </div>
         <div class="modal-body">
           <p class="modal-lead">
-            雙人模式將由兩位玩家分別扮演<strong>康涅</strong>與<strong>拉比涅</strong>並肩作戰，並觸發跨角色「操水潮濕 × 冰箭凍結碎冰」連攜技。
+            ${ui.coopModalLeadHtml}
           </p>
           <div class="coop-spec-grid">
             <div class="coop-spec-item">
-              <strong>單人冒險（現已開放）</strong>
-              <span>隨時即可於本機單人暢玩完整試煉章節。</span>
+              <strong>${ui.coopSoloTitle}</strong>
+              <span>${ui.coopSoloDesc}</span>
             </div>
             <div class="coop-spec-item">
-              <strong>雙人連線（即將開放）</strong>
-              <span>由房主輸入通行碼開房，夥伴輸入 6 碼房號即可組隊加入。</span>
+              <strong>${ui.coopOnlineTitle}</strong>
+              <span>${ui.coopOnlineDesc}</span>
             </div>
           </div>
           <div class="coop-preview-form">
             <label>
-              房主通行碼
-              <input type="password" placeholder="尚未開放" disabled />
+              ${ui.coopPasscodeLabel}
+              <input type="password" placeholder="${ui.coopPasscodePlaceholder}" disabled />
             </label>
             <label>
-              或輸入 6 碼房號加入隊伍
-              <input type="text" placeholder="例：K7M2P9" disabled />
+              ${ui.coopRoomCodeLabel}
+              <input type="text" placeholder="${ui.coopRoomCodePlaceholder}" disabled />
             </label>
           </div>
           <div class="modal-note">
-            雙人連線大廳正在準備中，敬請期待！
+            ${ui.coopModalNote}
           </div>
         </div>
         <div class="modal-footer">
-          <button class="pixel-btn primary-btn" id="close-coop-modal-ok" type="button">返回大廳</button>
+          <button class="pixel-btn primary-btn" id="close-coop-modal-ok" type="button">${ui.returnLobbyBtn}</button>
         </div>
       </div>
     `;
@@ -621,6 +704,14 @@ export class UIController {
     const node = script?.nodes[rt.nodeId];
     if (!script || !node) return;
 
+    const locale = getLocale();
+    const ui = getUiStrings(locale);
+    const loc = getCutsceneText(rt.scriptId, rt.nodeId, locale);
+    if (!loc) return;
+
+    const kanneName = getCharacterText('kanne', locale).name;
+    const lawineName = getCharacterText('lawine', locale).name;
+
     const leftMood = node.leftMood ?? 'neutral';
     const rightMood = node.rightMood ?? 'neutral';
     const leftImg = this.atlas.characters.kanne.portraitUrls[leftMood];
@@ -636,39 +727,46 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="cutscene-shell">
         <div class="cutscene-top-bar">
-          <span class="cutscene-title pixel-box">${script.title}</span>
-          <button class="pixel-btn tiny-btn" id="cutscene-skip-btn" type="button">略過劇情 ⏭</button>
+          <span class="cutscene-title pixel-box">${loc.title}</span>
+          <div class="cutscene-top-actions">
+            ${renderLangToggleButton('cutscene-lang-btn')}
+            <button class="pixel-btn tiny-btn" id="cutscene-skip-btn" type="button">${ui.skipCutsceneBtn}</button>
+          </div>
         </div>
 
         <div class="cutscene-stage">
           <div class="portrait-frame left ${node.activeSide === 'left' ? 'active' : 'dim'} mood-${leftMood}">
             <div class="portrait-img-wrap">
-              <img class="anime-portrait" src="${leftImg}" alt="康涅" />
+              <img class="anime-portrait" src="${leftImg}" alt="${kanneName}" />
               ${node.activeSide === 'left' ? moodBadge(leftMood) : ''}
             </div>
-            <div class="portrait-name">康涅</div>
+            <div class="portrait-name">${kanneName}</div>
           </div>
 
           <div class="portrait-frame right ${node.activeSide === 'right' ? 'active' : 'dim'} mood-${rightMood}">
             <div class="portrait-img-wrap">
-              <img class="anime-portrait" src="${rightImg}" alt="拉比涅" />
+              <img class="anime-portrait" src="${rightImg}" alt="${lawineName}" />
               ${node.activeSide === 'right' ? moodBadge(rightMood) : ''}
             </div>
-            <div class="portrait-name">拉比涅</div>
+            <div class="portrait-name">${lawineName}</div>
           </div>
         </div>
 
         <div class="dialogue-box pixel-box">
-          <div class="speaker-tag speaker-${node.speaker}">${node.speakerName}</div>
-          <p class="dialogue-text">${node.text}</p>
+          <div class="speaker-tag speaker-${node.speaker}">${loc.speakerName}</div>
+          <p class="dialogue-text">${loc.text}</p>
           <div class="cutscene-next-row">
             <button class="pixel-btn primary-btn" id="cutscene-next-btn" type="button">
-              繼續（Space） ▶
+              ${ui.continueCutsceneBtn}
             </button>
           </div>
         </div>
       </div>
     `;
+
+    this.overlayEl.querySelector('#cutscene-lang-btn')!.addEventListener('click', () => {
+      toggleLocale();
+    });
 
     this.overlayEl.querySelector('#cutscene-skip-btn')!.addEventListener('click', () => {
       this.sendCmd({ type: 'cutscene_skip' });
@@ -680,9 +778,12 @@ export class UIController {
   }
 
   private renderStagePrep(snap: RoomSnapshot, player: PlayerState): void {
-    const charCfg = CHARACTERS[player.characterId];
+    const locale = getLocale();
+    const ui = getUiStrings(locale);
+    const charTxt = getCharacterText(player.characterId, locale);
     const currentStage = STAGES[snap.stageId];
-    const nextStage = currentStage?.nextStageId ? STAGES[currentStage.nextStageId] : null;
+    const nextStageId = currentStage?.nextStageId ?? null;
+    const nextStageName = nextStageId ? getStageName(nextStageId, locale) : null;
     const learnable = getLearnableSkillsForCharacter(player.characterId);
     const equippedIds = new Set(player.skills.map((s) => s.id));
     const unlearned = learnable.filter((s) => !equippedIds.has(s.id));
@@ -690,32 +791,35 @@ export class UIController {
     const equippedHtml = player.skills
       .map((slot) => {
         const cfg = SKILLS[slot.id];
+        const sTxt = getSkillText(slot.id, locale);
         const isMax = slot.level >= MAX_SKILL_LEVEL;
         const req = getSkillUpgradeRequirement(slot.level);
-        const curLv = cfg.levels[slot.level - 1];
-        const nextLv = !isMax ? cfg.levels[slot.level] : null;
+        const curSummary = sTxt.levelSummaries[slot.level - 1] ?? cfg.levels[slot.level - 1].summary;
+        const nextSummary = !isMax
+          ? (sTxt.levelSummaries[slot.level] ?? cfg.levels[slot.level].summary)
+          : null;
         const levelMet = req ? player.level >= req.minPlayerLevel : false;
         const spMet = req ? player.sp >= req.spCost : false;
         const canUpgrade = !isMax && levelMet && spMet;
         const btnLabel = isMax
           ? 'MAX'
           : !levelMet && req
-            ? `需 LV ${req.minPlayerLevel} (${req.spCost} SP)`
-            : `升級 (${req?.spCost ?? 1} SP)`;
+            ? ui.prepNeedLvBtn(req.minPlayerLevel, req.spCost)
+            : ui.prepUpgradeBtn(req?.spCost ?? 1);
         return `
           <div class="prep-skill-card pixel-box elem-${cfg.element}">
             <div class="prep-skill-head">
-              <img class="pixel-img prep-icon" src="${this.atlas.skillIconUrls[slot.id]}" alt="${cfg.name}" />
+              <img class="pixel-img prep-icon" src="${this.atlas.skillIconUrls[slot.id]}" alt="${sTxt.name}" />
               <div class="prep-skill-info">
-                <div class="prep-skill-title">${cfg.name} <span class="lv-tag">Lv.${slot.level}/${MAX_SKILL_LEVEL}</span></div>
-                <div class="prep-skill-sub">${cfg.subtitle}</div>
+                <div class="prep-skill-title">${sTxt.name} <span class="lv-tag">Lv.${slot.level}/${MAX_SKILL_LEVEL}</span></div>
+                <div class="prep-skill-sub">${sTxt.subtitle}</div>
               </div>
               <button class="pixel-btn small-btn ${canUpgrade ? 'primary-btn' : 'disabled-btn'}"
                 data-upgrade-skill="${slot.id}" ${canUpgrade ? '' : 'disabled'} type="button">
                 ${btnLabel}
               </button>
             </div>
-            <div class="prep-skill-desc">目前：${curLv.summary}${nextLv ? ` → 下一級：<strong>${nextLv.summary}</strong>` : ''}</div>
+            <div class="prep-skill-desc">${ui.prepCurrentLabel}${curSummary}${nextSummary ? `${ui.prepNextLabel}<strong>${nextSummary}</strong>` : ''}</div>
           </div>
         `;
       })
@@ -723,28 +827,30 @@ export class UIController {
 
     const learnHtml = unlearned
       .map((cfg) => {
+        const sTxt = getSkillText(cfg.id, locale);
         const slotsFull = player.skills.length >= MAX_SKILL_SLOTS;
         const canLearn = !slotsFull && player.sp >= 1;
         return `
           <div class="prep-skill-card pixel-box learnable elem-${cfg.element}">
             <div class="prep-skill-head">
-              <img class="pixel-img prep-icon" src="${this.atlas.skillIconUrls[cfg.id]}" alt="${cfg.name}" />
+              <img class="pixel-img prep-icon" src="${this.atlas.skillIconUrls[cfg.id]}" alt="${sTxt.name}" />
               <div class="prep-skill-info">
-                <div class="prep-skill-title">${cfg.name} <span class="new-tag">可學習</span></div>
-                <div class="prep-skill-sub">${cfg.subtitle}</div>
+                <div class="prep-skill-title">${sTxt.name} <span class="new-tag">${ui.prepLearnableTag}</span></div>
+                <div class="prep-skill-sub">${sTxt.subtitle}</div>
               </div>
               <button class="pixel-btn small-btn ${canLearn ? 'accent-btn' : 'disabled-btn'}"
                 data-learn-skill="${cfg.id}" ${canLearn ? '' : 'disabled'} type="button">
-                ${slotsFull ? '欄位已滿' : '學習 (1 SP)'}
+                ${slotsFull ? ui.prepSlotsFullBtn : ui.prepLearnBtn}
               </button>
             </div>
-            <div class="prep-skill-desc">${cfg.description}</div>
+            <div class="prep-skill-desc">${sTxt.description}</div>
           </div>
         `;
       })
       .join('');
 
     const statsHtml = STAT_LIST.map((st) => {
+      const stTxt = getStatText(st.id, locale);
       const rank = player.stats[st.id];
       const isMax = rank >= st.maxRank;
       const cost = getStatUpgradeCost(rank);
@@ -757,10 +863,10 @@ export class UIController {
         <div class="prep-stat-row pixel-box">
           <div class="prep-stat-meta">
             <div class="prep-stat-top">
-              <strong>${st.name} <span class="lv-tag">${rank}/${st.maxRank}</span></strong>
-              <span class="stat-bonus">${st.perRankLabel}</span>
+              <strong>${stTxt.name} <span class="lv-tag">${rank}/${st.maxRank}</span></strong>
+              <span class="stat-bonus">${stTxt.perRankLabel}</span>
             </div>
-            <div class="prep-stat-desc">${st.shortDesc}</div>
+            <div class="prep-stat-desc">${stTxt.shortDesc}</div>
             <div class="stat-pips">${pips}</div>
           </div>
           <button class="pixel-btn small-btn ${canAdd ? 'primary-btn' : 'disabled-btn'}"
@@ -773,34 +879,35 @@ export class UIController {
 
     const unspentNotice =
       player.sp > 0 || player.ap > 0
-        ? `<span class="unspent-tip">還有未分配點數（SP ${player.sp} / AP ${player.ap}），配完再出發更強喔！</span>`
-        : `<span class="ready-tip">全部點數配置完成！準備好就能出發下一關。</span>`;
+        ? `<span class="unspent-tip">${ui.prepUnspentNotice(player.sp, player.ap)}</span>`
+        : `<span class="ready-tip">${ui.prepReadyNotice}</span>`;
 
     this.overlayEl.innerHTML = `
       <div class="prep-shell">
         <div class="prep-header pixel-box">
           <div class="prep-char-summary">
-            <img class="anime-portrait prep-portrait" src="${this.atlas.characters[player.characterId].portraitUrls.smile}" alt="${charCfg.name}" />
+            <img class="anime-portrait prep-portrait" src="${this.atlas.characters[player.characterId].portraitUrls.smile}" alt="${charTxt.name}" />
             <div>
               <div class="prep-title-row">
-                <h2>魔導整備室</h2>
-                ${snap.lastBossBountyXp > 0 ? `<span class="prep-bounty-pill">🏆 討伐獎勵 +${snap.lastBossBountyXp} XP 已吸收</span>` : ''}
+                <h2>${ui.prepTitle}</h2>
+                ${snap.lastBossBountyXp > 0 ? `<span class="prep-bounty-pill">${ui.prepBountyPill(snap.lastBossBountyXp)}</span>` : ''}
               </div>
               <div class="prep-sub">
-                ${charCfg.name}（LV ${player.level}・HP ${Math.ceil(player.hp)}/${player.maxHp}）｜下一站：<strong>${nextStage ? nextStage.name : '旅程結算'}</strong>
+                ${ui.prepSub(charTxt.name, player.level, Math.ceil(player.hp), player.maxHp, nextStageName ?? ui.prepJourneyEnd)}
               </div>
             </div>
           </div>
 
           <div class="prep-wallet">
-            <div class="wallet-pill sp">技能點 SP <strong>${player.sp}</strong></div>
-            <div class="wallet-pill ap">屬性點 AP <strong>${player.ap}</strong></div>
+            <div class="wallet-pill sp">${ui.prepSpWallet} <strong>${player.sp}</strong></div>
+            <div class="wallet-pill ap">${ui.prepApWallet} <strong>${player.ap}</strong></div>
+            ${renderLangToggleButton('prep-lang-btn')}
           </div>
         </div>
 
         <div class="prep-columns">
           <section class="prep-col">
-            <h3 class="prep-col-title">已裝備術式（${player.skills.length}/${MAX_SKILL_SLOTS}）＆ 學習新術式</h3>
+            <h3 class="prep-col-title">${ui.prepSkillsHeader(player.skills.length, MAX_SKILL_SLOTS)}</h3>
             <div class="prep-list">
               ${equippedHtml}
               ${learnHtml}
@@ -808,7 +915,7 @@ export class UIController {
           </section>
 
           <section class="prep-col">
-            <h3 class="prep-col-title">基礎數值強化（消耗 AP）</h3>
+            <h3 class="prep-col-title">${ui.prepStatsHeader}</h3>
             <div class="prep-list">${statsHtml}</div>
           </section>
         </div>
@@ -816,14 +923,18 @@ export class UIController {
         <div class="prep-footer pixel-box">
           ${unspentNotice}
           <div class="prep-footer-btns">
-            <button class="pixel-btn tiny-btn" id="prep-lobby-btn" type="button">返回大廳</button>
+            <button class="pixel-btn tiny-btn" id="prep-lobby-btn" type="button">${ui.returnLobbyBtn}</button>
             <button class="pixel-btn primary-btn" id="prep-ready-btn" type="button">
-              ✓ 整備完成・前往${nextStage ? `「${nextStage.name}」` : '結算'}
+              ${ui.prepDepartBtn(nextStageName)}
             </button>
           </div>
         </div>
       </div>
     `;
+
+    this.overlayEl.querySelector('#prep-lang-btn')!.addEventListener('click', () => {
+      toggleLocale();
+    });
 
     this.overlayEl.querySelectorAll<HTMLButtonElement>('[data-upgrade-skill]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -862,42 +973,56 @@ export class UIController {
   }
 
   private renderEndScreen(snap: RoomSnapshot, player: PlayerState): void {
+    const locale = getLocale();
+    const ui = getUiStrings(locale);
     const victory = snap.phase === 'VICTORY';
-    const charCfg = CHARACTERS[player.characterId];
+    const charTxt = getCharacterText(player.characterId, locale);
     const mood = victory ? 'smile' : 'flustered';
-    const stage = STAGES[snap.stageId];
+    const stageName = getStageName(snap.stageId, locale);
+    const elapsedSec = Math.floor(snap.stageElapsed);
 
     const skillsBadges = player.skills
       .map((s) => {
-        const cfg = SKILLS[s.id];
-        return `<span class="end-skill-chip"><img class="pixel-img" src="${this.atlas.skillIconUrls[s.id]}" alt="" />${cfg.name} Lv.${s.level}</span>`;
+        const sTxt = getSkillText(s.id, locale);
+        return `<span class="end-skill-chip"><img class="pixel-img" src="${this.atlas.skillIconUrls[s.id]}" alt="" />${sTxt.name} Lv.${s.level}</span>`;
       })
       .join('');
 
+    const endSubText = victory
+      ? ui.endVictorySub(charTxt.name)
+      : snap.stageId === 'stage_8_frost_ruins'
+        ? ui.endDefeatFrostSub(stageName, elapsedSec)
+        : snap.objective === 'defeat_boss'
+          ? ui.endDefeatBossSub(stageName, elapsedSec)
+          : ui.endDefeatNormalSub(stageName, elapsedSec);
+
     this.overlayEl.innerHTML = `
       <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
-        <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charCfg.name}" />
+        <div class="end-shell-lang">${renderLangToggleButton('end-lang-btn')}</div>
+        <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charTxt.name}" />
         <div class="end-kicker">${victory ? 'CHAPTER COMPLETE' : 'TRIAL FAILED'}</div>
-        <h2 class="end-title">${victory ? '三級魔法使認證合格！' : '魔力耗盡・試煉中止'}</h2>
-        <p class="end-sub">
-          ${victory ? `${charCfg.name}討伐了鎮守冰原的「霜鎧古龍」，親手摘下三級魔法使的銀色證章。遠方的魔法都市歐伊薩斯特正等待著新的旅程——故事未完待續。` : snap.stageId === 'stage_8_frost_ruins' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰霜鎧古龍時善用冰柱遮蔽吐息，古龍蓄力時優先擊碎場上的「魔力冰核」即可削弱或中斷極寒大招。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。引誘古代水道巨獸衝撞石牆可擊碎水壓護膜，製造寶貴的破防反擊空檔。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體與走位拉扯再挑戰一次吧！`}
-        </p>
+        <h2 class="end-title">${victory ? ui.endVictoryTitle : ui.endDefeatTitle}</h2>
+        <p class="end-sub">${endSubText}</p>
 
         <div class="end-stats-grid">
-          <div class="end-stat"><span>角色</span><strong>${charCfg.name}</strong></div>
-          <div class="end-stat"><span>最終等級</span><strong>LV ${player.level}</strong></div>
-          <div class="end-stat"><span>擊倒魔物</span><strong>${player.kills}</strong></div>
-          <div class="end-stat"><span>累積傷害</span><strong>${player.damageDealt}</strong></div>
+          <div class="end-stat"><span>${ui.endStatChar}</span><strong>${charTxt.name}</strong></div>
+          <div class="end-stat"><span>${ui.endStatLevel}</span><strong>LV ${player.level}</strong></div>
+          <div class="end-stat"><span>${ui.endStatKills}</span><strong>${player.kills}</strong></div>
+          <div class="end-stat"><span>${ui.endStatDamage}</span><strong>${player.damageDealt}</strong></div>
         </div>
 
         <div class="end-skills-wrap">${skillsBadges}</div>
 
         <div class="end-actions">
-          <button class="pixel-btn primary-btn" id="end-restart-btn" type="button">↻ 再挑戰一次</button>
-          <button class="pixel-btn secondary-btn" id="end-lobby-btn" type="button">返回選角大廳</button>
+          <button class="pixel-btn primary-btn" id="end-restart-btn" type="button">${ui.endRestartBtn}</button>
+          <button class="pixel-btn secondary-btn" id="end-lobby-btn" type="button">${ui.endLobbyBtn}</button>
         </div>
       </div>
     `;
+
+    this.overlayEl.querySelector('#end-lang-btn')!.addEventListener('click', () => {
+      toggleLocale();
+    });
 
     this.overlayEl.querySelector('#end-restart-btn')!.addEventListener('click', () => {
       this.sendCmd({ type: 'restart_run' });

@@ -12,6 +12,7 @@ import type {
 import { PALETTE } from '../art/palette.js';
 import { getSpriteAtlas, type SpriteAtlas } from '../art/sprites.js';
 import { getBakedStageMap, getObstacleSortY } from '../art/tilemap.js';
+import { getCanvasText, getLocale } from '../i18n.js';
 
 export const VIEW_W = 480;
 export const VIEW_H = 270;
@@ -109,9 +110,9 @@ export class GameCanvas {
               ? '#59d6ff'
               : '#fff3c4';
         const label = ev.isFreeze
-          ? `凍結 ${ev.amount}!`
+          ? getCanvasText('freeze', ev.amount)
           : ev.isShatter
-            ? `碎冰 ${ev.amount}!`
+            ? getCanvasText('shatter', ev.amount)
             : `${ev.amount}`;
         this.spawnText(ev.x, ev.y, label, color, ev.isCrit || ev.isShatter);
 
@@ -243,7 +244,7 @@ export class GameCanvas {
             ttl: 0.36,
             maxTtl: 0.36,
           });
-          this.spawnText(ev.x, ev.y - 16, '冰核擊碎!', '#9bf2ff', true);
+          this.spawnText(ev.x, ev.y - 16, getCanvasText('core_shattered'), '#9bf2ff', true);
           this.triggerShake(0.18, 2.5);
         } else if (isBossDeath) {
           this.burstParticles(ev.x, ev.y, 24, '#ffe573', 105, 0.72);
@@ -294,7 +295,7 @@ export class GameCanvas {
             ttl: 0.32,
             maxTtl: 0.32,
           });
-          this.spawnText(ev.x, ev.y - 16, '結界格擋!', '#8be6ff', true);
+          this.spawnText(ev.x, ev.y - 16, getCanvasText('barrier_block'), '#8be6ff', true);
         } else {
           this.burstParticles(ev.x, ev.y, 8, '#ff6b7b', 65, 0.3);
           this.spawnText(ev.x, ev.y - 14, `-${ev.amount}`, '#ff6b7b', true);
@@ -333,7 +334,7 @@ export class GameCanvas {
           maxTtl: 0.45,
         });
         this.burstParticles(ev.x, ev.y, 18, '#ffe573', 85, 0.5);
-        this.spawnText(ev.x, ev.y - 16, '補給箱! 魔力湧動!', '#ffe97a', true);
+        this.spawnText(ev.x, ev.y - 16, getCanvasText('supply_rush'), '#ffe97a', true);
         break;
       }
 
@@ -361,7 +362,7 @@ export class GameCanvas {
           maxTtl: 0.48,
         });
         this.burstParticles(ev.x, ev.y, 20, '#ffe875', 95, 0.55);
-        this.spawnText(ev.x, ev.y - 24, '破防碎甲!', '#ffe97a', true);
+        this.spawnText(ev.x, ev.y - 24, getCanvasText('guard_break'), '#ffe97a', true);
         this.triggerShake(0.24, 3.2);
         break;
       }
@@ -715,15 +716,18 @@ export class GameCanvas {
     ctx.setLineDash([]);
 
     // Compact high-contrast pill label so players immediately see why Kanne's water buff won't trigger here!
+    const isEn = getLocale() === 'en';
+    const pillW = isEn ? 32 : 24;
+    const halfW = pillW / 2;
     ctx.fillStyle = 'rgba(10, 22, 42, 0.86)';
-    ctx.fillRect(cx - 12, cy - 5, 24, 10);
+    ctx.fillRect(cx - halfW, cy - 5, pillW, 10);
     ctx.strokeStyle = '#7ad4ff';
     ctx.lineWidth = 1;
-    ctx.strokeRect(cx - 11.5, cy - 4.5, 23, 9);
+    ctx.strokeRect(cx - halfW + 0.5, cy - 4.5, pillW - 1, 9);
     ctx.font = 'bold 7px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e8fbff';
-    ctx.fillText('凍封', cx, cy + 2.5);
+    ctx.fillText(getCanvasText('vent_frozen'), cx, cy + 2.5);
     ctx.restore();
   }
 

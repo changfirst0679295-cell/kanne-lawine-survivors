@@ -1,6 +1,7 @@
 import './styles.css';
 import type { RoomSnapshot } from '@shared/types.js';
 import { AudioBus } from './audio/AudioBus.js';
+import { applyDocumentLocale, getLocale, setLocale, toggleLocale } from './i18n.js';
 import { GameCanvas } from './render/GameCanvas.js';
 import { LocalTransport } from './transport/LocalTransport.js';
 import { UIController } from './ui/UIController.js';
@@ -15,6 +16,7 @@ function loadStoryPreference(): boolean {
 }
 
 async function bootstrap(): Promise<void> {
+  applyDocumentLocale();
   const canvasEl = document.getElementById('game-canvas') as HTMLCanvasElement;
   const uiRoot = document.getElementById('ui-root') as HTMLElement;
 
@@ -37,6 +39,9 @@ async function bootstrap(): Promise<void> {
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__KL_DEV__ = {
       transport,
+      getLocale,
+      setLocale,
+      toggleLocale,
       fastForwardTicks: (ticks: number) => {
         for (let i = 0; i < ticks; i++) {
           transport.debugStepOnce();

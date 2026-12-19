@@ -26,7 +26,7 @@ body {
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);
-  font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  font-family: 'Inter', 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   user-select: none;
 }
 
@@ -143,6 +143,36 @@ body {
   font-size: 12px;
 }
 
+.lang-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: monospace;
+  letter-spacing: 0.02em;
+  border-color: #7ea3cf;
+  background: rgba(24, 30, 54, 0.9);
+  white-space: nowrap;
+}
+
+.lang-toggle-btn .lang-active {
+  color: #ffe484;
+  font-weight: 800;
+}
+
+.lang-toggle-btn .lang-muted {
+  color: #8893b3;
+  font-weight: 600;
+}
+
+.lang-toggle-btn .lang-sep {
+  color: #5b6587;
+}
+
+.lang-toggle-btn.compact {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
 /* ==================== HUD (Slim & Translucent Sightlines) ==================== */
 .hud-layer {
   position: absolute;
@@ -156,7 +186,7 @@ body {
 
 .hud-top {
   display: grid;
-  grid-template-columns: 268px 1fr 228px;
+  grid-template-columns: 274px 1fr 246px;
   align-items: start;
   gap: 8px;
 }
@@ -352,7 +382,7 @@ body {
 }
 
 .hud-boss-wrap {
-  width: min(370px, 44vw);
+  width: min(420px, 46vw);
   padding: 4px 10px 5px;
   border-color: #ff6b7a;
   background: rgba(20, 12, 26, 0.78);
@@ -473,7 +503,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: min(680px, 76vw);
+  max-width: min(780px, 76vw);
   padding: 4px 12px;
   text-align: center;
   border-color: rgba(255, 224, 122, 0.8);
@@ -653,8 +683,15 @@ body {
 }
 
 .title-header {
+  position: relative;
   padding: 16px 20px;
   text-align: center;
+}
+
+.title-header-lang {
+  position: absolute;
+  top: 10px;
+  right: 12px;
 }
 
 .title-kicker {
@@ -864,6 +901,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.cutscene-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .cutscene-title {
@@ -1033,7 +1077,8 @@ body {
 
 .prep-wallet {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
 }
 
 .wallet-pill {
@@ -1202,13 +1247,20 @@ body {
 
 /* END SCREEN */
 .end-shell {
-  width: min(540px, 100%);
+  position: relative;
+  width: min(560px, 100%);
   padding: 24px 26px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+}
+
+.end-shell-lang {
+  position: absolute;
+  top: 10px;
+  right: 12px;
 }
 
 .end-portrait {

@@ -1,5 +1,6 @@
 import type { GameTransport, SnapshotListener } from '@shared/transport.js';
 import type { ClientCommand, RoomSnapshot } from '@shared/types.js';
+import { getLocale } from '../i18n.js';
 
 export interface WsConnectOptions {
   endpointUrl: string;
@@ -27,7 +28,9 @@ export class WsTransport implements GameTransport {
 
   public async connect(): Promise<void> {
     throw new Error(
-      `雙人認證伺服器 (${this.options.endpointUrl}) 將於下一階段接入，目前請先暢玩免伺服器單人教學關！`,
+      getLocale() === 'en'
+        ? `Online 2P co-op server (${this.options.endpointUrl}) is coming soon. Play offline solo mode in the meantime!`
+        : `雙人認證伺服器 (${this.options.endpointUrl}) 即將開放，目前請先暢玩本機單人冒險！`,
     );
   }
 
