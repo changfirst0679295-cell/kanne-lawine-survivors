@@ -988,6 +988,15 @@ body {
   flex-wrap: wrap;
 }
 
+.prep-bounty-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  background: rgba(186, 132, 24, 0.35);
+  border: 1px solid #ffe066;
+  color: #fff2a8;
+}
+
 .prep-title-row h2 {
   margin: 0;
   font-size: 19px;

@@ -39,6 +39,8 @@ export type EnemyType =
   | 'mana_bird'
   | 'dash_wolf'
   | 'aqueduct_wisp'
+  | 'rock_beetle'
+  | 'canyon_hawk'
   | 'elite_golem'
   | 'boss_aqueduct';
 
@@ -98,7 +100,7 @@ export interface QuickPerkOption {
 
 export interface ObstacleDef {
   id: string;
-  kind: 'fountain' | 'pillar' | 'crate' | 'tree' | 'boulder' | 'ruin_wall' | 'brazier';
+  kind: 'fountain' | 'pillar' | 'crate' | 'tree' | 'boulder' | 'ruin_wall' | 'brazier' | 'canyon_rock';
   shape: 'circle' | 'rect';
   x: number;
   y: number;
@@ -153,6 +155,7 @@ export interface StageBossDef {
   name: string;
   title: string;
   spawnAtSec: number;
+  bountyXp?: number;
 }
 
 export interface StageConfig {
@@ -168,7 +171,8 @@ export interface StageConfig {
     | 'courtyard_dusk'
     | 'creek_woods_day'
     | 'creek_woods_dusk'
-    | 'aqueduct_ruins';
+    | 'aqueduct_ruins'
+    | 'canyon_day';
   durationSec: number;
   width: number;
   height: number;
@@ -270,6 +274,7 @@ export interface EnemyState {
   speed: number;
   contactDamage: number;
   xpValue: number;
+  armorPct: number;
   isElite: boolean;
   isBoss: boolean;
   bossPhase: 1 | 2 | 3;
@@ -444,6 +449,8 @@ export interface RoomSnapshot {
   bossPhase: 1 | 2 | 3;
   bossHp: number;
   bossMaxHp: number;
+  bossVictoryActive: boolean;
+  lastBossBountyXp: number;
   floodActive: boolean;
   floodRemaining: number;
   storyEnabled: boolean;

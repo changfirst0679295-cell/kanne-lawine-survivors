@@ -104,6 +104,28 @@ const AQUEDUCT_OBSTACLES: StageConfig['obstacles'] = [
   { id: 'brazier_se', kind: 'brazier', shape: 'circle', x: 636, y: 426, r: 13 },
 ];
 
+const CANYON_OBSTACLES: StageConfig['obstacles'] = [
+  // Rugged sun-baked sandstone rock ledges creating winding desert canyon passes
+  { id: 'c_mesa_nw', kind: 'canyon_rock', shape: 'rect', x: 270, y: 190, w: 150, h: 30 },
+  { id: 'c_mesa_ne', kind: 'canyon_rock', shape: 'rect', x: 890, y: 200, w: 156, h: 30 },
+  { id: 'c_mesa_sw', kind: 'canyon_rock', shape: 'rect', x: 290, y: 540, w: 150, h: 30 },
+  { id: 'c_mesa_se', kind: 'canyon_rock', shape: 'rect', x: 870, y: 530, w: 156, h: 30 },
+  { id: 'c_pillar_w', kind: 'canyon_rock', shape: 'rect', x: 420, y: 370, w: 30, h: 120 },
+  { id: 'c_pillar_e', kind: 'canyon_rock', shape: 'rect', x: 740, y: 370, w: 30, h: 120 },
+  // Scattered canyon boulders for kiting cover
+  { id: 'c_boulder_1', kind: 'boulder', shape: 'circle', x: 580, y: 150, r: 17 },
+  { id: 'c_boulder_2', kind: 'boulder', shape: 'circle', x: 580, y: 590, r: 17 },
+  { id: 'c_boulder_3', kind: 'boulder', shape: 'circle', x: 150, y: 370, r: 16 },
+  { id: 'c_boulder_4', kind: 'boulder', shape: 'circle', x: 1010, y: 370, r: 16 },
+];
+
+// Scarce, widely separated small rock-crevice seep springs (tests positioning outside school!)
+const CANYON_SEEP_SPRINGS = [
+  { id: 'canyon_seep_nw', x: 210, y: 270, buffRadius: 40, wetRadius: 32 },
+  { id: 'canyon_seep_ne', x: 940, y: 280, buffRadius: 40, wetRadius: 32 },
+  { id: 'canyon_seep_s', x: 580, y: 495, buffRadius: 40, wetRadius: 32 },
+];
+
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -283,6 +305,7 @@ export const STAGES: Record<string, StageConfig> = {
       name: '古代水道巨獸',
       title: '水閘守護者・畢業考核 BOSS',
       spawnAtSec: 30,
+      bountyXp: 2200,
     },
     theme: 'aqueduct_ruins',
     durationSec: 30,
@@ -296,7 +319,7 @@ export const STAGES: Record<string, StageConfig> = {
     obstacles: AQUEDUCT_OBSTACLES,
     waterZones: [],
     riverPaths: AQUEDUCT_RIVERS,
-    // No free timed flood in Stage 4 — water surge is only earned by breaking Boss guard or pushing Phase 2!
+    // No free timed flood or supply crates in Stage 4 — pure skill & narrow cross-canal positioning!
     waves: [
       {
         startSec: 0,
@@ -310,10 +333,68 @@ export const STAGES: Record<string, StageConfig> = {
     ],
     introCutsceneId: 'intro_aqueduct',
     clearCutsceneId: 'clear_aqueduct',
+    nextStageId: 'stage_5_canyon',
+    tutorialHints: [
+      { startSec: 0, endSec: 15, text: '【BOSS 關】30 秒前哨戰後「古代水道巨獸」降臨！擊倒牠即可獲得大量討伐經驗並畢業！' },
+      { startSec: 15, endSec: 30, text: '【破防技巧】引誘 BOSS 直線衝撞石牆可擊碎水壓護膜、令其暈眩 1.8 秒並承受 +45% 破防傷害！' },
+    ],
+  },
+
+  stage_5_canyon: {
+    id: 'stage_5_canyon',
+    index: 5,
+    name: '校外初委託・乾涸礫石峽谷',
+    subtitle: '第 5 關（校外實戰）— 魔物更密集耐打、水源稀少分散！',
+    objective: 'survive',
+    allowTimedSupplyCrates: false,
+    theme: 'canyon_day',
+    durationSec: 95,
+    width: 1160,
+    height: 740,
+    wallThickness: 36,
+    spawns: [
+      { x: 540, y: 370 },
+      { x: 620, y: 370 },
+    ],
+    obstacles: CANYON_OBSTACLES,
+    waterZones: CANYON_SEEP_SPRINGS,
+    waves: [
+      {
+        startSec: 0,
+        endSec: 30,
+        spawnInterval: 0.56,
+        maxEnemies: 46,
+        weights: { rock_beetle: 6, canyon_hawk: 4, wood_golem: 5, slime: 3 },
+        bannerTitle: '第 5 關 — 乾涸礫石峽谷委託',
+        bannerSubtitle: '岩殼甲蟲擁有 35% 石甲減傷！峽谷魔鷹會高速直線俯衝！',
+      },
+      {
+        startSec: 30,
+        endSec: 65,
+        spawnInterval: 0.44,
+        maxEnemies: 62,
+        weights: { rock_beetle: 7, canyon_hawk: 6, dash_wolf: 5, wood_golem: 4 },
+        bannerTitle: '重甲魔潮壓境 — 峽谷四面合圍！',
+        bannerSubtitle: '全圖僅 3 處小岩縫滲水點，妥善規劃轉點路線！',
+        spawnEliteAtSec: 38,
+      },
+      {
+        startSec: 65,
+        endSec: 95,
+        spawnInterval: 0.34,
+        maxEnemies: 78,
+        weights: { rock_beetle: 8, canyon_hawk: 7, dash_wolf: 6, wood_golem: 5 },
+        bannerTitle: 'FINAL 30s — 乾涸峽谷極限突圍！',
+        bannerSubtitle: '高壓魔潮與菁英並進，撐到倒數歸零完成首次校外委託！',
+        spawnEliteAtSec: 70,
+      },
+    ],
+    introCutsceneId: 'intro_canyon',
+    clearCutsceneId: 'clear_canyon',
     nextStageId: null,
     tutorialHints: [
-      { startSec: 0, endSec: 15, text: '【BOSS 關】30 秒前哨戰後「古代水道巨獸」降臨！必須擊倒 BOSS 才算畢業過關！' },
-      { startSec: 15, endSec: 30, text: '【破防技巧】引誘 BOSS 直線衝撞石牆會令其暈眩 1.6 秒、承受 +35% 傷害並震出補給與水流！' },
+      { startSec: 0, endSec: 18, text: '【校外實戰】出校後無老師補給箱！全圖僅 3 處小岩縫滲水點（右下小地圖藍點）可借水。' },
+      { startSec: 18, endSec: 38, text: '【新魔物】岩殼甲蟲移動緩慢但有 35% 硬甲；峽谷魔鷹會拉出紅線高速俯衝，注意側閃！' },
     ],
   },
 };

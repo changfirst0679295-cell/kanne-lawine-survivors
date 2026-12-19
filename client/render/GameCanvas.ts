@@ -206,11 +206,15 @@ export class GameCanvas {
               ? PALETTE.birdLight
               : ev.enemyType === 'aqueduct_wisp'
                 ? '#80f2ff'
-                : isBossDeath
-                  ? '#78eeff'
-                  : ev.isElite
-                    ? PALETTE.eliteGold
-                    : PALETTE.golemLight;
+                : ev.enemyType === 'rock_beetle'
+                  ? '#c9986b'
+                  : ev.enemyType === 'canyon_hawk'
+                    ? '#eb9446'
+                    : isBossDeath
+                      ? '#78eeff'
+                      : ev.isElite
+                        ? PALETTE.eliteGold
+                        : PALETTE.golemLight;
         this.burstParticles(
           ev.x,
           ev.y,
@@ -480,10 +484,19 @@ export class GameCanvas {
         }
       }
 
-      // Pickups (bobbing crystals & herbs)
+      // Pickups (bobbing crystals & herbs; golden glow burst during Boss Victory vacuum!)
       for (const pk of snapshot.pickups) {
         const sprite = this.atlas.pickups[pk.kind];
         const bob = Math.round(Math.sin(this.visualTime * 5 + pk.id) * 1.5);
+        if (snapshot.bossVictoryActive && pk.kind === 'xp_large') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 232, 118, 0.85)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(Math.round(pk.x), Math.round(pk.y + bob), 7 + Math.sin(this.visualTime * 12 + pk.id) * 1.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.fillStyle = PALETTE.shadow;
         ctx.fillRect(Math.round(pk.x - 3), Math.round(pk.y + 3), 6, 2);
         ctx.drawImage(
@@ -673,6 +686,11 @@ export class GameCanvas {
       return;
     }
 
+    if (obs.kind === 'canyon_rock' && obs.w && obs.h) {
+      this.drawCanyonRock(ctx, obs.x, obs.y, obs.w, obs.h);
+      return;
+    }
+
     if (obs.kind === 'brazier') {
       const frame = Math.floor(this.visualTime * 6 + obs.x) % 2;
       const sprite = baked.brazierFrames[frame];
@@ -746,6 +764,52 @@ export class GameCanvas {
       ctx.fillStyle = '#3c6e56';
       ctx.fillRect(left + 4, top + 16, 4, 7);
       ctx.fillRect(left + w - 9, top + totalH - 22, 4, 7);
+    }
+  }
+
+  private drawCanyonRock(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+  ): void {
+    const left = Math.round(cx - w / 2);
+    const top = Math.round(cy - h / 2 - 10); // Tall warm sandstone mesa ledge
+    const totalH = h + 10;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(26, 14, 8, 0.45)';
+    ctx.fillRect(left + 3, top + totalH - 4, w, 8);
+
+    // Outer dark rock silhouette
+    ctx.fillStyle = '#24140e';
+    ctx.fillRect(left, top, w, totalH);
+
+    // Stratified cliff front face
+    ctx.fillStyle = '#5c3623';
+    ctx.fillRect(left + 2, top + totalH - 14, w - 4, 12);
+    ctx.fillStyle = '#73442b';
+    ctx.fillRect(left + 2, top + totalH - 10, w - 4, 3);
+
+    // Sunlit warm ochre mesa top
+    ctx.fillStyle = '#9c6642';
+    ctx.fillRect(left + 2, top + 2, w - 4, totalH - 16);
+
+    // Crisp sunlit top ridge
+    ctx.fillStyle = '#c98e5f';
+    ctx.fillRect(left + 3, top + 2, w - 6, 3);
+
+    // Natural vertical erosion cracks
+    ctx.fillStyle = '#402418';
+    if (w >= h) {
+      for (let bx = left + 22; bx < left + w - 12; bx += 26) {
+        ctx.fillRect(bx, top + 6, 1, totalH - 10);
+      }
+    } else {
+      for (let by = top + 18; by < top + totalH - 10; by += 20) {
+        ctx.fillRect(left + 3, by, w - 6, 1);
+      }
     }
   }
 
@@ -889,9 +953,9 @@ export class GameCanvas {
         ctx.ellipse(Math.round(enemy.x), Math.round(enemy.y + 8), r, Math.round(r * 0.65), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-    } else if (enemy.type === 'dash_wolf') {
+    } else if (enemy.type === 'dash_wolf' || enemy.type === 'canyon_hawk') {
       const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
-      const dashLen = 84;
+      const dashLen = enemy.type === 'canyon_hawk' ? 104 : 84;
       const tx = enemy.x + Math.cos(ang) * dashLen;
       const ty = enemy.y + Math.sin(ang) * dashLen;
       ctx.strokeStyle = flash ? 'rgba(255, 82, 98, 0.92)' : 'rgba(255, 196, 112, 0.85)';
@@ -902,7 +966,7 @@ export class GameCanvas {
       ctx.lineTo(tx, ty);
       ctx.stroke();
       ctx.setLineDash([]);
-      // Bright pixel '!' alert over charging wolf
+      // Bright pixel '!' alert over charging wolf / diving hawk
       ctx.fillStyle = '#ff4d63';
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 18), 2, 5);
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 12), 2, 2);
@@ -1058,14 +1122,16 @@ export class GameCanvas {
       ctx.fillRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
     }
 
-    // Obstacles (draw ruin_wall rectangles accurately so chamber labyrinth is legible!)
-    ctx.fillStyle = 'rgba(155, 168, 190, 0.72)';
+    // Obstacles (draw ruin_wall & canyon_rock rectangles accurately so corridors are legible!)
     for (const obs of stage.obstacles) {
-      if (obs.kind === 'ruin_wall' && obs.w && obs.h) {
+      if ((obs.kind === 'ruin_wall' || obs.kind === 'canyon_rock') && obs.w && obs.h) {
+        ctx.fillStyle =
+          obs.kind === 'canyon_rock' ? 'rgba(196, 138, 90, 0.82)' : 'rgba(155, 168, 190, 0.72)';
         const rw = Math.max(2, Math.round(obs.w * sx));
         const rh = Math.max(2, Math.round(obs.h * sy));
         ctx.fillRect(Math.round(mx + (obs.x - obs.w / 2) * sx), Math.round(my + (obs.y - obs.h / 2) * sy), rw, rh);
       } else {
+        ctx.fillStyle = 'rgba(155, 168, 190, 0.72)';
         ctx.fillRect(Math.round(mx + obs.x * sx - 1), Math.round(my + obs.y * sy - 1), 2, 2);
       }
     }
@@ -1086,9 +1152,13 @@ export class GameCanvas {
         ctx.fillStyle =
           e.type === 'aqueduct_wisp'
             ? '#7ef0ff'
-            : e.type === 'dash_wolf'
-              ? '#ff9c59'
-              : 'rgba(255, 118, 128, 0.85)';
+            : e.type === 'rock_beetle'
+              ? '#e0a960'
+              : e.type === 'canyon_hawk'
+                ? '#ff7040'
+                : e.type === 'dash_wolf'
+                  ? '#ff9c59'
+                  : 'rgba(255, 118, 128, 0.85)';
         ctx.fillRect(Math.round(mx + e.x * sx), Math.round(my + e.y * sy), 1, 1);
       }
     }

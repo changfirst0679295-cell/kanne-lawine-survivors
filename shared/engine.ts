@@ -47,6 +47,7 @@ interface EnemyTemplate {
   speed: number;
   contactDamage: number;
   xpValue: number;
+  armorPct: number;
   isElite: boolean;
   isBoss: boolean;
 }
@@ -58,6 +59,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 35,
     contactDamage: 7,
     xpValue: 6,
+    armorPct: 0,
     isElite: false,
     isBoss: false,
   },
@@ -67,6 +69,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 29,
     contactDamage: 10,
     xpValue: 10,
+    armorPct: 0,
     isElite: false,
     isBoss: false,
   },
@@ -76,6 +79,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 55,
     contactDamage: 8,
     xpValue: 8,
+    armorPct: 0,
     isElite: false,
     isBoss: false,
   },
@@ -85,6 +89,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 49,
     contactDamage: 12,
     xpValue: 11,
+    armorPct: 0,
     isElite: false,
     isBoss: false,
   },
@@ -94,6 +99,27 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 34,
     contactDamage: 9,
     xpValue: 13,
+    armorPct: 0,
+    isElite: false,
+    isBoss: false,
+  },
+  rock_beetle: {
+    radius: 12,
+    maxHp: 78,
+    speed: 25,
+    contactDamage: 15,
+    xpValue: 16,
+    armorPct: 0.35,
+    isElite: false,
+    isBoss: false,
+  },
+  canyon_hawk: {
+    radius: 9,
+    maxHp: 30,
+    speed: 58,
+    contactDamage: 13,
+    xpValue: 14,
+    armorPct: 0,
     isElite: false,
     isBoss: false,
   },
@@ -103,6 +129,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 33,
     contactDamage: 14,
     xpValue: 52,
+    armorPct: 0,
     isElite: true,
     isBoss: false,
   },
@@ -112,6 +139,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 49,
     contactDamage: 18,
     xpValue: 260,
+    armorPct: 0,
     isElite: true,
     isBoss: true,
   },
@@ -196,6 +224,9 @@ export class GameEngine {
   private nextFloodAtSec = Infinity;
   private bossSpawned = false;
   private bossDefeated = false;
+  private bossClearDelay = 0;
+  private bossMagnetDelay = 0;
+  private lastBossBountyXp = 0;
   private bossStunRewardCooldown = 0;
   private bossSecondVolleyTimer = 0;
   private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' } | null = null;
@@ -575,6 +606,9 @@ export class GameEngine {
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
     this.bossSpawned = false;
     this.bossDefeated = false;
+    this.bossClearDelay = 0;
+    this.bossMagnetDelay = 0;
+    this.lastBossBountyXp = 0;
     this.bossStunRewardCooldown = 0;
     this.bossSecondVolleyTimer = 0;
     this.bossSecondVolleyOrigin = null;
@@ -669,6 +703,49 @@ export class GameEngine {
 
   private stepPlaying(): void {
     const stage = this.getStage();
+
+    // Boss Victory Crystal-Burst & Global Magnet Celebration (Scheme A):
+    // Give ~3.2s for Boss golden crystals to erupt, rocket into players, and flash LV UP rings!
+    if (this.bossDefeated && this.bossClearDelay > 0) {
+      this.bossClearDelay = Math.max(0, this.bossClearDelay - SIM_DT);
+      if (this.bossMagnetDelay > 0) {
+        this.bossMagnetDelay = Math.max(0, this.bossMagnetDelay - SIM_DT);
+      }
+      if (this.activeBanner) {
+        this.activeBanner.ttl = Math.max(this.activeBanner.ttl - SIM_DT, 0.2);
+      }
+
+      // Keep players safe & movable while absorbing all victory crystals
+      for (const p of this.players.values()) {
+        p.invulnTicks = Math.max(p.invulnTicks, 6);
+      }
+      this.updatePlayers(stage);
+      this.updateProjectiles(stage);
+      this.updateWaterOrbs();
+      this.updateIcicles();
+      this.updateOrbitOrbs();
+      this.updateBeams();
+      this.updatePickups();
+
+      const finishedEarly =
+        this.bossMagnetDelay <= 0 && this.pickups.length === 0 && this.bossClearDelay <= 0.85;
+      if (this.bossClearDelay <= 0 || finishedEarly) {
+        // Safety sweep: ensure not a single crystal XP is ever missed!
+        const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+        for (const pk of this.pickups) {
+          if (pk.kind !== 'herb') {
+            for (const p of alivePlayers) {
+              this.grantXp(p, pk.value);
+            }
+          }
+        }
+        this.pickups = [];
+        this.bossClearDelay = 0;
+        this.completeCurrentStage(stage);
+      }
+      return;
+    }
+
     this.stageElapsed += SIM_DT;
 
     if (this.activeBanner) {
@@ -710,24 +787,23 @@ export class GameEngine {
       return;
     }
 
-    // 7. Check stage clear (survive timer OR defeat Boss!)
+    // 7. Check stage clear (survive timer clears immediately; Boss clear runs 3.2s crystal celebration above!)
     const objective = stage.objective ?? 'survive';
-    const cleared =
-      objective === 'defeat_boss'
-        ? this.bossDefeated
-        : this.stageElapsed >= stage.durationSec;
+    if (objective === 'survive' && this.stageElapsed >= stage.durationSec) {
+      this.completeCurrentStage(stage);
+    }
+  }
 
-    if (cleared) {
-      this.tickEvents.push({ type: 'stage_clear', stageId: stage.id });
-      const nextTarget: CutsceneRuntimeState['targetPhaseAfter'] = stage.nextStageId
-        ? 'STAGE_PREP'
-        : 'VICTORY';
+  private completeCurrentStage(stage: StageConfig): void {
+    this.tickEvents.push({ type: 'stage_clear', stageId: stage.id });
+    const nextTarget: CutsceneRuntimeState['targetPhaseAfter'] = stage.nextStageId
+      ? 'STAGE_PREP'
+      : 'VICTORY';
 
-      if (this.storyEnabled && stage.clearCutsceneId && CUTSCENES[stage.clearCutsceneId]) {
-        this.startCutscene(stage.clearCutsceneId, nextTarget);
-      } else {
-        this.transitionAfterCutscene(nextTarget);
-      }
+    if (this.storyEnabled && stage.clearCutsceneId && CUTSCENES[stage.clearCutsceneId]) {
+      this.startCutscene(stage.clearCutsceneId, nextTarget);
+    } else {
+      this.transitionAfterCutscene(nextTarget);
     }
   }
 
@@ -904,9 +980,17 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Meaningful HP scaling across stages (Stage 1: 1.0x, Stage 2: 1.35x, Stage 3: 1.65x, Stage 4: 1.95x)
+    // Meaningful HP scaling across stages (Stage 1: 1.0x, Stage 2: 1.35x, Stage 3: 1.65x, Stage 4: 1.95x, Stage 5+: 2.4x)
     const stageScale =
-      stage.index === 1 ? 1.0 : stage.index === 2 ? 1.35 : stage.index === 3 ? 1.65 : 1.95;
+      stage.index === 1
+        ? 1.0
+        : stage.index === 2
+          ? 1.35
+          : stage.index === 3
+            ? 1.65
+            : stage.index === 4
+              ? 1.95
+              : 2.4;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
 
@@ -923,6 +1007,7 @@ export class GameEngine {
       speed: tpl.speed,
       contactDamage: tpl.contactDamage,
       xpValue: tpl.xpValue,
+      armorPct: tpl.armorPct,
       isElite: tpl.isElite,
       isBoss: tpl.isBoss,
       bossPhase: 1,
@@ -939,8 +1024,8 @@ export class GameEngine {
       hitFlashTicks: 0,
       attackCooldown: tpl.isElite
         ? 2.0
-        : type === 'dash_wolf'
-          ? this.rng.range(1.8, 3.0)
+        : type === 'dash_wolf' || type === 'canyon_hawk'
+          ? this.rng.range(1.6, 2.8)
           : type === 'aqueduct_wisp'
             ? this.rng.range(1.5, 2.6)
             : 3.4,
@@ -996,6 +1081,7 @@ export class GameEngine {
       speed: tpl.speed,
       contactDamage: tpl.contactDamage,
       xpValue: tpl.xpValue,
+      armorPct: tpl.armorPct,
       isElite: true,
       isBoss: true,
       bossPhase: 1,
@@ -1718,14 +1804,21 @@ export class GameEngine {
     let isFreeze = false;
 
     // Wall-slam stun shatters Boss water-pressure armor and deals +45% guard-break crit!
-    // Otherwise Phase 2/3 water-pressure armor reduces chip damage — EXCEPT empowered Kanne's
-    // high-mass physical water strikes punch through 60% of armor reduction (canon Frieren physics!).
+    // Otherwise Boss Phase 2/3 armor OR heavy stone-shelled foes (rock_beetle 35% armor)
+    // reduce chip damage — EXCEPT empowered Kanne's high-mass physical water strikes punch through 60% of armor!
     const waterEmp = element === 'water' ? this.getPlayerWaterEmpower(attacker) : null;
+    const rawArmor = enemy.isBoss
+      ? enemy.bossPhase >= 3
+        ? 0.25
+        : enemy.bossPhase === 2
+          ? 0.2
+          : 0
+      : enemy.armorPct;
+
     if (enemy.stunTimer > 0) {
       finalDamage = Math.round(finalDamage * 1.45);
       isCrit = true;
-    } else if (enemy.isBoss && enemy.bossPhase >= 2) {
-      const rawArmor = enemy.bossPhase === 2 ? 0.2 : 0.25;
+    } else if (rawArmor > 0) {
       const effectiveArmor = rawArmor * (1 - (waterEmp?.active ? waterEmp.armorPierceFrac : 0));
       finalDamage = Math.max(1, Math.round(finalDamage * (1 - effectiveArmor)));
       if (waterEmp?.active) {
@@ -1828,15 +1921,68 @@ export class GameEngine {
     });
 
     if (enemy.isBoss) {
+      const stage = this.getStage();
+      const bountyXp = stage.boss?.bountyXp ?? 2200;
       this.bossDefeated = true;
+      this.bossClearDelay = 3.2;
+      this.bossMagnetDelay = 0.55;
+      this.lastBossBountyXp = bountyXp;
       this.hazardZones = [];
       this.enemyProjectiles = [];
-      // Boss clear bounty for all living players
+
+      // Vaporize leftover stray mobs cleanly so the victory crystal celebration is 100% safe!
+      for (const other of this.enemies) {
+        if (other.id !== enemy.id && other.hp > 0) {
+          other.hp = 0;
+          this.tickEvents.push({
+            type: 'enemy_death',
+            enemyType: other.type,
+            x: other.x,
+            y: other.y,
+            isElite: other.isElite,
+          });
+        }
+      }
+
+      // Erupt 12 large golden Boss Mana Crystals totaling exact fixed bountyXp!
+      const crystalCount = 12;
+      const baseVal = Math.floor(bountyXp / crystalCount);
+      let remVal = bountyXp - baseVal * crystalCount;
+      const pad = stage.wallThickness + 24;
+      for (let c = 0; c < crystalCount; c++) {
+        const ang = (c / crystalCount) * Math.PI * 2 + 0.22;
+        const ringR = c % 2 === 0 ? 48 : 30;
+        const cx = Math.max(pad, Math.min(stage.width - pad, enemy.x + Math.cos(ang) * ringR));
+        const cy = Math.max(pad, Math.min(stage.height - pad, enemy.y + Math.sin(ang) * ringR));
+        const val = baseVal + (remVal > 0 ? 1 : 0);
+        if (remVal > 0) remVal -= 1;
+        this.pickups.push({
+          id: this.nextEntityId++,
+          kind: 'xp_large',
+          x: cx,
+          y: cy,
+          value: val,
+          magnetTargetId: null,
+        });
+      }
+
+      // Bonus Boss trophy points on top of all level-up SP/AP earned from the crystal burst!
       for (const p of this.players.values()) {
         p.sp += 1;
         p.ap += 1;
-        this.grantXp(p, enemy.xpValue);
+        p.pendingQuickPerks = null;
       }
+
+      this.activeBanner = {
+        title: `★ 討伐成功 — ${stage.boss?.name ?? 'BOSS'} 擊破！`,
+        subtitle: `爆出巨額魔力結晶（+${bountyXp} XP・額外 +1 SP / +1 AP）— 全圖吸收升級中！`,
+        ttl: 3.4,
+      };
+      this.tickEvents.push({
+        type: 'wave_banner',
+        title: this.activeBanner.title,
+        subtitle: this.activeBanner.subtitle,
+      });
       return;
     }
 
@@ -2099,8 +2245,8 @@ export class GameEngine {
               e.facing = e.dashVx >= 0 ? 1 : -1;
             }
             e.bossAttackKind = 'none';
-          } else if (e.type === 'dash_wolf') {
-            const dashSpd = 188;
+          } else if (e.type === 'dash_wolf' || e.type === 'canyon_hawk') {
+            const dashSpd = e.type === 'canyon_hawk' ? 232 : 188;
             e.dashTimer = 0.42;
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
@@ -2165,9 +2311,9 @@ export class GameEngine {
             e.telegraphTargetY = target.y;
           }
         } else {
-          // Ground enemies (including Boss!) use Flow Field so they NEVER stall on stone walls!
+          // Ground enemies (including Boss!) use Flow Field so they NEVER stall on walls/rocks!
           const moveDir =
-            e.type === 'mana_bird'
+            e.type === 'mana_bird' || e.type === 'canyon_hawk'
               ? { dx: dx / dist, dy: dy / dist }
               : this.flowField.sampleDirection(e.x, e.y, target.x, target.y);
 
@@ -2205,12 +2351,14 @@ export class GameEngine {
               e.telegraphTargetX = target.x;
               e.telegraphTargetY = target.y;
             }
-          } else if (e.type === 'dash_wolf') {
+          } else if (e.type === 'dash_wolf' || e.type === 'canyon_hawk') {
             e.attackCooldown -= SIM_DT;
-            if (e.attackCooldown <= 0 && dist <= 195 && dist >= 55) {
-              e.attackCooldown = 3.5;
-              e.telegraphTimer = 0.55;
-              e.telegraphMax = 0.55;
+            const maxRange = e.type === 'canyon_hawk' ? 235 : 195;
+            if (e.attackCooldown <= 0 && dist <= maxRange && dist >= 55) {
+              e.attackCooldown = e.type === 'canyon_hawk' ? 3.2 : 3.5;
+              const tele = e.type === 'canyon_hawk' ? 0.50 : 0.55;
+              e.telegraphTimer = tele;
+              e.telegraphMax = tele;
               e.telegraphTargetX = target.x;
               e.telegraphTargetY = target.y;
             }
@@ -2267,13 +2415,13 @@ export class GameEngine {
         }
       }
 
-      // Aqueduct wisps phase slowly through internal stone walls; mana birds fly over fountain/crates
+      // Aqueduct wisps & canyon hawks pass over rocks/walls; mana birds fly over fountain/crates
       this.resolveActorCollisions(
         e,
         e.radius,
         stage,
-        e.type === 'mana_bird',
-        e.type === 'aqueduct_wisp',
+        e.type === 'mana_bird' || e.type === 'canyon_hawk',
+        e.type === 'aqueduct_wisp' || e.type === 'canyon_hawk',
       );
 
       // Contact damage against alive players
@@ -2339,6 +2487,7 @@ export class GameEngine {
   private updatePickups(): void {
     const remaining: PickupState[] = [];
     const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+    const bossVacuum = this.bossDefeated && this.bossMagnetDelay <= 0;
 
     for (const pk of this.pickups) {
       let target: PlayerState | null = null;
@@ -2353,7 +2502,8 @@ export class GameEngine {
         let bestDist = Infinity;
         for (const p of alivePlayers) {
           const d = Math.hypot(p.x - pk.x, p.y - pk.y);
-          if (d <= this.getPlayerMagnetRadius(p) && d < bestDist) {
+          const range = bossVacuum ? Infinity : this.getPlayerMagnetRadius(p);
+          if (d <= range && d < bestDist) {
             bestDist = d;
             target = p;
           }
@@ -2367,11 +2517,11 @@ export class GameEngine {
         const dx = target.x - pk.x;
         const dy = target.y - pk.y;
         const dist = Math.hypot(dx, dy);
-        if (dist <= 11) {
+        if (dist <= (bossVacuum ? 16 : 11)) {
           this.collectPickup(target, pk);
           continue;
         }
-        const pullSpeed = 240;
+        const pullSpeed = bossVacuum ? 460 : 240;
         pk.x += (dx / dist) * pullSpeed * SIM_DT;
         pk.y += (dy / dist) * pullSpeed * SIM_DT;
       }
@@ -2471,7 +2621,7 @@ export class GameEngine {
       r.sp += 1;
       r.ap += 1;
       r.hp = Math.min(r.maxHp, r.hp + 8);
-      if (!r.pendingQuickPerks) {
+      if (!r.pendingQuickPerks && !this.bossDefeated) {
         r.pendingQuickPerks = this.rollQuickPerks();
       }
       this.tickEvents.push({
@@ -2648,6 +2798,8 @@ export class GameEngine {
       bossPhase: activeBoss ? activeBoss.bossPhase : 1,
       bossHp: activeBoss ? Math.max(0, activeBoss.hp) : 0,
       bossMaxHp: activeBoss ? activeBoss.maxHp : 0,
+      bossVictoryActive: this.bossDefeated && this.bossClearDelay > 0,
+      lastBossBountyXp: this.lastBossBountyXp,
       floodActive: this.floodActive,
       floodRemaining: this.floodRemaining,
       storyEnabled: this.storyEnabled,

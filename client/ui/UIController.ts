@@ -268,7 +268,11 @@ export class UIController {
     this.hudStageName.textContent = stage ? stage.name : snap.stageId;
 
     if (snap.objective === 'defeat_boss') {
-      if (snap.bossActive) {
+      if (snap.bossVictoryActive) {
+        this.hudTimerCaption.classList.add('hidden');
+        this.hudTimer.textContent = '★ 討伐成功！';
+        this.hudTimer.classList.add('boss-duel');
+      } else if (snap.bossActive) {
         this.hudTimerCaption.classList.add('hidden');
         this.hudTimer.textContent = '⚠ BOSS 決戰';
         this.hudTimer.classList.add('boss-duel');
@@ -461,9 +465,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業篇章（第 1～4 關 / 全 10 關規劃）</div>
+          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業 → 校外初委託（第 1～5 關實裝 / 全 10 關規劃）</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">庭院演習 → 後山溪畔林地 → 畢業考核 BOSS 戰「古代水道巨獸」，一步步邁向「結界破碎」終戰</p>
+          <p class="game-subtitle">庭院演習 → 後山溪畔 → 畢業 BOSS「古代水道巨獸」→ 校外初委託「乾涸礫石峽谷」，邁向結界破碎終戰</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -747,6 +751,7 @@ export class UIController {
             <div>
               <div class="prep-title-row">
                 <h2>整備室 — 關卡前嚴格配點</h2>
+                ${snap.lastBossBountyXp > 0 ? `<span class="prep-bounty-pill">🏆 BOSS 討伐獎勵 +${snap.lastBossBountyXp} XP 已吸收！</span>` : ''}
               </div>
               <div class="prep-sub">
                 ${charCfg.name}（LV ${player.level}・HP ${Math.ceil(player.hp)}/${player.maxHp}）｜下一關：<strong>${nextStage ? nextStage.name : '最終結算'}</strong>
@@ -842,7 +847,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功擊倒「古代水道巨獸」，通過魔法學校畢業考核全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終第 10 關「結界破碎」的終點邁進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用水域增幅、地形掩體與小地圖補給箱再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}成功擊倒畢業 BOSS「古代水道巨獸」，並完成首件校外魔導協會委託「乾涸礫石峽谷」全部 5 關！接下來將深入荒野朝「三級魔法使認證」與最終第 10 關「結界破碎」前進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體、水源轉點與走位拉扯再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">

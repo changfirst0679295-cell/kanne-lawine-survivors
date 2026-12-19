@@ -899,6 +899,98 @@ const BOSS_AQUEDUCT_F2 = [
   '................................',
 ];
 
+const BEETLE_COLORS: Record<string, string> = {
+  o: PALETTE.outline,
+  d: '#40342e', // deep rocky under-shell
+  m: '#735c4e', // heavy stone carapace
+  l: '#a88c74', // sunlit sandstone ridge
+  g: '#e6b85c', // mineral gold shell plates
+  r: '#ff6e42', // fierce amber eyes
+  w: '#fff2cc',
+};
+
+const BEETLE_F1 = [
+  '.....oooooooo.......',
+  '...oolllllllloo.....',
+  '..olllggmmgglllo..oo',
+  '.ollmmgmmmmgmmlo.ogo',
+  '.omdmmggggggmmdoogo.',
+  'omddmmmmmmmmmmddooo.',
+  'omdmmmmllllmmmddroo.',
+  'omdmmmmmmmmmmmddwro.',
+  'odddmmmmmmmmmmdddoo.',
+  'oddddddddddddddddo..',
+  '.oooooooooooooooo...',
+  '..oo..oo..oo..oo....',
+  '.odo.odo..odo.odo...',
+  '.oo...oo...oo..oo...',
+  '....................',
+  '....................',
+];
+
+const BEETLE_F2 = [
+  '....................',
+  '.....oooooooo.......',
+  '...oolllllllloo.....',
+  '..olllggmmgglllo..oo',
+  '.ollmmgmmmmgmmlo.ogo',
+  '.omdmmggggggmmdoogo.',
+  'omddmmmmmmmmmmddooo.',
+  'omdmmmmllllmmmddroo.',
+  'omdmmmmmmmmmmmddwro.',
+  'odddmmmmmmmmmmdddoo.',
+  'oddddddddddddddddo..',
+  '.oooooooooooooooo...',
+  '...oo..oo..oo..oo...',
+  '...odo.odo.odo.odo..',
+  '...oo...oo..oo..oo..',
+  '....................',
+];
+
+const HAWK_COLORS: Record<string, string> = {
+  o: PALETTE.outline,
+  d: '#592e1e', // dark russet pinion
+  m: '#9e5332', // canyon copper plumage
+  l: '#d98c4a', // golden wing highlight
+  c: '#f2d9b1', // pale crest/chest
+  y: '#ffd24d', // hooked golden beak
+  r: '#ff3b4f', // sharp predator eye
+};
+
+const HAWK_F1 = [
+  '..ooo........ooo..',
+  '.ollmo......omllo.',
+  'ollmmmo....ommmllo',
+  'odmmmmmo..ommmmmdo',
+  '.oodmmmmoommmmdoo.',
+  '...oodmmmmmmcmo...',
+  '.....ommmmmcro....',
+  '....odmmmmccyyo...',
+  '.....oodddooyyo...',
+  '.......o..o..o....',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+];
+
+const HAWK_F2 = [
+  '..................',
+  '......oooooo......',
+  '....oollmmlloo....',
+  '...ommmmmmmcro....',
+  '..oommmmmmccyyo...',
+  '.ollmmmmmmmooyyo..',
+  'ollmmmdoommmo.o...',
+  'odddoo..odddo.....',
+  '.oo......ooo......',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+];
+
 const ELITE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
   d: PALETTE.eliteDark,
@@ -1247,6 +1339,8 @@ export function getSpriteAtlas(): SpriteAtlas {
       mana_bird: buildEnemySpriteSet([BIRD_F1, BIRD_F2], BIRD_COLORS),
       dash_wolf: buildEnemySpriteSet([WOLF_F1, WOLF_F2], WOLF_COLORS),
       aqueduct_wisp: buildEnemySpriteSet([WISP_F1, WISP_F2], WISP_COLORS),
+      rock_beetle: buildEnemySpriteSet([BEETLE_F1, BEETLE_F2], BEETLE_COLORS),
+      canyon_hawk: buildEnemySpriteSet([HAWK_F1, HAWK_F2], HAWK_COLORS),
       elite_golem: buildEnemySpriteSet([ELITE_F1, ELITE_F2], ELITE_COLORS),
       boss_aqueduct: buildEnemySpriteSet([BOSS_AQUEDUCT_F1, BOSS_AQUEDUCT_F2], BOSS_AQUEDUCT_COLORS),
     },

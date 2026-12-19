@@ -336,16 +336,21 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
   assert.equal(sawUnexpectedFlood, false, 'Stage 4 Boss fight must NOT grant free global flood buffs');
   assert.equal(sawUnexpectedCrate, false, 'Stage 4 Boss fight must NOT grant free supply crate rush buffs');
 
-  // Finally verify defeating the Boss clears Stage 4 into VICTORY!
+  // Finally verify defeating the Boss triggers 3.2s Scheme A crystal-burst celebration -> auto-absorbs +2200 XP -> STAGE_PREP for Stage 5!
   const internalEngine = engine as unknown as {
-    enemies: Array<{ isBoss: boolean; hp: number; x: number; y: number }>;
+    enemies: Array<{ isBoss: boolean; bossPhase: number; hp: number; x: number; y: number }>;
   };
   const bossRef = internalEngine.enemies.find((e) => e.isBoss)!;
-  // Isolate the Boss at 1 HP so player's water_bolt cleanly lands the killing blow
+  const lvBeforeBossKill = engine.getSnapshot().players[0].level;
+  // Isolate the Boss at Phase 3 with 1 HP so player's water_bolt cleanly lands the killing blow
   internalEngine.enemies = [bossRef];
+  bossRef.bossPhase = 3;
   bossRef.hp = 1;
   internalPlayer.stats.power = 15;
-  for (let t = 0; t < 8 * SIM_TICK_RATE; t++) {
+
+  let sawBossVictoryBurst = false;
+  let sawBossCrystalRing = false;
+  for (let t = 0; t < 10 * SIM_TICK_RATE; t++) {
     const cur = engine.getSnapshot();
     internalPlayer.hp = internalPlayer.maxHp;
     const b = cur.enemies.find((e) => e.isBoss);
@@ -354,11 +359,24 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
       engine.handleCommand('p1', { type: 'input', dx: b.x - p.x, dy: b.y - p.y });
     }
     const snap = engine.step();
-    if (snap.phase === 'VICTORY') break;
+    if (snap.bossVictoryActive) {
+      sawBossVictoryBurst = true;
+      if (snap.pickups.filter((pk) => pk.kind === 'xp_large').length >= 10) {
+        sawBossCrystalRing = true;
+      }
+    }
+    if (snap.phase === 'STAGE_PREP') break;
   }
 
   bossSnap = engine.getSnapshot();
-  assert.equal(bossSnap.phase, 'VICTORY', 'Defeating Boss must clear Stage 4 into VICTORY');
+  assert.equal(sawBossVictoryBurst, true, 'Defeating Boss must trigger battlefield victory crystal celebration');
+  assert.equal(sawBossCrystalRing, true, 'Defeated Boss must burst into 12 large golden Boss Mana Crystals');
+  assert.equal(bossSnap.phase, 'STAGE_PREP', 'After Boss crystal celebration, Stage 4 should transition to STAGE_PREP for Stage 5');
+  assert.equal(bossSnap.lastBossBountyXp, 2200, 'Prep room should record the 2200 XP Boss bounty');
+  assert.ok(
+    bossSnap.players[0].level >= lvBeforeBossKill + 2,
+    `2200 XP Boss bounty should grant at least +2 levels from LV ${lvBeforeBossKill}, got LV ${bossSnap.players[0].level}`,
+  );
 });
 
 test('Boss frost resistance prevents Lawine from perma-freezing the Boss during combat', () => {
@@ -475,4 +493,68 @@ test('Kanne canonical water empowerment: scales with level, carries 3s momentum 
   assert.equal(snap.players[0].waterChargeTimer, 0, 'Drawn-water momentum must expire on dry land without self-conjuring');
   assert.equal(sawOrbStrike, true, 'Kanne should cast crashing Giant Water Spheres (tidal_orb)');
   assert.equal(sawEmpoweredOrb, true, 'Water-charged Kanne should cast empowered Giant Water Spheres');
+});
+
+test('Stage 5 Dry Gravel Canyon: dense tough waves, armored rock_beetle, diving canyon_hawk, scarce seep springs & zero timed supply crates', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 5555,
+    storyEnabled: false,
+    initialStageId: 'stage_5_canyon',
+  });
+  engine.addPlayer('p1', 'CanyonTester', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const ip = (engine as unknown as {
+    players: Map<string, { hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
+  }).players.get('p1')!;
+  ip.maxHp = 260;
+  ip.hp = 260;
+  ip.level = 8;
+  ip.stats.power = 4;
+
+  let sawRockBeetle = false;
+  let sawCanyonHawk = false;
+  let sawHawkTelegraph = false;
+  let sawDryCenter = false;
+  let sawSeepSpringBuff = false;
+  let sawUnexpectedCrate = false;
+  let maxEnemyCount = 0;
+
+  for (let t = 0; t < 26 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const p = cur.players[0];
+    // First 6s stay in dry canyon center (580, 370), then walk to NW seep spring (210, 270)
+    const gx = t < 6 * SIM_TICK_RATE ? 580 : 210;
+    const gy = t < 6 * SIM_TICK_RATE ? 370 : 270;
+    engine.handleCommand('p1', { type: 'input', dx: gx - p.x, dy: gy - p.y });
+    const snap = engine.step();
+    if (snap.players[0].pendingQuickPerks) {
+      engine.handleCommand('p1', { type: 'pick_quick_perk', index: 0 });
+    }
+
+    maxEnemyCount = Math.max(maxEnemyCount, snap.enemies.length);
+    if (snap.supplyCrates.length > 0) sawUnexpectedCrate = true;
+    if (t < 5 * SIM_TICK_RATE && !snap.players[0].inWaterSource) sawDryCenter = true;
+    if (Math.hypot(snap.players[0].x - 210, snap.players[0].y - 270) < 28 && snap.players[0].inWaterSource) {
+      sawSeepSpringBuff = true;
+    }
+    if (snap.enemies.some((e) => e.type === 'rock_beetle' && e.armorPct >= 0.35)) {
+      sawRockBeetle = true;
+    }
+    if (snap.enemies.some((e) => e.type === 'canyon_hawk')) {
+      sawCanyonHawk = true;
+    }
+    if (snap.enemies.some((e) => e.type === 'canyon_hawk' && e.telegraphTimer > 0)) {
+      sawHawkTelegraph = true;
+    }
+  }
+
+  assert.equal(sawRockBeetle, true, 'Stage 5 must spawn stone-armored rock_beetle (35% armor)');
+  assert.equal(sawCanyonHawk, true, 'Stage 5 must spawn fast canyon_hawk flyers');
+  assert.equal(sawHawkTelegraph, true, 'Canyon Hawk should telegraph high-speed swoop dives');
+  assert.equal(sawDryCenter, true, 'Stage 5 center must be dry (scarce water)');
+  assert.equal(sawSeepSpringBuff, true, 'Stepping into a small rock-crevice seep spring should grant Kanne water buff');
+  assert.equal(sawUnexpectedCrate, false, 'Stage 5 out-of-school commission must NOT spawn free timed supply crates');
+  assert.ok(maxEnemyCount >= 18, `Stage 5 should feature denser out-of-school swarms, peaked at ${maxEnemyCount}`);
 });

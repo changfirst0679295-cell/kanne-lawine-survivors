@@ -731,6 +731,150 @@ function bakeForestFloor(stage: StageConfig, theme: ForestThemeColors): HTMLCanv
   return canvas;
 }
 
+function bakeCanyonBoulder(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 34;
+  c.height = 28;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const drawBlob = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color;
+    for (let y = -ry; y <= ry; y++) {
+      for (let x = -rx; x <= rx; x++) {
+        if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) {
+          ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    }
+  };
+
+  drawBlob(17, 22, 14, 5, 'rgba(26, 14, 10, 0.42)');
+  drawBlob(17, 15, 14, 10, '#211410');
+  drawBlob(17, 15, 12, 8, '#6e442c');
+  drawBlob(16, 13, 10, 6, '#9c6642');
+  drawBlob(14, 10, 6, 3, '#c78c5d');
+  ctx.fillStyle = '#4f2e1d';
+  ctx.fillRect(11, 15, 12, 1);
+  ctx.fillRect(19, 12, 4, 2);
+  return c;
+}
+
+function bakeCanyonFloor(stage: StageConfig): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const rng = new SeededRng(stage.index * 5381 + 42);
+  const tile = 16;
+
+  // 1. Sun-baked terracotta & ochre dry gravel floor with rocky cracks
+  for (let ty = 0; ty < stage.height; ty += tile) {
+    for (let tx = 0; tx < stage.width; tx += tile) {
+      const r = rng.next();
+      ctx.fillStyle = r < 0.44 ? '#755038' : r < 0.78 ? '#82593f' : '#69452f';
+      ctx.fillRect(tx, ty, tile, tile);
+
+      // Gravel speckles & dry fissures
+      if (rng.next() < 0.45) {
+        ctx.fillStyle = '#996c4d';
+        ctx.fillRect(tx + rng.int(2, 12), ty + rng.int(2, 12), 2, 1);
+      }
+      if (rng.next() < 0.28) {
+        ctx.fillStyle = '#523322';
+        ctx.fillRect(tx + rng.int(2, 10), ty + rng.int(3, 12), 4, 1);
+      }
+      if (rng.next() < 0.08) {
+        // Tiny jagged earth crack
+        const cx = tx + rng.int(3, 9);
+        const cy = ty + rng.int(3, 9);
+        ctx.fillStyle = '#472a1c';
+        ctx.fillRect(cx, cy, 4, 1);
+        ctx.fillRect(cx + 3, cy + 1, 3, 1);
+      }
+    }
+  }
+
+  // 2. Scarce turquoise rock-crevice seep springs (3 small pools on the entire map!)
+  for (const wz of stage.waterZones) {
+    const cx = Math.round(wz.x);
+    const cy = Math.round(wz.y);
+    const rx = Math.round(wz.wetRadius * 0.92);
+    const ry = Math.round(wz.wetRadius * 0.72);
+
+    // Damp darkened earth rim showing buff boundary
+    ctx.fillStyle = 'rgba(42, 74, 82, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, wz.buffRadius, Math.round(wz.buffRadius * 0.8), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jagged stony crevice rim
+    ctx.fillStyle = '#332118';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + 3, ry + 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#573d2c';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clear desert spring water layers
+    ctx.fillStyle = '#1b6d96';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx - 2, ry - 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#36a8d9';
+    ctx.beginPath();
+    ctx.ellipse(cx - 1, cy - 1, Math.max(6, rx - 7), Math.max(5, ry - 5), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#9cf2ff';
+    ctx.fillRect(cx - 6, cy - 4, 7, 2);
+    ctx.fillRect(cx + 3, cy + 2, 4, 1);
+
+    // Tiny green desert moss pebbles clinging to water edge
+    ctx.fillStyle = '#4e8554';
+    ctx.fillRect(cx - rx - 1, cy - 2, 4, 3);
+    ctx.fillRect(cx + rx - 3, cy + 3, 4, 3);
+  }
+
+  // 3. Stratified red-ochre canyon cliff perimeter walls
+  const w = stage.wallThickness;
+  ctx.fillStyle = '#4a2d1f';
+  ctx.fillRect(0, 0, stage.width, w);
+  ctx.fillRect(0, stage.height - w, stage.width, w);
+  ctx.fillRect(0, 0, w, stage.height);
+  ctx.fillRect(stage.width - w, 0, w, stage.height);
+
+  // Sunlit cliff ridge caps
+  ctx.fillStyle = '#8c5a3a';
+  ctx.fillRect(0, 0, stage.width, w - 10);
+  ctx.fillRect(0, stage.height - w + 6, stage.width, w - 6);
+  ctx.fillRect(0, 0, w - 8, stage.height);
+  ctx.fillRect(stage.width - w + 8, 0, w - 8, stage.height);
+
+  // Stratified sandstone ledge blocks along perimeter
+  ctx.fillStyle = '#b57b52';
+  for (let x = 6; x < stage.width - 12; x += 32) {
+    ctx.fillRect(x, 4, 22, 6);
+    ctx.fillRect(x + 4, stage.height - w + 10, 20, 6);
+  }
+  for (let y = w; y < stage.height - w; y += 30) {
+    ctx.fillRect(4, y + 3, 18, 18);
+    ctx.fillRect(stage.width - w + 12, y + 3, 18, 18);
+  }
+
+  ctx.strokeStyle = '#24140e';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w - 1, w - 1, stage.width - w * 2 + 2, stage.height - w * 2 + 2);
+
+  return canvas;
+}
+
 const mapCache = new Map<string, BakedStageMap>();
 
 export function getBakedStageMap(stage: StageConfig): BakedStageMap {
@@ -739,6 +883,7 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 
   const isForest = stage.theme === 'creek_woods_day' || stage.theme === 'creek_woods_dusk';
   const isAqueduct = stage.theme === 'aqueduct_ruins';
+  const isCanyon = stage.theme === 'canyon_day';
   const courtyardTheme =
     stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
   const forestTheme =
@@ -746,15 +891,17 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 
   const baked: BakedStageMap = {
     stageId: stage.id,
-    floorCanvas: isAqueduct
-      ? bakeAqueductFloor(stage)
-      : isForest
-        ? bakeForestFloor(stage, forestTheme)
-        : bakeCourtyardFloor(stage, courtyardTheme),
+    floorCanvas: isCanyon
+      ? bakeCanyonFloor(stage)
+      : isAqueduct
+        ? bakeAqueductFloor(stage)
+        : isForest
+          ? bakeForestFloor(stage, forestTheme)
+          : bakeCourtyardFloor(stage, courtyardTheme),
     pillarSprite: bakePillar(courtyardTheme),
     crateSprite: bakeCrate(),
     treeSprite: bakeForestTree(forestTheme),
-    boulderSprite: bakeMossyBoulder(forestTheme),
+    boulderSprite: isCanyon ? bakeCanyonBoulder() : bakeMossyBoulder(forestTheme),
     brazierFrames: [bakeBrazierFrame(0), bakeBrazierFrame(1)],
     fountainFrames: [
       bakeFountainFrame(0, courtyardTheme),
