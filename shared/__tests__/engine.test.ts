@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { STAGES } from '../config/stages.js';
 import { GameEngine } from '../engine.js';
+import { FlowField } from '../flowField.js';
 import { SIM_TICK_RATE } from '../types.js';
 
 test('deterministic simulation: identical seeds & inputs produce identical snapshots', () => {
@@ -133,12 +135,30 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
   assert.equal(snap.phase, 'PLAYING');
   assert.equal(snap.stageId, 'stage_2_creek_woods');
 
-  // Run 30s of Stage 2 and verify river water-source buff, supply crate spawn, and dash wolf telegraph!
+  // Run 30s of Stage 2 with simple kiting along the creek and verify river buff, supply crate, and dash wolf telegraph!
   let sawRiverBuff = false;
   let sawSupplyCrate = false;
   let sawWolfTelegraph = false;
   for (let t = 0; t < 30 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    const p = cur.players[0];
+    // Kite gently around the center creek bridge so FlowField wolves can approach and telegraph
+    const patrolX = 560 + Math.cos(t * 0.03) * 90;
+    const patrolY = 360 + Math.sin(t * 0.03) * 70;
+    let dx = (patrolX - p.x) * 0.05;
+    let dy = (patrolY - p.y) * 0.05;
+    for (const en of cur.enemies) {
+      const d = Math.hypot(p.x - en.x, p.y - en.y);
+      if (d < 70 && d > 0.1) {
+        dx += ((p.x - en.x) / d) * 3;
+        dy += ((p.y - en.y) / d) * 3;
+      }
+    }
+    engine.handleCommand('p1', { type: 'input', dx, dy });
     const s = engine.step();
+    if (s.players[0].pendingQuickPerks) {
+      engine.handleCommand('p1', { type: 'pick_quick_perk', index: 0 });
+    }
     if (s.players[0].inWaterSource) sawRiverBuff = true;
     if (s.supplyCrates.length > 0) sawSupplyCrate = true;
     if (s.enemies.some((e) => e.type === 'dash_wolf' && e.telegraphTimer > 0)) {
@@ -175,43 +195,164 @@ test('2P co-op mode enforces 1 Kanne + 1 Lawine and supports cross-player water-
   assert.equal(sawFreezeOrShatter, true, 'Kanne water + Lawine ice should trigger freeze/shatter combo');
 });
 
-test('Stage 4 Aqueduct Ruins: Crystal Mage ranged bolts and periodic water-gate flood surge', () => {
+test('FlowField: ground enemies navigate laterally around Stage 4 ruin walls instead of stalling', () => {
+  const stage = STAGES.stage_4_aqueduct;
+  const field = new FlowField();
+  field.configure(stage);
+
+  // Player in NW chamber above wall_nw_h (x=270, y=232, w=164, h=24)
+  const target = { x: 270, y: 150 };
+  field.updateTargets([target]);
+
+  // Enemy directly below wall_nw_h at (270, 290): naive vector points straight up (dx=0, dy=-1) into wall!
+  const dir = field.sampleDirection(270, 290, target.x, target.y);
+  assert.ok(
+    Math.abs(dir.dx) > 0.35,
+    `FlowField must route sideways around stone wall instead of stalling, got dx=${dir.dx.toFixed(2)}, dy=${dir.dy.toFixed(2)}`,
+  );
+
+  // Simulate stepping an enemy following the FlowField around the wall to reach the player!
+  let ex = 270;
+  let ey = 290;
+  let reached = false;
+  for (let step = 0; step < 180; step++) {
+    const d = field.sampleDirection(ex, ey, target.x, target.y);
+    ex += d.dx * 3.5;
+    ey += d.dy * 3.5;
+    if (Math.hypot(ex - target.x, ey - target.y) < 34) {
+      reached = true;
+      break;
+    }
+  }
+  assert.equal(reached, true, `Enemy following FlowField should navigate around wall_nw_h to reach player, ended at (${ex.toFixed(1)}, ${ey.toFixed(1)})`);
+});
+
+test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -> Boss duel, wall-slam stun & kill clear', () => {
   const engine = new GameEngine({
     mode: 'solo',
     seed: 4040,
     storyEnabled: false,
     initialStageId: 'stage_4_aqueduct',
   });
-  engine.addPlayer('p1', 'GradTester', 'lawine');
+  engine.addPlayer('p1', 'GradTester', 'kanne');
   engine.handleCommand('p1', { type: 'start_game' });
 
-  // Move Lawine into the NW stone chamber (away from the cross canals) to test flood surge!
-  let sawCrystalBolt = false;
-  let sawFloodActive = false;
-  let sawFloodWetEnemy = false;
+  // Give player strong gear so we can test Phase 2 + full Boss kill cleanly
+  const internalPlayer = (engine as unknown as { players: Map<string, { stats: Record<string, number>; hp: number; maxHp: number }> }).players.get('p1')!;
+  internalPlayer.stats.vitality = 8;
+  internalPlayer.maxHp = 240;
+  internalPlayer.hp = 240;
 
-  for (let t = 0; t < 28 * SIM_TICK_RATE; t++) {
+  let sawWispSpawn = false;
+  let sawWispBolt = false;
+  let sawUninvitedFloodInVanguard = false;
+  let sawTimedSupplyInVanguard = false;
+  let sawCanalOutsideNoBuff = false;
+  let sawCanalInsideBuff = false;
+
+  // Phase A: 30s vanguard clear
+  for (let t = 0; t < 30 * SIM_TICK_RATE; t++) {
     const cur = engine.getSnapshot();
     const p = cur.players[0];
-    // Walk to NW stone chamber around (260, 140)
-    const dx = 260 - p.x;
-    const dy = 140 - p.y;
-    engine.handleCommand('p1', { type: 'input', dx, dy });
-    const snap = engine.step();
 
-    if (snap.enemyProjectiles.some((ep) => ep.variant === 'crystal')) {
-      sawCrystalBolt = true;
+    // First 12s stand clearly outside the narrow vertical canal (x=475, y=150); then step right into canal (x=560, y=150)
+    const goalX = t < 12 * SIM_TICK_RATE ? 475 : 560;
+    const goalY = 150;
+    engine.handleCommand('p1', { type: 'input', dx: goalX - p.x, dy: goalY - p.y });
+    const snap = engine.step();
+    if (snap.players[0].pendingQuickPerks) {
+      engine.handleCommand('p1', { type: 'pick_quick_perk', index: 0 });
     }
-    if (snap.floodActive) {
-      sawFloodActive = true;
-      assert.equal(snap.players[0].inWaterSource, true, 'Flood surge must grant inWaterSource everywhere');
-      if (snap.enemies.some((e) => e.wetTimer > 0)) {
-        sawFloodWetEnemy = true;
-      }
+
+    if (snap.enemies.some((e) => e.type === 'aqueduct_wisp')) sawWispSpawn = true;
+    if (snap.enemyProjectiles.some((ep) => ep.variant === 'wisp')) sawWispBolt = true;
+    if (snap.stageElapsed < 29.8) {
+      if (snap.floodActive) sawUninvitedFloodInVanguard = true;
+      if (snap.supplyCrates.length > 0) sawTimedSupplyInVanguard = true;
+    }
+    if (Math.hypot(snap.players[0].x - 475, snap.players[0].y - 150) < 12 && !snap.players[0].inWaterSource) {
+      sawCanalOutsideNoBuff = true;
+    }
+    if (Math.hypot(snap.players[0].x - 560, snap.players[0].y - 150) < 12 && snap.players[0].inWaterSource) {
+      sawCanalInsideBuff = true;
     }
   }
 
-  assert.equal(sawCrystalBolt, true, 'Crystal Mage should cast violet crystal bolts in Stage 4');
-  assert.equal(sawFloodActive, true, 'Aqueduct flood surge should activate at firstAtSec=22s');
-  assert.equal(sawFloodWetEnemy, true, 'Flood surge should apply Wet status to enemies across chambers');
+  assert.equal(sawWispSpawn, true, 'Aqueduct Wisps should spawn during Stage 4 vanguard');
+  assert.equal(sawWispBolt, true, 'Aqueduct Wisps should cast spectral wisp bolts');
+  assert.equal(sawUninvitedFloodInVanguard, false, 'Stage 4 must NOT grant free automatic flood in vanguard');
+  assert.equal(sawTimedSupplyInVanguard, false, 'Stage 4 must NOT grant free timed supply crates in vanguard');
+  assert.equal(sawCanalOutsideNoBuff, true, 'Tightened canal margin must NOT grant buff far outside canal');
+  assert.equal(sawCanalInsideBuff, true, 'Stepping inside the narrow canal must grant Kanne water buff');
+
+  // Step slightly past 30s: Boss descends, stage must NOT clear on timer!
+  for (let i = 0; i < 15; i++) engine.step();
+  let bossSnap = engine.getSnapshot();
+  assert.equal(bossSnap.phase, 'PLAYING', 'Boss stage must NOT clear automatically at 30s');
+  assert.equal(bossSnap.objective, 'defeat_boss');
+  assert.equal(bossSnap.bossActive, true, 'Boss must spawn at 30s');
+  assert.equal(bossSnap.bossName, '古代水道巨獸');
+
+  // Verify Boss executes fan_barrage, slam_ring (hazardZones), and wall-slam charge stun!
+  let sawHazardZones = false;
+  let sawBossCharge = false;
+  let sawBossWallStun = false;
+  let sawEarnedStunFlood = false;
+  let sawEarnedStunCrate = false;
+
+  // Position player right next to NW wall so Boss charge slams straight into wall_nw_h!
+  for (let t = 0; t < 24 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    const p = cur.players[0];
+    // Keep player healthy for deterministic boss behavior observation
+    internalPlayer.hp = internalPlayer.maxHp;
+
+    const boss = cur.enemies.find((e) => e.isBoss);
+    if (boss) {
+      // Bait boss near horizontal wall_nw_h (x=270, y=232): stand just above the wall when boss is below it, or near outer wall
+      const baitX = boss.bossAttackKind === 'charge' ? 270 : Math.min(310, Math.max(120, boss.x));
+      const baitY = boss.y > 232 ? 196 : 62;
+      engine.handleCommand('p1', { type: 'input', dx: baitX - p.x, dy: baitY - p.y });
+    }
+    const snap = engine.step();
+    if (snap.hazardZones.length > 0) sawHazardZones = true;
+    const b = snap.enemies.find((e) => e.isBoss);
+    if (b?.bossAttackKind === 'charge' || (b && b.dashTimer > 0)) sawBossCharge = true;
+    if (snap.events.some((ev) => ev.type === 'boss_stun') || (b && b.stunTimer > 0)) {
+      sawBossWallStun = true;
+      if (snap.floodActive) sawEarnedStunFlood = true;
+      if (snap.supplyCrates.length > 0) sawEarnedStunCrate = true;
+    }
+    if (sawHazardZones && sawBossWallStun) break;
+  }
+
+  assert.equal(sawHazardZones, true, 'Boss should create telegraphed ground hazard rings (slam_ring)');
+  assert.equal(sawBossCharge, true, 'Boss should execute telegraphed charge attack');
+  assert.equal(sawBossWallStun, true, 'Baiting Boss charge into a stone wall should trigger guard-break stun');
+  assert.equal(sawEarnedStunFlood, true, 'Boss wall-slam stun should trigger conditional flood surge');
+  assert.equal(sawEarnedStunCrate, true, 'Boss wall-slam stun should reward an earned Supply Crate');
+
+  // Finally verify defeating the Boss clears Stage 4 into VICTORY!
+  const internalEngine = engine as unknown as {
+    enemies: Array<{ isBoss: boolean; hp: number; x: number; y: number }>;
+  };
+  const bossRef = internalEngine.enemies.find((e) => e.isBoss)!;
+  // Isolate the Boss at 1 HP so player's water_bolt cleanly lands the killing blow
+  internalEngine.enemies = [bossRef];
+  bossRef.hp = 1;
+  internalPlayer.stats.power = 15;
+  for (let t = 0; t < 8 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    internalPlayer.hp = internalPlayer.maxHp;
+    const b = cur.enemies.find((e) => e.isBoss);
+    if (b) {
+      const p = cur.players[0];
+      engine.handleCommand('p1', { type: 'input', dx: b.x - p.x, dy: b.y - p.y });
+    }
+    const snap = engine.step();
+    if (snap.phase === 'VICTORY') break;
+  }
+
+  bossSnap = engine.getSnapshot();
+  assert.equal(bossSnap.phase, 'VICTORY', 'Defeating Boss must clear Stage 4 into VICTORY');
 });

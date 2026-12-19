@@ -34,9 +34,16 @@ export class UIController {
   private hudWaterBadge!: HTMLElement;
   private hudRushBadge!: HTMLElement;
   private hudStageName!: HTMLElement;
+  private hudTimerCaption!: HTMLElement;
   private hudTimer!: HTMLElement;
   private hudFloodBadge!: HTMLElement;
   private hudKills!: HTMLElement;
+  private hudBossWrap!: HTMLElement;
+  private hudBossName!: HTMLElement;
+  private hudBossPhase!: HTMLElement;
+  private hudBossTitle!: HTMLElement;
+  private hudBossFill!: HTMLElement;
+  private hudBossHpText!: HTMLElement;
   private hudEliteWrap!: HTMLElement;
   private hudEliteFill!: HTMLElement;
   private hudBanner!: HTMLElement;
@@ -104,7 +111,19 @@ export class UIController {
         <div class="hud-center-col">
           <div class="hud-stage-box pixel-box">
             <div class="hud-stage-name" id="hud-stage-name">魔法學校・庭院演習場</div>
+            <div class="hud-timer-caption hidden" id="hud-timer-caption">BOSS 降臨倒數</div>
             <div class="hud-timer" id="hud-timer">01:15</div>
+          </div>
+          <div class="hud-boss-wrap pixel-box hidden" id="hud-boss-wrap">
+            <div class="hud-boss-head">
+              <span class="hud-boss-name" id="hud-boss-name">古代水道巨獸</span>
+              <span class="hud-boss-phase" id="hud-boss-phase">第 1 階段</span>
+            </div>
+            <div class="hud-boss-title" id="hud-boss-title">水閘守護者・畢業考核 BOSS</div>
+            <div class="bar-track boss-track">
+              <div class="bar-fill boss-fill" id="hud-boss-fill"></div>
+              <span class="bar-label" id="hud-boss-hp-text">1200 / 1200</span>
+            </div>
           </div>
           <div class="hud-flood-badge pixel-box hidden" id="hud-flood-badge">🌊 水閘漲潮中</div>
           <div class="hud-elite-wrap pixel-box hidden" id="hud-elite-wrap">
@@ -143,8 +162,15 @@ export class UIController {
     this.hudApText = this.hudEl.querySelector('#hud-ap')!;
     this.hudKills = this.hudEl.querySelector('#hud-kills')!;
     this.hudStageName = this.hudEl.querySelector('#hud-stage-name')!;
+    this.hudTimerCaption = this.hudEl.querySelector('#hud-timer-caption')!;
     this.hudTimer = this.hudEl.querySelector('#hud-timer')!;
     this.hudFloodBadge = this.hudEl.querySelector('#hud-flood-badge')!;
+    this.hudBossWrap = this.hudEl.querySelector('#hud-boss-wrap')!;
+    this.hudBossName = this.hudEl.querySelector('#hud-boss-name')!;
+    this.hudBossPhase = this.hudEl.querySelector('#hud-boss-phase')!;
+    this.hudBossTitle = this.hudEl.querySelector('#hud-boss-title')!;
+    this.hudBossFill = this.hudEl.querySelector('#hud-boss-fill')!;
+    this.hudBossHpText = this.hudEl.querySelector('#hud-boss-hp-text')!;
     this.hudEliteWrap = this.hudEl.querySelector('#hud-elite-wrap')!;
     this.hudEliteFill = this.hudEl.querySelector('#hud-elite-fill')!;
     this.hudBanner = this.hudEl.querySelector('#hud-banner')!;
@@ -227,10 +253,29 @@ export class UIController {
 
     const stage = STAGES[snap.stageId];
     this.hudStageName.textContent = stage ? stage.name : snap.stageId;
-    const rem = Math.max(0, Math.ceil(snap.stageDuration - snap.stageElapsed));
-    const mins = Math.floor(rem / 60);
-    const secs = rem % 60;
-    this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    if (snap.objective === 'defeat_boss') {
+      if (snap.bossActive) {
+        this.hudTimerCaption.classList.add('hidden');
+        this.hudTimer.textContent = '⚠ BOSS 決戰';
+        this.hudTimer.classList.add('boss-duel');
+      } else {
+        this.hudTimerCaption.classList.remove('hidden');
+        this.hudTimerCaption.textContent = 'BOSS 降臨倒數（清場前哨）';
+        const rem = Math.max(0, Math.ceil(snap.stageDuration - snap.stageElapsed));
+        const mins = Math.floor(rem / 60);
+        const secs = rem % 60;
+        this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        this.hudTimer.classList.remove('boss-duel');
+      }
+    } else {
+      this.hudTimerCaption.classList.add('hidden');
+      const rem = Math.max(0, Math.ceil(snap.stageDuration - snap.stageElapsed));
+      const mins = Math.floor(rem / 60);
+      const secs = rem % 60;
+      this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      this.hudTimer.classList.remove('boss-duel');
+    }
 
     if (snap.floodActive) {
       this.hudFloodBadge.classList.remove('hidden');
@@ -239,13 +284,27 @@ export class UIController {
       this.hudFloodBadge.classList.add('hidden');
     }
 
-    // Elite HP bar
-    const elite = snap.enemies.find((e) => e.isElite && e.hp > 0);
-    if (elite) {
-      this.hudEliteWrap.classList.remove('hidden');
-      this.hudEliteFill.style.width = `${Math.max(0, (elite.hp / elite.maxHp) * 100).toFixed(1)}%`;
-    } else {
+    // Dedicated Boss HP Bar (takes priority over Elite bar)
+    if (snap.bossActive && snap.bossMaxHp > 0) {
+      this.hudBossWrap.classList.remove('hidden');
+      this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
+      this.hudBossName.textContent = snap.bossName ?? '頭目魔物';
+      this.hudBossTitle.textContent = snap.bossTitle ?? '';
+      this.hudBossPhase.textContent = snap.bossPhase === 2 ? '⚡ 狂暴第 2 階段' : '第 1 階段';
+      const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
+      this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
+      this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
       this.hudEliteWrap.classList.add('hidden');
+    } else {
+      this.hudBossWrap.classList.add('hidden');
+      // Elite HP bar for normal stages
+      const elite = snap.enemies.find((e) => e.isElite && !e.isBoss && e.hp > 0);
+      if (elite) {
+        this.hudEliteWrap.classList.remove('hidden');
+        this.hudEliteFill.style.width = `${Math.max(0, (elite.hp / elite.maxHp) * 100).toFixed(1)}%`;
+      } else {
+        this.hudEliteWrap.classList.add('hidden');
+      }
     }
 
     // Wave banner
@@ -383,9 +442,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業篇章（4 關）</div>
+          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業篇章（第 1～4 關 / 全 10 關規劃）</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">庭院演習 → 後山溪畔林地 → 古老地下水道畢業考核，一步步邁向「一級魔法使測驗」終點</p>
+          <p class="game-subtitle">庭院演習 → 後山溪畔林地 → 畢業考核 BOSS 戰「古代水道巨獸」，一步步邁向「結界破碎」終戰</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -764,7 +823,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功通過「庭院演習 → 後山溪畔 → 黃昏總測驗 → 畢業考核・古老地下水道」全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終的一級魔法使測驗前進。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用石牆掩體、水域漲潮與小地圖補給箱再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}成功擊倒「古代水道巨獸」，通過魔法學校畢業考核全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終第 10 關「結界破碎」的終點邁進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，觸發 1.6 秒破防暈眩、+35% 傷害與補給箱！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用水域增幅、地形掩體與小地圖補給箱再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">

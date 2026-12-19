@@ -178,19 +178,40 @@ export class GameCanvas {
       }
 
       case 'enemy_death': {
-        const count = ev.isElite ? 22 : 7;
+        const isBossDeath = ev.enemyType === 'boss_aqueduct';
+        const count = isBossDeath ? 36 : ev.isElite ? 22 : 7;
         const color =
           ev.enemyType === 'slime'
             ? PALETTE.slimeMid
             : ev.enemyType === 'mana_bird'
               ? PALETTE.birdLight
-              : ev.enemyType === 'crystal_mage'
-                ? '#d678ff'
-                : ev.isElite
-                  ? PALETTE.eliteGold
-                  : PALETTE.golemLight;
-        this.burstParticles(ev.x, ev.y, count, color, ev.isElite ? 95 : 55, ev.isElite ? 0.55 : 0.32);
-        if (ev.isElite) {
+              : ev.enemyType === 'aqueduct_wisp'
+                ? '#80f2ff'
+                : isBossDeath
+                  ? '#78eeff'
+                  : ev.isElite
+                    ? PALETTE.eliteGold
+                    : PALETTE.golemLight;
+        this.burstParticles(
+          ev.x,
+          ev.y,
+          count,
+          color,
+          isBossDeath ? 120 : ev.isElite ? 95 : 55,
+          isBossDeath ? 0.8 : ev.isElite ? 0.55 : 0.32,
+        );
+        if (isBossDeath) {
+          this.burstParticles(ev.x, ev.y, 24, '#ffe573', 105, 0.72);
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: 96,
+            color: '#ffe573',
+            ttl: 0.65,
+            maxTtl: 0.65,
+          });
+          this.triggerShake(0.45, 4.5);
+        } else if (ev.isElite) {
           this.rings.push({
             x: ev.x,
             y: ev.y,
@@ -268,6 +289,35 @@ export class GameCanvas {
         });
         this.burstParticles(ev.x, ev.y, 18, '#ffe573', 85, 0.5);
         this.spawnText(ev.x, ev.y - 16, '補給箱! 魔力湧動!', '#ffe97a', true);
+        break;
+      }
+
+      case 'hazard_detonate': {
+        this.rings.push({
+          x: ev.x,
+          y: ev.y,
+          maxRadius: ev.radius,
+          color: '#ff5c72',
+          ttl: 0.32,
+          maxTtl: 0.32,
+        });
+        this.burstParticles(ev.x, ev.y, 12, '#ff7866', 85, 0.36);
+        this.triggerShake(0.11, 1.8);
+        break;
+      }
+
+      case 'boss_stun': {
+        this.rings.push({
+          x: ev.x,
+          y: ev.y,
+          maxRadius: 64,
+          color: '#ffe573',
+          ttl: 0.48,
+          maxTtl: 0.48,
+        });
+        this.burstParticles(ev.x, ev.y, 20, '#ffe875', 95, 0.55);
+        this.spawnText(ev.x, ev.y - 24, '破防暈眩! +35%', '#ffe97a', true);
+        this.triggerShake(0.24, 3.2);
         break;
       }
 
@@ -397,7 +447,12 @@ export class GameCanvas {
         this.drawIcicleWarning(ctx, ic.x, ic.y, ic.radius, 1 - ic.delay / ic.maxDelay);
       }
 
-      // Clear red ground telegraph lines for dashing wolves & elite rune shots!
+      // Boss ground shockwave danger zones (clear pulsing red rings before detonation!)
+      for (const hz of snapshot.hazardZones) {
+        this.drawHazardWarning(ctx, hz.x, hz.y, hz.radius, 1 - hz.delay / hz.maxDelay);
+      }
+
+      // Clear red/spectral ground telegraph lines for wolves, wisps, elites & Boss!
       if (snapshot.phase === 'PLAYING') {
         for (const enemy of snapshot.enemies) {
           if (enemy.telegraphTimer > 0) {
@@ -714,11 +769,90 @@ export class GameCanvas {
     }
   }
 
+  private drawHazardWarning(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    progress: number,
+  ): void {
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    const clamped = Math.max(0, Math.min(1, progress));
+    const flash = clamped > 0.72 && Math.floor(this.visualTime * 20) % 2 === 0;
+
+    ctx.save();
+    // Outer pulsing crimson danger ring
+    ctx.strokeStyle = flash ? '#fff099' : 'rgba(255, 76, 98, 0.92)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, radius, Math.round(radius * 0.78), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner expanding fill showing exact detonation timing
+    const innerR = Math.max(3, Math.round(radius * clamped));
+    ctx.fillStyle = flash ? 'rgba(255, 118, 102, 0.42)' : 'rgba(255, 62, 88, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, innerR, Math.round(innerR * 0.78), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp pixel crosshair center
+    ctx.fillStyle = 'rgba(255, 224, 150, 0.85)';
+    ctx.fillRect(cx - 3, cy, 7, 1);
+    ctx.fillRect(cx, cy - 3, 1, 7);
+    ctx.restore();
+  }
+
   private drawEnemyTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState): void {
     const progress = enemy.telegraphMax > 0 ? 1 - enemy.telegraphTimer / enemy.telegraphMax : 0.5;
     const flash = Math.floor(this.visualTime * 18) % 2 === 0;
     ctx.save();
-    if (enemy.type === 'dash_wolf') {
+    if (enemy.isBoss) {
+      if (enemy.bossAttackKind === 'charge') {
+        const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
+        const dashLen = enemy.bossPhase === 2 ? 185 : 168;
+        const tx = enemy.x + Math.cos(ang) * dashLen;
+        const ty = enemy.y + Math.sin(ang) * dashLen;
+        // Wide danger lane telegraph so player can clearly bait Boss into a stone wall!
+        ctx.strokeStyle = flash ? 'rgba(255, 74, 96, 0.35)' : 'rgba(255, 198, 92, 0.26)';
+        ctx.lineWidth = 16;
+        ctx.beginPath();
+        ctx.moveTo(enemy.x, enemy.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        ctx.strokeStyle = flash ? '#ff4d63' : '#ffe27a';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(enemy.x, enemy.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Bold overhead '!' warning alert
+        ctx.fillStyle = '#141320';
+        ctx.fillRect(Math.round(enemy.x - 3), Math.round(enemy.y - 34), 6, 13);
+        ctx.fillStyle = flash ? '#ff4d63' : '#ffe27a';
+        ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 32), 2, 6);
+        ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 24), 2, 2);
+      } else if (enemy.bossAttackKind === 'fan_barrage') {
+        const r = Math.max(12, Math.round(38 * (1 - progress * 0.55)));
+        ctx.strokeStyle = flash ? '#7df2ff' : '#c996ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // slam_ring shockwave windup
+        const r = Math.round(24 + progress * 20);
+        ctx.strokeStyle = flash ? '#ff5768' : '#ffe07a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(Math.round(enemy.x), Math.round(enemy.y + 8), r, Math.round(r * 0.65), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (enemy.type === 'dash_wolf') {
       const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
       const dashLen = 84;
       const tx = enemy.x + Math.cos(ang) * dashLen;
@@ -735,10 +869,10 @@ export class GameCanvas {
       ctx.fillStyle = '#ff4d63';
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 18), 2, 5);
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 12), 2, 2);
-    } else if (enemy.type === 'crystal_mage') {
-      // Contracting violet arcane rune circle on Crystal Mage before firing violet bolt!
+    } else if (enemy.type === 'aqueduct_wisp') {
+      // Contracting spectral teal-violet wisp ring before firing ghostly orb
       const r = Math.max(7, Math.round(24 * (1 - progress * 0.58)));
-      ctx.strokeStyle = flash ? '#df75ff' : '#ffe082';
+      ctx.strokeStyle = flash ? '#80f5ff' : '#b28cff';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
@@ -901,13 +1035,20 @@ export class GameCanvas {
 
     // Enemies
     for (const e of snapshot.enemies) {
-      if (e.isElite) {
+      if (e.isBoss) {
+        const bx = Math.round(mx + e.x * sx);
+        const by = Math.round(my + e.y * sy);
+        ctx.fillStyle = '#ffe566';
+        ctx.fillRect(bx - 3, by - 3, 6, 6);
+        ctx.fillStyle = '#ff2e4c';
+        ctx.fillRect(bx - 2, by - 2, 4, 4);
+      } else if (e.isElite) {
         ctx.fillStyle = '#ff4a62';
         ctx.fillRect(Math.round(mx + e.x * sx - 2), Math.round(my + e.y * sy - 2), 4, 4);
       } else {
         ctx.fillStyle =
-          e.type === 'crystal_mage'
-            ? '#d978ff'
+          e.type === 'aqueduct_wisp'
+            ? '#7ef0ff'
             : e.type === 'dash_wolf'
               ? '#ff9c59'
               : 'rgba(255, 118, 128, 0.85)';
@@ -1113,18 +1254,37 @@ export class GameCanvas {
 
   private drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState): void {
     const set = this.atlas.enemies[enemy.type];
-    const frameIdx = enemy.freezeTimer > 0 ? 0 : Math.floor(enemy.animPhase) % 2;
+    const frameIdx =
+      enemy.freezeTimer > 0 || enemy.stunTimer > 0 ? 0 : Math.floor(enemy.animPhase) % 2;
     const ex = Math.round(enemy.x);
     const ey = Math.round(enemy.y);
+    const isWisp = enemy.type === 'aqueduct_wisp';
+    const floatBob = isWisp ? Math.round(Math.sin(this.visualTime * 5 + enemy.id) * 2.5) : 0;
 
     // Shadow
-    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillStyle = isWisp ? 'rgba(18, 52, 74, 0.35)' : PALETTE.shadow;
     ctx.beginPath();
-    ctx.ellipse(ex, ey + enemy.radius - 1, Math.round(enemy.radius * 0.85), 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      ex,
+      ey + enemy.radius - 1,
+      Math.round(enemy.radius * (isWisp ? 0.65 : 0.85)),
+      enemy.isBoss ? 5 : 3,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
 
-    // Elite golden ground aura
-    if (enemy.isElite) {
+    // Boss menacing aura OR Elite golden ground aura
+    if (enemy.isBoss) {
+      const pulse = 2 + Math.sin(this.visualTime * (enemy.bossPhase === 2 ? 9 : 4.5)) * 2;
+      ctx.strokeStyle =
+        enemy.bossPhase === 2 ? 'rgba(255, 68, 92, 0.85)' : 'rgba(255, 198, 72, 0.72)';
+      ctx.lineWidth = enemy.bossPhase === 2 ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + enemy.radius - 1, enemy.radius + 6 + pulse, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (enemy.isElite) {
       ctx.strokeStyle = 'rgba(255, 198, 72, 0.65)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -1142,7 +1302,16 @@ export class GameCanvas {
           ? set.flashLeft[frameIdx]
           : set.left[frameIdx];
 
-    ctx.drawImage(img, Math.round(ex - img.width / 2), Math.round(ey - img.height + enemy.radius + 1));
+    ctx.save();
+    if (isWisp) {
+      ctx.globalAlpha = 0.86;
+    }
+    ctx.drawImage(
+      img,
+      Math.round(ex - img.width / 2),
+      Math.round(ey - img.height + enemy.radius + 1 + floatBob),
+    );
+    ctx.restore();
 
     // Wet droplets indicator
     if (enemy.wetTimer > 0 && enemy.freezeTimer <= 0) {
@@ -1153,12 +1322,26 @@ export class GameCanvas {
       ctx.fillRect(ex + enemy.radius, ey - 2 - dropY, 2, 3);
     }
 
+    // Orbiting golden dizzy stars when Boss is wall-slammed & stunned!
+    if (enemy.stunTimer > 0) {
+      const topY = Math.round(ey - img.height + enemy.radius - 2);
+      for (let s = 0; s < 3; s++) {
+        const ang = this.visualTime * 7 + (s * Math.PI * 2) / 3;
+        const sx = Math.round(ex + Math.cos(ang) * 11);
+        const sy = Math.round(topY + Math.sin(ang) * 3.5);
+        ctx.fillStyle = '#141320';
+        ctx.fillRect(sx - 1, sy - 1, 4, 4);
+        ctx.fillStyle = '#ffe866';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
+
     // Frozen crystal block overlay!
     if (enemy.freezeTimer > 0) {
       const fw = img.width + 2;
       const fh = img.height + 1;
       const fx = Math.round(ex - fw / 2);
-      const fy = Math.round(ey - fh + enemy.radius + 2);
+      const fy = Math.round(ey - fh + enemy.radius + 2 + floatBob);
       ctx.fillStyle = 'rgba(142, 232, 255, 0.36)';
       ctx.fillRect(fx, fy, fw, fh);
       ctx.strokeStyle = '#d6fbff';
@@ -1170,15 +1353,21 @@ export class GameCanvas {
       ctx.fillRect(fx + 2, fy + 3, 1, 2);
     }
 
-    // Mini HP bar on elites & damaged tougher enemies
-    if (enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
-      const bw = enemy.isElite ? 26 : 14;
+    // Mini HP bar on Boss, elites & damaged tougher enemies
+    if (enemy.isBoss || enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
+      const bw = enemy.isBoss ? 34 : enemy.isElite ? 26 : 14;
       const ratio = Math.max(0, enemy.hp / enemy.maxHp);
-      const barY = Math.round(ey - img.height + enemy.radius - 4);
+      const barY = Math.round(ey - img.height + enemy.radius - (enemy.isBoss ? 7 : 4) + floatBob);
       ctx.fillStyle = '#141320';
-      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, 3);
-      ctx.fillStyle = enemy.isElite ? '#ff5768' : '#ffb84d';
-      ctx.fillRect(ex - bw / 2, barY + 1, Math.max(1, Math.round(bw * ratio)), 1);
+      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, enemy.isBoss ? 4 : 3);
+      ctx.fillStyle = enemy.isBoss
+        ? enemy.bossPhase === 2
+          ? '#ff3b5c'
+          : '#ff704d'
+        : enemy.isElite
+          ? '#ff5768'
+          : '#ffb84d';
+      ctx.fillRect(ex - bw / 2, barY + 1, Math.max(1, Math.round(bw * ratio)), enemy.isBoss ? 2 : 1);
     }
   }
 
@@ -1239,12 +1428,12 @@ export class GameCanvas {
       ctx.fillStyle = PALETTE.outline;
       ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
       ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
-      if (ep.variant === 'crystal') {
-        ctx.fillStyle = '#992bd9';
+      if (ep.variant === 'wisp') {
+        ctx.fillStyle = '#1e78a6';
         ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
-        ctx.fillStyle = '#e58cff';
+        ctx.fillStyle = '#7ef2ff';
         ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#f2e8ff';
         ctx.fillRect(x - 1, y - 1, 2, 2);
       } else {
         ctx.fillStyle = '#d92b48';

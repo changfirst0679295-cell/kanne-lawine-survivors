@@ -199,7 +199,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '終於來到離開學校前的最後一關了。聽說遺跡裡有會遠距施法的結晶法師，先去整備室把高階術式跟屬性準備妥當再下去吧。',
+        text: '終於來到離開學校前的畢業大關了。聽說遺跡裡盤踞著會穿牆的水道幽靈，最深處還有守關巨獸——先回整備室配好術式再下去吧。',
         nextNodeId: null,
       },
     },
@@ -217,7 +217,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '好陰涼……四面都是石牆跟門道，不過中間有十字形的地下蓄水渠，水氣好重喔！',
+        text: '好陰涼……四面都是石牆和門道，想借用十字水渠的水源就得踩進最狹窄的水道裡，隨時會被前後夾擊耶！',
         nextNodeId: 'a2',
       },
       a2: {
@@ -227,7 +227,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '聽見水閘運轉的聲音了嗎？每隔一陣子水渠還會漲潮漫進石室。別呆在空地挨打，善用石牆躲開結晶法師的遠程魔彈！',
+        text: '別傻站著！水道幽靈會飄過石牆逼你移動，而且 30 秒後守關的「古代水道巨獸」就會甦醒——想贏就得把它徹底擊倒！',
         nextNodeId: 'a3',
       },
       a3: {
@@ -237,7 +237,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '只要撐過這場考核，我們就能從魔法學校畢業、朝正式魔法使邁進了——拉比涅，我們上吧！',
+        text: '聽說那隻巨獸衝撞石牆時會露出大破綻！先撐過前哨戰，再想辦法引它撞牆擊破它——我們上吧！',
         nextNodeId: null,
       },
     },
@@ -245,7 +245,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_aqueduct: {
     id: 'clear_aqueduct',
-    title: '篇章終幕：魔法學校畢業合格！',
+    title: '第一部終幕：魔法學校畢業合格！',
     startNodeId: 'g1',
     nodes: {
       g1: {
@@ -255,7 +255,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '成功了！！古老地下水道撐過去了！我們真的通過魔法學校的畢業考核了耶！',
+        text: '打倒古代水道巨獸了！！我們真的通過魔法學校的畢業考核了耶！',
         nextNodeId: 'g2',
       },
       g2: {
@@ -265,7 +265,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '哼，總算有點像樣的魔法使架勢了嘛。不過走出校門後才是真正的開始——先從低階魔法使資格、五級、三級一步步往上爬……',
+        text: '哼，總算有點像樣的魔法使架勢了嘛。不過走出校門後才是真正的開始——接下來要歷練外派委託、考取三級魔法使資格……',
         nextNodeId: 'g3',
       },
       g3: {
@@ -275,7 +275,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '總有一天，我們一定會一起站上「一級魔法使測驗」的舞台！（魔法學校篇全數通關！後續章節與雙人認證連線敬請期待！）',
+        text: '總有一天，我們會一路變強，站上「一級魔法使測驗・結界破碎」的最終舞台！（第 1～4 關魔法學校篇全數通關！）',
         nextNodeId: null,
       },
     },

@@ -309,12 +309,104 @@ body {
   letter-spacing: 0.05em;
 }
 
+.hud-timer-caption {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffb870;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
 .hud-timer {
   font-family: monospace;
   font-size: 24px;
   font-weight: 800;
   color: #fff6d6;
   text-shadow: 0 2px 0 #000;
+}
+
+.hud-timer.boss-duel {
+  font-family: inherit;
+  font-size: 17px;
+  color: #ff7c8a;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+  animation: pulseBoss 1.0s infinite ease-in-out;
+}
+
+@keyframes pulseBoss {
+  0%, 100% { color: #ff7c8a; text-shadow: 0 0 8px rgba(255, 76, 98, 0.55), 0 2px 0 #000; }
+  50% { color: #ffe57a; text-shadow: 0 0 12px rgba(255, 214, 92, 0.7), 0 2px 0 #000; }
+}
+
+.hud-boss-wrap {
+  width: min(400px, 46vw);
+  padding: 7px 12px 8px;
+  border-color: #ff6b7a;
+  background: rgba(24, 14, 28, 0.94);
+  box-shadow:
+    inset 0 0 0 2px #471d32,
+    0 0 16px rgba(255, 68, 92, 0.25),
+    0 4px 0 var(--border-dark);
+}
+
+.hud-boss-wrap.phase-2 {
+  border-color: #ffe066;
+  box-shadow:
+    inset 0 0 0 2px #5e1b2d,
+    0 0 22px rgba(255, 78, 102, 0.5),
+    0 4px 0 var(--border-dark);
+}
+
+.hud-boss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-boss-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff2cc;
+  letter-spacing: 0.05em;
+}
+
+.hud-boss-phase {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  background: #3d1c2e;
+  border: 1px solid #ff7c8a;
+  color: #ffc2c9;
+}
+
+.hud-boss-wrap.phase-2 .hud-boss-phase {
+  background: #61192a;
+  border-color: #ffe066;
+  color: #fff199;
+  animation: pulseWater 0.8s infinite ease-in-out;
+}
+
+.hud-boss-title {
+  font-size: 11px;
+  color: #d6b6c4;
+  margin: 2px 0 5px;
+}
+
+.bar-track.boss-track {
+  height: 17px;
+  margin-bottom: 0;
+  border-color: #8f3b52;
+  background: #140c18;
+}
+
+.boss-fill {
+  background: linear-gradient(90deg, #b82542 0%, #f0485e 55%, #ff985c 100%);
+}
+
+.hud-boss-wrap.phase-2 .boss-fill {
+  background: linear-gradient(90deg, #8c196e 0%, #e62e5c 52%, #ffd25c 100%);
 }
 
 .hud-flood-badge {

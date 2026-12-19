@@ -3,6 +3,7 @@ import { CUTSCENES } from './config/cutscenes.js';
 import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from './config/skills.js';
 import { INITIAL_STAGE_ID, STAGES } from './config/stages.js';
 import { STATS, getStatUpgradeCost } from './config/stats.js';
+import { FlowField } from './flowField.js';
 import { SeededRng } from './rng.js';
 import {
   MAX_SKILL_LEVEL,
@@ -16,6 +17,7 @@ import {
   type EnemyProjectileState,
   type EnemyState,
   type EnemyType,
+  type HazardZoneState,
   type IcicleStrikeState,
   type ObstacleDef,
   type OrbitOrbState,
@@ -41,6 +43,7 @@ interface EnemyTemplate {
   contactDamage: number;
   xpValue: number;
   isElite: boolean;
+  isBoss: boolean;
 }
 
 const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
@@ -51,6 +54,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     contactDamage: 7,
     xpValue: 6,
     isElite: false,
+    isBoss: false,
   },
   wood_golem: {
     radius: 10,
@@ -59,6 +63,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     contactDamage: 10,
     xpValue: 10,
     isElite: false,
+    isBoss: false,
   },
   mana_bird: {
     radius: 7,
@@ -67,6 +72,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     contactDamage: 8,
     xpValue: 8,
     isElite: false,
+    isBoss: false,
   },
   dash_wolf: {
     radius: 9,
@@ -75,14 +81,16 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     contactDamage: 12,
     xpValue: 11,
     isElite: false,
+    isBoss: false,
   },
-  crystal_mage: {
-    radius: 9,
-    maxHp: 30,
-    speed: 35,
+  aqueduct_wisp: {
+    radius: 8,
+    maxHp: 28,
+    speed: 34,
     contactDamage: 9,
     xpValue: 13,
     isElite: false,
+    isBoss: false,
   },
   elite_golem: {
     radius: 15,
@@ -91,6 +99,16 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     contactDamage: 14,
     xpValue: 52,
     isElite: true,
+    isBoss: false,
+  },
+  boss_aqueduct: {
+    radius: 20,
+    maxHp: 940,
+    speed: 44,
+    contactDamage: 18,
+    xpValue: 180,
+    isElite: true,
+    isBoss: true,
   },
 };
 
@@ -161,7 +179,9 @@ export class GameEngine {
   private beams: BeamEffectState[] = [];
   private pickups: PickupState[] = [];
   private supplyCrates: SupplyCrateState[] = [];
+  private hazardZones: HazardZoneState[] = [];
   private tickEvents: SimEvent[] = [];
+  private flowField = new FlowField();
 
   private nextEntityId = 1;
   private spawnTimer = 0;
@@ -169,6 +189,11 @@ export class GameEngine {
   private floodActive = false;
   private floodRemaining = 0;
   private nextFloodAtSec = Infinity;
+  private bossSpawned = false;
+  private bossDefeated = false;
+  private bossStunRewardCooldown = 0;
+  private bossSecondVolleyTimer = 0;
+  private bossSecondVolleyOrigin: { x: number; y: number; ang: number } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
@@ -542,10 +567,16 @@ export class GameEngine {
     this.floodActive = false;
     this.floodRemaining = 0;
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
+    this.bossSpawned = false;
+    this.bossDefeated = false;
+    this.bossStunRewardCooldown = 0;
+    this.bossSecondVolleyTimer = 0;
+    this.bossSecondVolleyOrigin = null;
     this.currentWaveIndex = -1;
     this.eliteSpawnedWaves.clear();
     this.activeBanner = null;
     this.clearBattleEntities();
+    this.flowField.configure(stage);
     this.positionPlayersAtSpawns(stage);
 
     for (const p of this.players.values()) {
@@ -598,6 +629,7 @@ export class GameEngine {
     this.beams = [];
     this.pickups = [];
     this.supplyCrates = [];
+    this.hazardZones = [];
     this.orbitHitCooldowns.clear();
   }
 
@@ -646,15 +678,18 @@ export class GameEngine {
     // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
     this.updatePlayers(stage);
 
-    // 3. Update projectiles, enemy projectiles, puddles, icicles, orbits, beams
+    // 3. Update projectiles, enemy projectiles, hazards, puddles, icicles, orbits, beams
     this.updateProjectiles(stage);
     this.updateEnemyProjectiles(stage);
+    this.updateHazardZones();
     this.updatePuddles();
     this.updateIcicles();
     this.updateOrbitOrbs();
     this.updateBeams();
 
-    // 4. Update enemies (status timers, AI targeting, separation, contact damage)
+    // 4. Update flow field (recomputed only when a player crosses a grid cell!) & enemies
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+    this.flowField.updateTargets(alivePlayers);
     this.updateEnemies(stage);
 
     // 5. Update pickups, supply crates & leveling
@@ -668,8 +703,14 @@ export class GameEngine {
       return;
     }
 
-    // 7. Check stage timer clear
-    if (this.stageElapsed >= stage.durationSec) {
+    // 7. Check stage clear (survive timer OR defeat Boss!)
+    const objective = stage.objective ?? 'survive';
+    const cleared =
+      objective === 'defeat_boss'
+        ? this.bossDefeated
+        : this.stageElapsed >= stage.durationSec;
+
+    if (cleared) {
       this.tickEvents.push({ type: 'stage_clear', stageId: stage.id });
       const nextTarget: CutsceneRuntimeState['targetPhaseAfter'] = stage.nextStageId
         ? 'STAGE_PREP'
@@ -684,11 +725,17 @@ export class GameEngine {
   }
 
   private updateFloodCycle(stage: StageConfig): void {
-    const fc = stage.floodCycle;
-    if (!fc) {
-      this.floodActive = false;
-      this.floodRemaining = 0;
-      return;
+    if (this.bossStunRewardCooldown > 0) {
+      this.bossStunRewardCooldown = Math.max(0, this.bossStunRewardCooldown - SIM_DT);
+    }
+
+    if (this.bossSecondVolleyTimer > 0) {
+      this.bossSecondVolleyTimer -= SIM_DT;
+      if (this.bossSecondVolleyTimer <= 0 && this.bossSecondVolleyOrigin) {
+        const { x, y, ang } = this.bossSecondVolleyOrigin;
+        this.bossSecondVolleyOrigin = null;
+        this.fireBossFanVolley(x, y, ang, 4, 0.22);
+      }
     }
 
     if (this.floodActive) {
@@ -699,6 +746,9 @@ export class GameEngine {
       }
       return;
     }
+
+    const fc = stage.floodCycle;
+    if (!fc) return;
 
     if (this.stageElapsed >= this.nextFloodAtSec) {
       this.floodActive = true;
@@ -718,6 +768,35 @@ export class GameEngine {
   }
 
   private updateWavesAndSpawning(stage: StageConfig): void {
+    // Handle Boss Stage spawn once vanguard countdown finishes!
+    if (stage.objective === 'defeat_boss' && stage.boss) {
+      if (!this.bossSpawned && this.stageElapsed >= stage.boss.spawnAtSec) {
+        this.bossSpawned = true;
+        this.spawnBoss(stage, stage.boss.type);
+        this.activeBanner = {
+          title: `⚠ BOSS 降臨 — ${stage.boss.name}！`,
+          subtitle: `${stage.boss.title}（引導衝撞石牆可造成破防暈眩！）`,
+          ttl: 3.8,
+        };
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
+      }
+
+      if (this.bossSpawned) {
+        // Light support spawns during boss duel so focus stays on reading the Boss!
+        this.spawnTimer -= SIM_DT;
+        if (this.spawnTimer <= 0 && this.enemies.length < 9) {
+          this.spawnTimer = this.players.size > 1 ? 2.6 : 3.5;
+          const supportType: EnemyType = this.rng.next() < 0.65 ? 'aqueduct_wisp' : 'slime';
+          this.spawnEnemy(stage, supportType);
+        }
+        return;
+      }
+    }
+
     let waveIdx = stage.waves.findIndex(
       (w) => this.stageElapsed >= w.startSec && this.stageElapsed < w.endSec,
     );
@@ -834,6 +913,11 @@ export class GameEngine {
       contactDamage: tpl.contactDamage,
       xpValue: tpl.xpValue,
       isElite: tpl.isElite,
+      isBoss: tpl.isBoss,
+      bossPhase: 1,
+      bossAttackKind: 'none',
+      bossPatternIdx: 0,
+      stunTimer: 0,
       facing: 1,
       animPhase: this.rng.next() * 10,
       wetTimer: 0,
@@ -844,13 +928,78 @@ export class GameEngine {
         ? 2.0
         : type === 'dash_wolf'
           ? this.rng.range(1.8, 3.0)
-          : type === 'crystal_mage'
-            ? this.rng.range(1.4, 2.5)
+          : type === 'aqueduct_wisp'
+            ? this.rng.range(1.5, 2.6)
             : 3.4,
       telegraphTimer: 0,
       telegraphMax: 0,
       telegraphTargetX: x,
       telegraphTargetY: y,
+      dashTimer: 0,
+      dashVx: 0,
+      dashVy: 0,
+    });
+  }
+
+  private spawnBoss(stage: StageConfig, type: EnemyType): void {
+    const tpl = ENEMY_TEMPLATES[type];
+    const coopHpScale = this.players.size > 1 ? 1.55 : 1.0;
+    const maxHp = Math.round(tpl.maxHp * coopHpScale);
+
+    // Spawn Boss at the farthest open canal/chamber spot from living players
+    const cx = Math.round(stage.width / 2);
+    const cy = Math.round(stage.height / 2);
+    const padX = stage.wallThickness + 120;
+    const padY = stage.wallThickness + 88;
+    const candidates = [
+      { x: cx, y: padY },
+      { x: cx, y: stage.height - padY },
+      { x: padX, y: cy },
+      { x: stage.width - padX, y: cy },
+    ];
+    let best = candidates[0];
+    let bestMinDist = -1;
+    for (const c of candidates) {
+      let minD = Infinity;
+      for (const p of this.players.values()) {
+        minD = Math.min(minD, Math.hypot(p.x - c.x, p.y - c.y));
+      }
+      if (minD > bestMinDist) {
+        bestMinDist = minD;
+        best = c;
+      }
+    }
+
+    this.enemies.push({
+      id: this.nextEntityId++,
+      type,
+      x: best.x,
+      y: best.y,
+      vx: 0,
+      vy: 0,
+      radius: tpl.radius,
+      hp: maxHp,
+      maxHp,
+      speed: tpl.speed,
+      contactDamage: tpl.contactDamage,
+      xpValue: tpl.xpValue,
+      isElite: true,
+      isBoss: true,
+      bossPhase: 1,
+      bossAttackKind: 'none',
+      bossPatternIdx: 0,
+      stunTimer: 0,
+      facing: 1,
+      animPhase: 0,
+      wetTimer: 0,
+      freezeTimer: 0,
+      slowTimer: 0,
+      hitFlashTicks: 0,
+      attackCooldown: 1.6,
+      telegraphTimer: 0,
+      telegraphMax: 0,
+      telegraphTargetX: best.x,
+      telegraphTargetY: best.y,
       dashTimer: 0,
       dashVx: 0,
       dashVy: 0,
@@ -1323,6 +1472,59 @@ export class GameEngine {
     this.enemyProjectiles = alive;
   }
 
+  private updateHazardZones(): void {
+    const alive: HazardZoneState[] = [];
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+
+    for (const hz of this.hazardZones) {
+      hz.delay -= SIM_DT;
+      if (hz.delay > 0) {
+        alive.push(hz);
+        continue;
+      }
+
+      this.tickEvents.push({
+        type: 'hazard_detonate',
+        x: hz.x,
+        y: hz.y,
+        radius: hz.radius,
+      });
+
+      for (const p of alivePlayers) {
+        if (p.invulnTicks > 0) continue;
+        if (Math.hypot(p.x - hz.x, p.y - hz.y) <= hz.radius + 6) {
+          this.hurtPlayer(p, hz.damage);
+        }
+      }
+    }
+
+    this.hazardZones = alive;
+  }
+
+  private fireBossFanVolley(
+    x: number,
+    y: number,
+    centerAngle: number,
+    count: number,
+    stepAngle: number,
+  ): void {
+    const orbSpeed = 114;
+    for (let i = 0; i < count; i++) {
+      const ang = centerAngle + (i - (count - 1) / 2) * stepAngle;
+      this.enemyProjectiles.push({
+        id: this.nextEntityId++,
+        x,
+        y,
+        vx: Math.cos(ang) * orbSpeed,
+        vy: Math.sin(ang) * orbSpeed,
+        radius: 5,
+        damage: 11,
+        ttl: 3.2,
+        variant: 'wisp',
+      });
+    }
+  }
+
   private updatePuddles(): void {
     const alive: PuddleState[] = [];
     for (const pd of this.puddles) {
@@ -1451,6 +1653,12 @@ export class GameEngine {
     let isShatter = false;
     let isFreeze = false;
 
+    // Bonus guard-break damage when Boss is stunned after slamming into a stone wall!
+    if (enemy.stunTimer > 0) {
+      finalDamage = Math.round(finalDamage * 1.35);
+      isCrit = true;
+    }
+
     if (element === 'water') {
       enemy.wetTimer = Math.max(enemy.wetTimer, 4.2);
       enemy.slowTimer = Math.max(enemy.slowTimer, 0.9);
@@ -1467,9 +1675,11 @@ export class GameEngine {
 
         if (enemy.freezeTimer <= 0) {
           isFreeze = true;
-          const dur = enemy.isElite
-            ? Math.min(0.85, (freezeDuration || 1.6) * 0.45)
-            : freezeDuration || 1.8;
+          const dur = enemy.isBoss
+            ? 0.55
+            : enemy.isElite
+              ? Math.min(0.85, (freezeDuration || 1.6) * 0.45)
+              : freezeDuration || 1.8;
           enemy.freezeTimer = Math.max(enemy.freezeTimer, dur);
           this.tickEvents.push({ type: 'freeze', x: enemy.x, y: enemy.y });
         }
@@ -1527,6 +1737,19 @@ export class GameEngine {
       y: enemy.y,
       isElite: enemy.isElite,
     });
+
+    if (enemy.isBoss) {
+      this.bossDefeated = true;
+      this.hazardZones = [];
+      this.enemyProjectiles = [];
+      // Boss clear bounty for all living players
+      for (const p of this.players.values()) {
+        p.sp += 1;
+        p.ap += 1;
+        this.grantXp(p, enemy.xpValue);
+      }
+      return;
+    }
 
     if (enemy.isElite) {
       // Elite drops 4 rich mana gems + guaranteed healing herb
@@ -1615,13 +1838,43 @@ export class GameEngine {
         }
       }
 
-      if (e.freezeTimer > 0) {
-        e.freezeTimer = Math.max(0, e.freezeTimer - SIM_DT);
+      if (e.stunTimer > 0) {
+        e.stunTimer = Math.max(0, e.stunTimer - SIM_DT);
         e.telegraphTimer = 0;
         e.dashTimer = 0;
         e.vx = 0;
         e.vy = 0;
         continue;
+      }
+
+      if (e.freezeTimer > 0) {
+        e.freezeTimer = Math.max(0, e.freezeTimer - SIM_DT);
+        if (!e.isBoss) {
+          e.telegraphTimer = 0;
+          e.dashTimer = 0;
+        }
+        e.vx = 0;
+        e.vy = 0;
+        continue;
+      }
+
+      // Boss Phase 2 enrage trigger at 50% HP: shatters water gates for 10s + summons 2 wisps!
+      if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.5) {
+        e.bossPhase = 2;
+        this.floodActive = true;
+        this.floodRemaining = Math.max(this.floodRemaining, 10);
+        this.spawnEnemy(stage, 'aqueduct_wisp');
+        this.spawnEnemy(stage, 'aqueduct_wisp');
+        this.activeBanner = {
+          title: '⚡ 古代水道巨獸狂暴！震裂古老水閘！',
+          subtitle: '攻擊加速並引發 10 秒全圖漲潮 — 把握機會全力反擊！',
+          ttl: 3.4,
+        };
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
       }
 
       e.animPhase += SIM_DT * (e.type === 'mana_bird' || e.type === 'dash_wolf' ? 8 : 5);
@@ -1638,27 +1891,90 @@ export class GameEngine {
       }
 
       if (e.dashTimer > 0) {
-        // Active wolf dash lunge along locked vector!
+        // Active wolf lunge OR Boss wall-breaking charge!
         e.dashTimer = Math.max(0, e.dashTimer - SIM_DT);
         e.vx = e.dashVx;
         e.vy = e.dashVy;
         e.x += e.vx * SIM_DT;
         e.y += e.vy * SIM_DT;
+
+        if (e.isBoss) {
+          const hitWall = this.resolveActorCollisions(e, e.radius, stage, false, false);
+          if (hitWall) {
+            // Skillful counterplay: Boss slammed into a stone wall -> Stun + Guard Break + Local Surge + Earned Supply!
+            e.dashTimer = 0;
+            e.bossAttackKind = 'none';
+            e.stunTimer = 1.6;
+            e.attackCooldown = e.bossPhase === 2 ? 1.4 : 1.9;
+            this.floodActive = true;
+            this.floodRemaining = Math.max(this.floodRemaining, 6);
+            this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
+            this.activeBanner = {
+              title: '★ 巨獸撞牆破防！暈眩 1.6 秒！',
+              subtitle: '承受 +35% 破防傷害並震出水流！',
+              ttl: 2.2,
+            };
+            if (this.bossStunRewardCooldown <= 0 && this.supplyCrates.length < 1) {
+              this.bossStunRewardCooldown = 22;
+              this.spawnSupplyCrateNear(stage, e.x, e.y);
+            }
+          }
+          // Skip default collision at bottom of loop since Boss already resolved above
+          for (const p of alivePlayers) {
+            if (p.invulnTicks > 0) continue;
+            if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + 7) {
+              this.hurtPlayer(p, e.contactDamage + 4);
+            }
+          }
+          continue;
+        }
       } else if (e.telegraphTimer > 0) {
-        // Pausing during clear red telegraph before executing dash or orb shot
+        // Pausing during clear red/spectral telegraph before executing attack
         e.telegraphTimer = Math.max(0, e.telegraphTimer - SIM_DT);
         e.vx = 0;
         e.vy = 0;
         if (e.telegraphTimer <= 0) {
           const ang = Math.atan2(e.telegraphTargetY - e.y, e.telegraphTargetX - e.x);
-          if (e.type === 'dash_wolf') {
+          if (e.isBoss) {
+            if (e.bossAttackKind === 'fan_barrage') {
+              this.fireBossFanVolley(e.x, e.y, ang, 5, 0.21);
+              if (e.bossPhase === 2) {
+                this.bossSecondVolleyTimer = 0.38;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.11 };
+              }
+            } else if (e.bossAttackKind === 'slam_ring') {
+              const pad = stage.wallThickness + 28;
+              const ringCount = e.bossPhase === 2 ? 4 : 3;
+              for (let r = 0; r < ringCount; r++) {
+                const leadX = target ? target.x + target.vx * (0.28 * r) : e.telegraphTargetX;
+                const leadY = target ? target.y + target.vy * (0.28 * r) : e.telegraphTargetY;
+                const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-18, 18)));
+                const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-18, 18)));
+                this.hazardZones.push({
+                  id: this.nextEntityId++,
+                  x: hx,
+                  y: hy,
+                  radius: 42,
+                  damage: 14,
+                  delay: 0.76 + r * 0.22,
+                  maxDelay: 0.76 + r * 0.22,
+                });
+              }
+            } else if (e.bossAttackKind === 'charge') {
+              const chargeSpd = e.bossPhase === 2 ? 268 : 242;
+              e.dashTimer = 0.70;
+              e.dashVx = Math.cos(ang) * chargeSpd;
+              e.dashVy = Math.sin(ang) * chargeSpd;
+              e.facing = e.dashVx >= 0 ? 1 : -1;
+            }
+            e.bossAttackKind = 'none';
+          } else if (e.type === 'dash_wolf') {
             const dashSpd = 188;
             e.dashTimer = 0.42;
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
             e.facing = e.dashVx >= 0 ? 1 : -1;
-          } else if (e.type === 'crystal_mage') {
-            // Ranged Crystal Mage fires a bright violet crystal bolt (blocked by ruin walls!)
+          } else if (e.type === 'aqueduct_wisp') {
             const orbSpeed = 104;
             this.enemyProjectiles.push({
               id: this.nextEntityId++,
@@ -1669,10 +1985,10 @@ export class GameEngine {
               radius: 4.5,
               damage: 10,
               ttl: 3.0,
-              variant: 'crystal',
+              variant: 'wisp',
             });
           } else {
-            // Elite Golem fires glowing dodgeable crimson rune orb after red telegraph!
+            // Elite Golem crimson rune orb
             const orbSpeed = 110;
             this.enemyProjectiles.push({
               id: this.nextEntityId++,
@@ -1693,12 +2009,12 @@ export class GameEngine {
         const dist = Math.max(0.001, Math.hypot(dx, dy));
         const speedMult = e.slowTimer > 0 ? 0.62 : 1.0;
 
-        if (e.type === 'crystal_mage') {
-          // Hold comfortable medium range (140..190px) to zone players across rooms!
-          if (dist > 175) {
+        if (e.type === 'aqueduct_wisp') {
+          // Ethereal spirit drifts through walls and zones at medium distance!
+          if (dist > 155) {
             e.vx = (dx / dist) * e.speed * speedMult;
             e.vy = (dy / dist) * e.speed * speedMult;
-          } else if (dist < 110) {
+          } else if (dist < 92) {
             e.vx = -(dx / dist) * e.speed * 0.65 * speedMult;
             e.vy = -(dy / dist) * e.speed * 0.65 * speedMult;
           } else {
@@ -1710,23 +2026,48 @@ export class GameEngine {
           e.facing = dx >= 0 ? 1 : -1;
 
           e.attackCooldown -= SIM_DT;
-          if (e.attackCooldown <= 0 && dist <= 240) {
-            e.attackCooldown = 3.1;
+          if (e.attackCooldown <= 0 && dist <= 235) {
+            e.attackCooldown = 3.2;
             e.telegraphTimer = 0.6;
             e.telegraphMax = 0.6;
             e.telegraphTargetX = target.x;
             e.telegraphTargetY = target.y;
           }
         } else {
-          e.vx = (dx / dist) * e.speed * speedMult;
-          e.vy = (dy / dist) * e.speed * speedMult;
+          // Ground enemies (including Boss!) use Flow Field so they NEVER stall on stone walls!
+          const moveDir =
+            e.type === 'mana_bird'
+              ? { dx: dx / dist, dy: dy / dist }
+              : this.flowField.sampleDirection(e.x, e.y, target.x, target.y);
+
+          const phaseSpeedBoost = e.isBoss && e.bossPhase === 2 ? 1.18 : 1.0;
+          e.vx = moveDir.dx * e.speed * speedMult * phaseSpeedBoost;
+          e.vy = moveDir.dy * e.speed * speedMult * phaseSpeedBoost;
           e.x += e.vx * SIM_DT;
           e.y += e.vy * SIM_DT;
           if (Math.abs(e.vx) > 1) {
             e.facing = e.vx >= 0 ? 1 : -1;
           }
 
-          if (e.type === 'dash_wolf') {
+          if (e.isBoss) {
+            e.attackCooldown -= SIM_DT;
+            if (e.attackCooldown <= 0 && dist <= 340) {
+              const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge'> = [
+                'fan_barrage',
+                'slam_ring',
+                'charge',
+              ];
+              const pick = patterns[e.bossPatternIdx % patterns.length];
+              e.bossPatternIdx += 1;
+              e.bossAttackKind = pick;
+              e.attackCooldown = e.bossPhase === 2 ? 2.15 : 2.85;
+              const telegraphDur = pick === 'charge' ? 0.72 : pick === 'slam_ring' ? 0.50 : 0.65;
+              e.telegraphTimer = telegraphDur;
+              e.telegraphMax = telegraphDur;
+              e.telegraphTargetX = target.x;
+              e.telegraphTargetY = target.y;
+            }
+          } else if (e.type === 'dash_wolf') {
             e.attackCooldown -= SIM_DT;
             if (e.attackCooldown <= 0 && dist <= 195 && dist >= 55) {
               e.attackCooldown = 3.5;
@@ -1777,15 +2118,25 @@ export class GameEngine {
           const push = (minDist - d) * 0.35;
           const nx = dx / d;
           const ny = dy / d;
-          e.x -= nx * push;
-          e.y -= ny * push;
-          other.x += nx * push;
-          other.y += ny * push;
+          if (!e.isBoss) {
+            e.x -= nx * push;
+            e.y -= ny * push;
+          }
+          if (!other.isBoss) {
+            other.x += nx * push;
+            other.y += ny * push;
+          }
         }
       }
 
-      // Flying mana birds glide straight over the fountain & crates to break static camping!
-      this.resolveActorCollisions(e, e.radius, stage, e.type === 'mana_bird');
+      // Aqueduct wisps phase slowly through internal stone walls; mana birds fly over fountain/crates
+      this.resolveActorCollisions(
+        e,
+        e.radius,
+        stage,
+        e.type === 'mana_bird',
+        e.type === 'aqueduct_wisp',
+      );
 
       // Contact damage against alive players
       for (const p of alivePlayers) {
@@ -1893,48 +2244,82 @@ export class GameEngine {
     this.pickups = remaining;
   }
 
+  private spawnSupplyCrateNear(stage: StageConfig, originX: number, originY: number): void {
+    const pad = stage.wallThickness + 44;
+    let sx = Math.max(pad, Math.min(stage.width - pad, originX + 36));
+    let sy = Math.max(pad, Math.min(stage.height - pad, originY + 36));
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const ang = (attempt / 10) * Math.PI * 2;
+      const cx = Math.max(pad, Math.min(stage.width - pad, originX + Math.cos(ang) * 56));
+      const cy = Math.max(pad, Math.min(stage.height - pad, originY + Math.sin(ang) * 56));
+      let ok = true;
+      for (const obs of stage.obstacles) {
+        const minR = (obs.r ?? Math.max(obs.w ?? 30, obs.h ?? 30) * 0.55) + 20;
+        if (Math.hypot(cx - obs.x, cy - obs.y) < minR) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        sx = cx;
+        sy = cy;
+        break;
+      }
+    }
+    this.supplyCrates.push({
+      id: this.nextEntityId++,
+      x: sx,
+      y: sy,
+      ttl: 16,
+      maxTtl: 16,
+    });
+    this.tickEvents.push({ type: 'supply_spawn', x: sx, y: sy });
+  }
+
   private updateSupplyCrates(stage: StageConfig): void {
     const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
 
-    this.supplySpawnTimer -= SIM_DT;
-    if (this.supplySpawnTimer <= 0 && this.supplyCrates.length < 2) {
-      this.supplySpawnTimer = 26;
-      const pad = stage.wallThickness + 44;
-      let sx = stage.width / 2;
-      let sy = stage.height / 2;
-      for (let attempt = 0; attempt < 16; attempt++) {
-        const cx = this.rng.range(pad, stage.width - pad);
-        const cy = this.rng.range(pad, stage.height - pad);
-        let ok = true;
-        for (const obs of stage.obstacles) {
-          const minR = (obs.r ?? Math.max(obs.w ?? 30, obs.h ?? 30) * 0.6) + 26;
-          if (Math.hypot(cx - obs.x, cy - obs.y) < minR) {
-            ok = false;
-            break;
-          }
-        }
-        if (ok) {
-          for (const p of alivePlayers) {
-            if (Math.hypot(cx - p.x, cy - p.y) < 145) {
+    if (stage.allowTimedSupplyCrates !== false) {
+      this.supplySpawnTimer -= SIM_DT;
+      if (this.supplySpawnTimer <= 0 && this.supplyCrates.length < 2) {
+        this.supplySpawnTimer = 26;
+        const pad = stage.wallThickness + 44;
+        let sx = stage.width / 2;
+        let sy = stage.height / 2;
+        for (let attempt = 0; attempt < 16; attempt++) {
+          const cx = this.rng.range(pad, stage.width - pad);
+          const cy = this.rng.range(pad, stage.height - pad);
+          let ok = true;
+          for (const obs of stage.obstacles) {
+            const minR = (obs.r ?? Math.max(obs.w ?? 30, obs.h ?? 30) * 0.6) + 26;
+            if (Math.hypot(cx - obs.x, cy - obs.y) < minR) {
               ok = false;
               break;
             }
           }
+          if (ok) {
+            for (const p of alivePlayers) {
+              if (Math.hypot(cx - p.x, cy - p.y) < 145) {
+                ok = false;
+                break;
+              }
+            }
+          }
+          if (ok) {
+            sx = cx;
+            sy = cy;
+            break;
+          }
         }
-        if (ok) {
-          sx = cx;
-          sy = cy;
-          break;
-        }
+        this.supplyCrates.push({
+          id: this.nextEntityId++,
+          x: sx,
+          y: sy,
+          ttl: 18,
+          maxTtl: 18,
+        });
+        this.tickEvents.push({ type: 'supply_spawn', x: sx, y: sy });
       }
-      this.supplyCrates.push({
-        id: this.nextEntityId++,
-        x: sx,
-        y: sy,
-        ttl: 18,
-        maxTtl: 18,
-      });
-      this.tickEvents.push({ type: 'supply_spawn', x: sx, y: sy });
     }
 
     const remaining: SupplyCrateState[] = [];
@@ -2037,22 +2422,39 @@ export class GameEngine {
     radius: number,
     stage: StageConfig,
     isFlying = false,
-  ): void {
+    isEthereal = false,
+  ): boolean {
     const minX = stage.wallThickness + radius;
     const maxX = stage.width - stage.wallThickness - radius;
     const minY = stage.wallThickness + radius;
     const maxY = stage.height - stage.wallThickness - radius;
 
-    actor.x = Math.max(minX, Math.min(maxX, actor.x));
-    actor.y = Math.max(minY, Math.min(maxY, actor.y));
-
-    for (const obs of stage.obstacles) {
-      if (isFlying && (obs.kind === 'fountain' || obs.kind === 'crate')) continue;
-      this.pushOutOfObstacle(actor, radius, obs);
+    let hitWall = false;
+    if (actor.x < minX || actor.x > maxX || actor.y < minY || actor.y > maxY) {
+      hitWall = true;
     }
 
     actor.x = Math.max(minX, Math.min(maxX, actor.x));
     actor.y = Math.max(minY, Math.min(maxY, actor.y));
+
+    if (!isEthereal) {
+      for (const obs of stage.obstacles) {
+        if (isFlying && (obs.kind === 'fountain' || obs.kind === 'crate')) continue;
+        const bx = actor.x;
+        const by = actor.y;
+        this.pushOutOfObstacle(actor, radius, obs);
+        if (
+          (obs.kind === 'ruin_wall' || obs.kind === 'pillar') &&
+          (Math.abs(actor.x - bx) > 0.25 || Math.abs(actor.y - by) > 0.25)
+        ) {
+          hitWall = true;
+        }
+      }
+    }
+
+    actor.x = Math.max(minX, Math.min(maxX, actor.x));
+    actor.y = Math.max(minY, Math.min(maxY, actor.y));
+    return hitWall;
   }
 
   private pushOutOfObstacle(
@@ -2125,6 +2527,7 @@ export class GameEngine {
 
   public getSnapshot(): RoomSnapshot {
     const stage = this.getStage();
+    const activeBoss = this.enemies.find((e) => e.isBoss && e.hp > 0);
     return {
       tick: this.tick,
       mode: this.mode,
@@ -2132,6 +2535,13 @@ export class GameEngine {
       stageId: this.stageId,
       stageElapsed: this.stageElapsed,
       stageDuration: stage.durationSec,
+      objective: stage.objective ?? 'survive',
+      bossActive: Boolean(activeBoss),
+      bossName: activeBoss && stage.boss ? stage.boss.name : null,
+      bossTitle: activeBoss && stage.boss ? stage.boss.title : null,
+      bossPhase: activeBoss ? activeBoss.bossPhase : 1,
+      bossHp: activeBoss ? Math.max(0, activeBoss.hp) : 0,
+      bossMaxHp: activeBoss ? activeBoss.maxHp : 0,
       floodActive: this.floodActive,
       floodRemaining: this.floodRemaining,
       storyEnabled: this.storyEnabled,
@@ -2158,6 +2568,7 @@ export class GameEngine {
       beams: this.beams.map((b) => ({ ...b })),
       pickups: this.pickups.map((pk) => ({ ...pk })),
       supplyCrates: this.supplyCrates.map((sc) => ({ ...sc })),
+      hazardZones: this.hazardZones.map((hz) => ({ ...hz })),
       events: [...this.tickEvents],
       activeBanner: this.activeBanner ? { ...this.activeBanner } : null,
       activeHint: this.phase === 'PLAYING' ? this.getActiveHint(stage) : null,

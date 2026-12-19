@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './rng.js';
+export * from './flowField.js';
 export * from './transport.js';
 export * from './engine.js';
 export * from './config/characters.js';

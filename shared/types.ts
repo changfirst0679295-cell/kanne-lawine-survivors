@@ -38,8 +38,9 @@ export type EnemyType =
   | 'wood_golem'
   | 'mana_bird'
   | 'dash_wolf'
-  | 'crystal_mage'
-  | 'elite_golem';
+  | 'aqueduct_wisp'
+  | 'elite_golem'
+  | 'boss_aqueduct';
 
 export type PortraitMood = 'neutral' | 'angry' | 'flustered' | 'smile';
 
@@ -147,11 +148,21 @@ export interface FloodCycleDef {
   durationSec: number;
 }
 
+export interface StageBossDef {
+  type: EnemyType;
+  name: string;
+  title: string;
+  spawnAtSec: number;
+}
+
 export interface StageConfig {
   id: string;
   index: number;
   name: string;
   subtitle: string;
+  objective?: 'survive' | 'defeat_boss';
+  boss?: StageBossDef;
+  allowTimedSupplyCrates?: boolean;
   theme:
     | 'courtyard_day'
     | 'courtyard_dusk'
@@ -259,6 +270,11 @@ export interface EnemyState {
   contactDamage: number;
   xpValue: number;
   isElite: boolean;
+  isBoss: boolean;
+  bossPhase: 1 | 2;
+  bossAttackKind: 'none' | 'fan_barrage' | 'slam_ring' | 'charge';
+  bossPatternIdx: number;
+  stunTimer: number;
   facing: -1 | 1;
   animPhase: number;
   wetTimer: number;    // seconds remaining of Wet status
@@ -300,7 +316,7 @@ export interface EnemyProjectileState {
   radius: number;
   damage: number;
   ttl: number;
-  variant: 'crimson' | 'crystal';
+  variant: 'crimson' | 'wisp';
 }
 
 export interface PuddleState {
@@ -361,6 +377,16 @@ export interface SupplyCrateState {
   maxTtl: number;
 }
 
+export interface HazardZoneState {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  damage: number;
+  delay: number;
+  maxDelay: number;
+}
+
 export interface CutsceneRuntimeState {
   scriptId: string;
   nodeId: string;
@@ -396,6 +422,8 @@ export type SimEvent =
   | { type: 'pickup'; playerId: string; kind: PickupState['kind']; value: number; x: number; y: number }
   | { type: 'supply_spawn'; x: number; y: number }
   | { type: 'supply_collect'; playerId: string; x: number; y: number }
+  | { type: 'hazard_detonate'; x: number; y: number; radius: number }
+  | { type: 'boss_stun'; x: number; y: number }
   | { type: 'wave_banner'; title: string; subtitle: string }
   | { type: 'stage_clear'; stageId: string };
 
@@ -406,6 +434,13 @@ export interface RoomSnapshot {
   stageId: string;
   stageElapsed: number;
   stageDuration: number;
+  objective: 'survive' | 'defeat_boss';
+  bossActive: boolean;
+  bossName: string | null;
+  bossTitle: string | null;
+  bossPhase: 1 | 2;
+  bossHp: number;
+  bossMaxHp: number;
   floodActive: boolean;
   floodRemaining: number;
   storyEnabled: boolean;
@@ -420,6 +455,7 @@ export interface RoomSnapshot {
   beams: BeamEffectState[];
   pickups: PickupState[];
   supplyCrates: SupplyCrateState[];
+  hazardZones: HazardZoneState[];
   events: SimEvent[];
   activeBanner: { title: string; subtitle: string; ttl: number } | null;
   activeHint: string | null;

@@ -56,7 +56,7 @@ const CREEK_WOODS_OBSTACLES: StageConfig['obstacles'] = [
   { id: 'boulder_s', kind: 'boulder', shape: 'circle', x: 635, y: 585, r: 15 },
 ];
 
-// Stage 4: Ancient Subterranean Aqueduct Ruins (1120x720) — 4 stone chambers, cross-shaped canals & magic braziers
+// Stage 4: Ancient Subterranean Aqueduct Ruins (1120x720) — Tightened water channel, 4 chambers & Graduation Boss!
 const AQUEDUCT_RIVERS: RiverPathDef[] = [
   {
     id: 'aqueduct_horizontal',
@@ -64,11 +64,11 @@ const AQUEDUCT_RIVERS: RiverPathDef[] = [
       { x: 36, y: 360 },
       { x: 1084, y: 360 },
     ],
-    halfWidth: 21,
-    buffMargin: 34,
+    halfWidth: 20,
+    buffMargin: 4, // Must step into the risky narrow stone canal to claim water buff!
     bridges: [
-      { x: 280, y: 360, angle: Math.PI / 2, length: 58, width: 32 },
-      { x: 840, y: 360, angle: Math.PI / 2, length: 58, width: 32 },
+      { x: 280, y: 360, angle: Math.PI / 2, length: 56, width: 32 },
+      { x: 840, y: 360, angle: Math.PI / 2, length: 56, width: 32 },
     ],
   },
   {
@@ -77,11 +77,11 @@ const AQUEDUCT_RIVERS: RiverPathDef[] = [
       { x: 560, y: 36 },
       { x: 560, y: 684 },
     ],
-    halfWidth: 21,
-    buffMargin: 34,
+    halfWidth: 20,
+    buffMargin: 4,
     bridges: [
-      { x: 560, y: 175, angle: 0, length: 58, width: 32 },
-      { x: 560, y: 545, angle: 0, length: 58, width: 32 },
+      { x: 560, y: 175, angle: 0, length: 56, width: 32 },
+      { x: 560, y: 545, angle: 0, length: 56, width: 32 },
     ],
   },
 ];
@@ -275,9 +275,17 @@ export const STAGES: Record<string, StageConfig> = {
     id: 'stage_4_aqueduct',
     index: 4,
     name: '畢業考核・古老地下水道',
-    subtitle: '第 4 關（石室遺跡）— 十字水渠、結晶法師與水閘漲潮',
+    subtitle: '第 4 關（BOSS 關）— 清完前哨後擊倒古代水道巨獸！',
+    objective: 'defeat_boss',
+    allowTimedSupplyCrates: false,
+    boss: {
+      type: 'boss_aqueduct',
+      name: '古代水道巨獸',
+      title: '水閘守護者・畢業考核 BOSS',
+      spawnAtSec: 30,
+    },
     theme: 'aqueduct_ruins',
-    durationSec: 120,
+    durationSec: 30,
     width: 1120,
     height: 720,
     wallThickness: 36,
@@ -288,48 +296,24 @@ export const STAGES: Record<string, StageConfig> = {
     obstacles: AQUEDUCT_OBSTACLES,
     waterZones: [],
     riverPaths: AQUEDUCT_RIVERS,
-    floodCycle: {
-      firstAtSec: 22,
-      intervalSec: 34,
-      durationSec: 10,
-    },
+    // No free timed flood in Stage 4 — water surge is only earned by breaking Boss guard or pushing Phase 2!
     waves: [
       {
         startSec: 0,
-        endSec: 38,
-        spawnInterval: 0.78,
-        maxEnemies: 50,
-        weights: { wood_golem: 4, dash_wolf: 4, crystal_mage: 4 },
-        bannerTitle: '畢業考核 WAVE 1 — 遺跡結晶法師現身！',
-        bannerSubtitle: '利用石牆轉角擋下紫晶魔彈，善用門道集中收割',
-      },
-      {
-        startSec: 38,
-        endSec: 82,
-        spawnInterval: 0.56,
-        maxEnemies: 68,
-        weights: { wood_golem: 4, mana_bird: 4, dash_wolf: 5, crystal_mage: 5 },
-        bannerTitle: 'WAVE 2 — 四室包夾與水閘漲潮',
-        bannerSubtitle: '趁水閘漲潮 10 秒全圖滿水反攻魔物潮！',
-        spawnEliteAtSec: 46,
-      },
-      {
-        startSec: 82,
-        endSec: 120,
-        spawnInterval: 0.44,
-        maxEnemies: 84,
-        weights: { wood_golem: 4, mana_bird: 5, dash_wolf: 6, crystal_mage: 6 },
-        bannerTitle: 'FINAL WAVE — 畢業考核最終試煉！',
-        bannerSubtitle: '撐過最後 38 秒即可通過魔法學校畢業考核！',
-        spawnEliteAtSec: 88,
+        endSec: 30,
+        spawnInterval: 0.88,
+        maxEnemies: 32,
+        weights: { wood_golem: 4, dash_wolf: 4, aqueduct_wisp: 5 },
+        bannerTitle: '畢業考核前哨戰 — 30 秒後 BOSS 降臨！',
+        bannerSubtitle: '水道幽靈會緩慢穿牆！地面魔物會繞牆包抄，小心站位',
       },
     ],
     introCutsceneId: 'intro_aqueduct',
     clearCutsceneId: 'clear_aqueduct',
     nextStageId: null,
     tutorialHints: [
-      { startSec: 0, endSec: 18, text: '【新地圖】四室石牆可擋住結晶法師的紫晶魔彈，門道最適合貫穿與水窪封路！' },
-      { startSec: 18, endSec: 36, text: '【新機關】古老水閘每隔一段時間會漲潮 10 秒：全遺跡滿水，水×冰威力全面解放！' },
+      { startSec: 0, endSec: 15, text: '【BOSS 關】30 秒前哨戰後「古代水道巨獸」降臨！必須擊倒 BOSS 才算畢業過關！' },
+      { startSec: 15, endSec: 30, text: '【破防技巧】引誘 BOSS 直線衝撞石牆會令其暈眩 1.6 秒、承受 +35% 傷害並震出補給與水流！' },
     ],
   },
 };
