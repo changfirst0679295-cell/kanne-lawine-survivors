@@ -1917,31 +1917,48 @@ export class GameCanvas {
       ctx.fillRect(fx + 2, fy + 3, 1, 2);
     }
 
-    // Mini HP bar on Boss, Frost Cores, elites & damaged tougher enemies
-    if (enemy.isBoss || isFrostCore || enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
-      const bw = enemy.isBoss ? 34 : isFrostCore ? 24 : enemy.isElite ? 26 : 14;
+    // Discrete crystal hit-pip bar on Frost Cores (6 crisp segments in solo, 9 in co-op!)
+    if (isFrostCore) {
+      const totalPips = Math.max(1, Math.round(enemy.maxHp));
+      const remPips = Math.max(0, Math.ceil(enemy.hp));
+      const pipW = totalPips <= 6 ? 4 : 3;
+      const gap = 1;
+      const totalW = totalPips * pipW + (totalPips - 1) * gap;
+      const startX = Math.round(ex - totalW / 2);
+      const barY = Math.round(ey - img.height + enemy.radius - 7 + floatBob);
+      ctx.fillStyle = '#0e1628';
+      ctx.fillRect(startX - 1, barY - 1, totalW + 2, 5);
+      for (let k = 0; k < totalPips; k++) {
+        const px = startX + k * (pipW + gap);
+        ctx.fillStyle = k < remPips ? '#7cf6ff' : '#25334d';
+        ctx.fillRect(px, barY, pipW, 3);
+        if (k < remPips) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px, barY, pipW, 1);
+        }
+      }
+    } else if (enemy.isBoss || enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
+      const bw = enemy.isBoss ? 34 : enemy.isElite ? 26 : 14;
       const ratio = Math.max(0, enemy.hp / enemy.maxHp);
       const barY = Math.round(
-        ey - img.height + enemy.radius - (enemy.isBoss ? 7 : isFrostCore ? 6 : 4) + floatBob,
+        ey - img.height + enemy.radius - (enemy.isBoss ? 7 : 4) + floatBob,
       );
       ctx.fillStyle = '#141320';
-      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, enemy.isBoss || isFrostCore ? 4 : 3);
+      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, enemy.isBoss ? 4 : 3);
       ctx.fillStyle = enemy.isBoss
         ? enemy.bossPhase >= 3
           ? '#d94dff'
           : enemy.bossPhase === 2
             ? '#ff3b5c'
             : '#ff704d'
-        : isFrostCore
-          ? '#6cf2ff'
-          : enemy.isElite
-            ? '#ff5768'
-            : '#ffb84d';
+        : enemy.isElite
+          ? '#ff5768'
+          : '#ffb84d';
       ctx.fillRect(
         ex - bw / 2,
         barY + 1,
         Math.max(1, Math.round(bw * ratio)),
-        enemy.isBoss || isFrostCore ? 2 : 1,
+        enemy.isBoss ? 2 : 1,
       );
     }
   }

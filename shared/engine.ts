@@ -156,7 +156,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   frost_core: {
     radius: 13,
-    maxHp: 450,
+    maxHp: 6,
     speed: 0,
     contactDamage: 0,
     xpValue: 0,
@@ -293,6 +293,7 @@ export class GameEngine {
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
   private orbitAngle = 0;
   private orbitHitCooldowns = new Map<string, number>();
+  private frostCoreHitCooldowns = new Map<number, number>();
 
   constructor(options: GameEngineOptions) {
     this.mode = options.mode;
@@ -736,6 +737,7 @@ export class GameEngine {
     this.hazardZones = [];
     this.acidPools = [];
     this.orbitHitCooldowns.clear();
+    this.frostCoreHitCooldowns.clear();
   }
 
   private positionPlayersAtSpawns(stage: StageConfig): void {
@@ -1289,8 +1291,7 @@ export class GameEngine {
 
   private spawnFrostCores(stage: StageConfig, bossX: number, bossY: number): void {
     const tpl = ENEMY_TEMPLATES.frost_core;
-    const coopScale = this.players.size > 1 ? 1.45 : 1.0;
-    const maxHp = Math.round(tpl.maxHp * coopScale);
+    const maxHp = this.players.size > 1 ? Math.round(tpl.maxHp * 1.5) : tpl.maxHp;
     const pad = stage.wallThickness + 95;
     // Place 2 destructible Frost Cores at distinct open quadrants around the Boss
     const spots = [
@@ -1543,8 +1544,9 @@ export class GameEngine {
         if (targets.length === 0) return false;
         for (let i = 0; i < shotCount; i++) {
           const target = targets[i % targets.length];
+          const targetingCore = target.type === 'frost_core';
           const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
-          const spread = shotCount > 1 ? (i - (shotCount - 1) / 2) * 0.13 : 0;
+          const spread = !targetingCore && shotCount > 1 ? (i - (shotCount - 1) / 2) * 0.13 : 0;
           const angle = baseAngle + spread;
           this.projectiles.push({
             id: this.nextEntityId++,
@@ -1560,6 +1562,7 @@ export class GameEngine {
             pierceLeft: lv.pierce + bonusPierce,
             hitEnemyIds: [],
             ttl: 1.5,
+            targetCoreId: targetingCore ? target.id : undefined,
           });
         }
         this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
@@ -1597,8 +1600,9 @@ export class GameEngine {
         if (targets.length === 0) return false;
         for (let i = 0; i < lv.count; i++) {
           const target = targets[i % targets.length];
+          const targetingCore = target.type === 'frost_core';
           const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
-          const spread = lv.count > 1 ? (i - (lv.count - 1) / 2) * 0.12 : 0;
+          const spread = !targetingCore && lv.count > 1 ? (i - (lv.count - 1) / 2) * 0.12 : 0;
           const angle = baseAngle + spread;
           this.projectiles.push({
             id: this.nextEntityId++,
@@ -1614,6 +1618,7 @@ export class GameEngine {
             pierceLeft: lv.pierce,
             hitEnemyIds: [],
             ttl: 1.4,
+            targetCoreId: targetingCore ? target.id : undefined,
           });
         }
         this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
@@ -1733,19 +1738,22 @@ export class GameEngine {
 
         if (Math.hypot(enemy.x - proj.x, enemy.y - proj.y) <= enemy.radius + proj.radius) {
           proj.hitEnemyIds.push(enemy.id);
-          proj.pierceLeft -= 1;
+          // Shots locked onto a Frost Core pass cleanly past body-blocking mobs until hitting the core!
+          if (!proj.targetCoreId || enemy.id === proj.targetCoreId) {
+            proj.pierceLeft -= 1;
+          }
 
           if (owner) {
             this.damageEnemy(enemy, owner, proj.damage, proj.element, proj.element === 'ice' ? 1.8 : 0);
 
-            // Water Bolt splash wets & splashes damage onto nearby foes
+            // Water Bolt splash wets & splashes damage onto nearby foes (never raw-damages fragile Frost Cores!)
             if (proj.skillId === 'water_bolt') {
               const slot = owner.skills.find((s) => s.id === 'water_bolt');
               const lv = SKILLS.water_bolt.levels[(slot?.level ?? 1) - 1];
               const splashRadius = lv.radius * this.getPlayerAreaMult(owner, 'water');
               const splashDmg = Math.max(4, Math.round(proj.damage * 0.45));
               for (const near of this.enemies) {
-                if (near.id !== enemy.id && near.hp > 0) {
+                if (near.id !== enemy.id && near.hp > 0 && near.type !== 'frost_core') {
                   if (Math.hypot(near.x - enemy.x, near.y - enemy.y) <= splashRadius) {
                     near.wetTimer = Math.max(near.wetTimer, 4.2);
                     near.slowTimer = Math.max(near.slowTimer, 1.1);
@@ -2105,6 +2113,30 @@ export class GameEngine {
     if (enemy.hp <= 0) return;
     if (enemy.phaseInvulnTimer > 0) return;
 
+    // Fragile Weak-Point Frost Core: every skill hit cleanly cracks exact 1 pip (6 cracks to shatter, 0.12s same-frame ICD)!
+    // Works equally well for dry Kanne, defensive builds & Lawine without lowering Boss overall difficulty.
+    if (enemy.type === 'frost_core') {
+      if ((this.frostCoreHitCooldowns.get(enemy.id) ?? 0) > 0) return;
+      this.frostCoreHitCooldowns.set(enemy.id, 0.12);
+      enemy.hp = Math.max(0, enemy.hp - 1);
+      enemy.hitFlashTicks = 5;
+      this.tickEvents.push({
+        type: 'damage',
+        x: enemy.x + this.rng.range(-3, 3),
+        y: enemy.y - enemy.radius - 3,
+        amount: 1,
+        element,
+        isCrit: true,
+        isShatter: true,
+        isFreeze: false,
+      });
+      if (enemy.hp <= 0) {
+        this.frostCoreHitCooldowns.delete(enemy.id);
+        this.handleEnemyKilled(enemy, attacker);
+      }
+      return;
+    }
+
     let finalDamage = rawDamage;
     let isCrit = false;
     let isShatter = false;
@@ -2166,7 +2198,6 @@ export class GameEngine {
         const bossBusy =
           enemy.isBoss && (enemy.telegraphTimer > 0 || enemy.dashTimer > 0 || enemy.channelTimer > 0);
         const canFreeze =
-          enemy.type !== 'frost_core' &&
           enemy.freezeTimer <= 0 &&
           (!enemy.isBoss || (enemy.freezeResistTimer <= 0 && !bossBusy));
 
@@ -2195,7 +2226,7 @@ export class GameEngine {
           radius: shatterRadius,
         });
         for (const other of this.enemies) {
-          if (other.id !== enemy.id && other.hp > 0) {
+          if (other.id !== enemy.id && other.hp > 0 && other.type !== 'frost_core') {
             if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= shatterRadius) {
               other.hp -= shatterDmg;
               other.hitFlashTicks = 3;
@@ -2401,6 +2432,13 @@ export class GameEngine {
   }
 
   private updateEnemies(stage: StageConfig): void {
+    // Decay per-core fragile hit cooldowns (0.12s same-frame spread protection)
+    for (const [id, cd] of this.frostCoreHitCooldowns.entries()) {
+      const next = cd - SIM_DT;
+      if (next <= 0) this.frostCoreHitCooldowns.delete(id);
+      else this.frostCoreHitCooldowns.set(id, next);
+    }
+
     // Filter out killed enemies first
     this.enemies = this.enemies.filter((e) => e.hp > 0);
     const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
@@ -2589,16 +2627,15 @@ export class GameEngine {
           e.channelMax = 0;
           e.bossAttackKind = 'none';
           e.attackCooldown = e.bossPhase >= 3 ? 0.9 : 1.3;
-          // Consume remaining frost cores
+          // Consume remaining frost cores cleanly (burst FX without falsely showing player "冰核擊碎!" text)
           for (const other of this.enemies) {
             if (other.type === 'frost_core' && other.hp > 0) {
               other.hp = 0;
               this.tickEvents.push({
-                type: 'enemy_death',
-                enemyType: 'frost_core',
+                type: 'shatter',
                 x: other.x,
                 y: other.y,
-                isElite: false,
+                radius: 28,
               });
             }
           }
@@ -2818,7 +2855,7 @@ export class GameEngine {
               // Summon 2 agile 0-XP guard mobs to pressure players while shattering Frost Cores!
               this.spawnEnemy(stage, 'canyon_hawk');
               this.spawnEnemy(stage, 'dash_wolf');
-              const chanDur = e.bossPhase >= 3 ? 6.8 : 7.8;
+              const chanDur = e.bossPhase >= 3 ? 6.4 : 7.2;
               e.channelTimer = chanDur;
               e.channelMax = chanDur;
               if (stage.waterZones.length > 0) {

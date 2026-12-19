@@ -343,6 +343,7 @@ export interface ProjectileState {
   pierceLeft: number;
   hitEnemyIds: number[];
   ttl: number;
+  targetCoreId?: number;
 }
 
 export interface EnemyProjectileState {

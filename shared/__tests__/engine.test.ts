@@ -946,22 +946,37 @@ test('Stage 8 Frost Core 1/2 partial break: auto-aim prioritizes nearby core, 1s
     }
   }
 
-  // Verify auto-aim prioritizes nearby Frost Core over a closer swarm mob!
+  // Verify Frost Cores use exact 6-hit fragile rule AND auto-aim prioritizes nearby core over a closer body-blocking mob!
   const cores = internal.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0);
   assert.equal(cores.length, 2);
   const targetCore = cores[0];
+  assert.equal(targetCore.hp, 6, 'Solo Frost Core must require exact 6 skill hits to shatter');
   ip.x = targetCore.x + 110;
   ip.y = targetCore.y;
-  // Place a closer mob right next to Kanne at +40px
+  // Place a closer body-blocking mob directly between Kanne and the Frost Core!
   const otherMob = internal.enemies.find((e) => !e.isBoss && e.type !== 'frost_core');
   if (otherMob) {
-    otherMob.x = ip.x - 40;
+    otherMob.x = ip.x - 45;
     otherMob.y = ip.y;
   }
   const picked = internal.findNearestEnemies(ip.x, ip.y, 1, 240);
   assert.equal(picked[0]?.type, 'frost_core', 'Auto-aim must prioritize nearby Frost Core even with a swarm mob closer');
 
-  // Shatter ONLY the 1st Frost Core (leave 2nd core alive!) via player attack
+  // Verify Kanne's water_bolt passes straight past the body-blocking mob and cracks exact 1 pip (6 -> 5)!
+  let sawExactOnePipCrack = false;
+  for (let t = 0; t < 2 * SIM_TICK_RATE; t++) {
+    ip.hp = ip.maxHp;
+    engine.handleCommand('p1', { type: 'input', dx: 0, dy: 0 });
+    const s = engine.step();
+    const curCore = s.enemies.find((e) => e.id === targetCore.id);
+    if (curCore && curCore.hp === 5) {
+      sawExactOnePipCrack = true;
+      break;
+    }
+  }
+  assert.equal(sawExactOnePipCrack, true, 'Locked shot must pass past body-blocking mob and crack exact 1 pip (6 -> 5)');
+
+  // Now shatter ONLY the 1st Frost Core (leave 2nd core alive!) via player attack
   targetCore.hp = 1;
   let sawFirstCoreBroken = false;
   let sawShatterRecoil = false;
