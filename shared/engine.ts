@@ -14,6 +14,7 @@ import {
   MAX_SKILL_LEVEL,
   MAX_SKILL_SLOTS,
   SIM_DT,
+  type AcidPoolState,
   type BeamEffectState,
   type CharacterId,
   type ClientCommand,
@@ -123,6 +124,16 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     isElite: false,
     isBoss: false,
   },
+  swamp_toad: {
+    radius: 10,
+    maxHp: 56,
+    speed: 28,
+    contactDamage: 14,
+    xpValue: 17,
+    armorPct: 0,
+    isElite: false,
+    isBoss: false,
+  },
   elite_golem: {
     radius: 15,
     maxHp: 210,
@@ -213,6 +224,7 @@ export class GameEngine {
   private pickups: PickupState[] = [];
   private supplyCrates: SupplyCrateState[] = [];
   private hazardZones: HazardZoneState[] = [];
+  private acidPools: AcidPoolState[] = [];
   private tickEvents: SimEvent[] = [];
   private flowField = new FlowField();
 
@@ -670,6 +682,7 @@ export class GameEngine {
     this.pickups = [];
     this.supplyCrates = [];
     this.hazardZones = [];
+    this.acidPools = [];
     this.orbitHitCooldowns.clear();
   }
 
@@ -762,10 +775,11 @@ export class GameEngine {
     // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
     this.updatePlayers(stage);
 
-    // 3. Update projectiles, enemy projectiles, hazards, water orbs, icicles, orbits, beams
+    // 3. Update projectiles, enemy projectiles, hazards, acid pools, water orbs, icicles, orbits, beams
     this.updateProjectiles(stage);
     this.updateEnemyProjectiles(stage);
     this.updateHazardZones();
+    this.updateAcidPools();
     this.updateWaterOrbs();
     this.updateIcicles();
     this.updateOrbitOrbs();
@@ -980,7 +994,7 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Meaningful HP scaling across stages (Stage 1: 1.0x, Stage 2: 1.35x, Stage 3: 1.65x, Stage 4: 1.95x, Stage 5+: 2.4x)
+    // Meaningful HP scaling across stages (Stage 1: 1.0x, 2: 1.35x, 3: 1.65x, 4: 1.95x, 5: 2.4x, 6+: 2.8x)
     const stageScale =
       stage.index === 1
         ? 1.0
@@ -990,9 +1004,13 @@ export class GameEngine {
             ? 1.65
             : stage.index === 4
               ? 1.95
-              : 2.4;
+              : stage.index === 5
+                ? 2.4
+                : 2.8;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
+    // Anti-XP-farm: support mobs spawned AFTER the Boss arrives drop 0 XP so stalling Boss cannot farm infinite levels!
+    const isBossSupportMob = stage.objective === 'defeat_boss' && this.bossSpawned && !tpl.isBoss;
 
     this.enemies.push({
       id: this.nextEntityId++,
@@ -1006,7 +1024,7 @@ export class GameEngine {
       maxHp,
       speed: tpl.speed,
       contactDamage: tpl.contactDamage,
-      xpValue: tpl.xpValue,
+      xpValue: isBossSupportMob ? 0 : tpl.xpValue,
       armorPct: tpl.armorPct,
       isElite: tpl.isElite,
       isBoss: tpl.isBoss,
@@ -1026,9 +1044,11 @@ export class GameEngine {
         ? 2.0
         : type === 'dash_wolf' || type === 'canyon_hawk'
           ? this.rng.range(1.6, 2.8)
-          : type === 'aqueduct_wisp'
-            ? this.rng.range(1.5, 2.6)
-            : 3.4,
+          : type === 'swamp_toad'
+            ? this.rng.range(1.8, 3.0)
+            : type === 'aqueduct_wisp'
+              ? this.rng.range(1.5, 2.6)
+              : 3.4,
       telegraphTimer: 0,
       telegraphMax: 0,
       telegraphTargetX: x,
@@ -1614,6 +1634,34 @@ export class GameEngine {
     this.hazardZones = alive;
   }
 
+  private updateAcidPools(): void {
+    const alive: AcidPoolState[] = [];
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+
+    for (const pool of this.acidPools) {
+      pool.ttl -= SIM_DT;
+      if (pool.ttl <= 0) continue;
+
+      pool.tickTimer -= SIM_DT;
+      const shouldDamage = pool.tickTimer <= 0;
+      if (shouldDamage) {
+        pool.tickTimer = 0.65;
+      }
+
+      if (shouldDamage) {
+        for (const p of alivePlayers) {
+          if (p.invulnTicks > 0) continue;
+          if (Math.hypot(p.x - pool.x, p.y - pool.y) <= pool.radius + 5) {
+            this.hurtPlayer(p, pool.damagePerTick);
+          }
+        }
+      }
+      alive.push(pool);
+    }
+
+    this.acidPools = alive;
+  }
+
   private fireBossFanVolley(
     x: number,
     y: number,
@@ -1928,6 +1976,7 @@ export class GameEngine {
       this.bossMagnetDelay = 0.55;
       this.lastBossBountyXp = bountyXp;
       this.hazardZones = [];
+      this.acidPools = [];
       this.enemyProjectiles = [];
 
       // Vaporize leftover stray mobs cleanly so the victory crystal celebration is 100% safe!
@@ -2008,7 +2057,9 @@ export class GameEngine {
         magnetTargetId: null,
       });
     } else {
-      this.spawnOrMergeXpPickup(enemy.x, enemy.y, enemy.xpValue);
+      if (enemy.xpValue > 0) {
+        this.spawnOrMergeXpPickup(enemy.x, enemy.y, enemy.xpValue);
+      }
       if (this.rng.next() < 0.045) {
         this.pickups.push({
           id: this.nextEntityId++,
@@ -2251,6 +2302,23 @@ export class GameEngine {
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
             e.facing = e.dashVx >= 0 ? 1 : -1;
+          } else if (e.type === 'swamp_toad') {
+            // Spits a persistent bubbling toxic acid pool to deny standing still / water camping!
+            if (this.acidPools.length < 10) {
+              const pad = stage.wallThickness + 28;
+              const px = Math.max(pad, Math.min(stage.width - pad, e.telegraphTargetX));
+              const py = Math.max(pad, Math.min(stage.height - pad, e.telegraphTargetY));
+              this.acidPools.push({
+                id: this.nextEntityId++,
+                x: px,
+                y: py,
+                radius: 34,
+                damagePerTick: 8,
+                tickTimer: 0.25,
+                ttl: 4.8,
+                maxTtl: 4.8,
+              });
+            }
           } else if (e.type === 'aqueduct_wisp') {
             const orbSpeed = 104;
             this.enemyProjectiles.push({
@@ -2359,6 +2427,15 @@ export class GameEngine {
               const tele = e.type === 'canyon_hawk' ? 0.50 : 0.55;
               e.telegraphTimer = tele;
               e.telegraphMax = tele;
+              e.telegraphTargetX = target.x;
+              e.telegraphTargetY = target.y;
+            }
+          } else if (e.type === 'swamp_toad') {
+            e.attackCooldown -= SIM_DT;
+            if (e.attackCooldown <= 0 && dist <= 225 && dist >= 45) {
+              e.attackCooldown = 4.0;
+              e.telegraphTimer = 0.55;
+              e.telegraphMax = 0.55;
               e.telegraphTargetX = target.x;
               e.telegraphTargetY = target.y;
             }
@@ -2827,6 +2904,7 @@ export class GameEngine {
       pickups: this.pickups.map((pk) => ({ ...pk })),
       supplyCrates: this.supplyCrates.map((sc) => ({ ...sc })),
       hazardZones: this.hazardZones.map((hz) => ({ ...hz })),
+      acidPools: this.acidPools.map((ap) => ({ ...ap })),
       events: [...this.tickEvents],
       activeBanner: this.activeBanner ? { ...this.activeBanner } : null,
       activeHint: this.phase === 'PLAYING' ? this.getActiveHint(stage) : null,

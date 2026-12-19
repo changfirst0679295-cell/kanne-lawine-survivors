@@ -558,3 +558,89 @@ test('Stage 5 Dry Gravel Canyon: dense tough waves, armored rock_beetle, diving 
   assert.equal(sawUnexpectedCrate, false, 'Stage 5 out-of-school commission must NOT spawn free timed supply crates');
   assert.ok(maxEnemyCount >= 18, `Stage 5 should feature denser out-of-school swarms, peaked at ${maxEnemyCount}`);
 });
+
+test('Boss support mobs drop 0 XP after Boss spawns to prevent infinite XP stalling', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 4444,
+    storyEnabled: false,
+    initialStageId: 'stage_4_aqueduct',
+  });
+  engine.addPlayer('p1', 'AntiFarmTester', 'lawine');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const internal = engine as unknown as {
+    stageElapsed: number;
+    enemies: Array<{ isBoss: boolean; xpValue: number }>;
+    players: Map<string, { hp: number; maxHp: number }>;
+  };
+  const ip = internal.players.get('p1')!;
+  ip.maxHp = 400;
+  ip.hp = 400;
+
+  // Jump straight to 29.95s with empty arena so ONLY Boss + post-Boss support mobs exist
+  internal.enemies = [];
+  internal.stageElapsed = 29.95;
+  for (let t = 0; t < 12 * SIM_TICK_RATE; t++) {
+    ip.hp = ip.maxHp;
+    engine.step();
+  }
+
+  const snap = engine.getSnapshot();
+  const supportMobs = snap.enemies.filter((e) => !e.isBoss);
+  assert.ok(supportMobs.length >= 2, 'Boss duel should spawn support mobs');
+  for (const mob of supportMobs) {
+    assert.equal(mob.xpValue, 0, `Boss support mob (${mob.type}) must drop 0 XP to prevent stalling farm`);
+  }
+});
+
+test('Stage 6 Dry Riverbed: swamp_toad acid pools, 2 disconnected narrow pools, and zero timed supply crates', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 6666,
+    storyEnabled: false,
+    initialStageId: 'stage_6_dry_riverbed',
+  });
+  engine.addPlayer('p1', 'RiverbedTester', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const ip = (engine as unknown as {
+    players: Map<string, { hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
+  }).players.get('p1')!;
+  ip.maxHp = 320;
+  ip.hp = 320;
+  ip.level = 10;
+  ip.stats.power = 5;
+
+  let sawSwampToad = false;
+  let sawAcidPool = false;
+  let sawDryCenter = false;
+  let sawNwPoolBuff = false;
+  let sawUnexpectedCrate = false;
+
+  for (let t = 0; t < 24 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const p = cur.players[0];
+    // First 6s stay in dry basin center (590, 370), then move to NW residual pool (255, 210)
+    const gx = t < 6 * SIM_TICK_RATE ? 590 : 255;
+    const gy = t < 6 * SIM_TICK_RATE ? 370 : 210;
+    engine.handleCommand('p1', { type: 'input', dx: gx - p.x, dy: gy - p.y });
+    const snap = engine.step();
+    if (snap.players[0].pendingQuickPerks) {
+      engine.handleCommand('p1', { type: 'pick_quick_perk', index: 0 });
+    }
+
+    if (snap.supplyCrates.length > 0) sawUnexpectedCrate = true;
+    if (t < 5 * SIM_TICK_RATE && !snap.players[0].inWaterSource) sawDryCenter = true;
+    if (Math.hypot(snap.players[0].x - 255, snap.players[0].y - 210) < 22 && snap.players[0].inWaterSource) {
+      sawNwPoolBuff = true;
+    }
+    if (snap.enemies.some((e) => e.type === 'swamp_toad')) sawSwampToad = true;
+    if (snap.acidPools.length > 0) sawAcidPool = true;
+  }
+
+  assert.equal(sawSwampToad, true, 'Stage 6 must spawn swamp_toad');
+  assert.equal(sawAcidPool, true, 'Swamp Toads must spit persistent toxic acid pools');
+  assert.equal(sawDryCenter, true, 'Stage 6 dried basin center must not grant water buff');
+  assert.equal(sawNwPoolBuff, true, 'Stepping into NW residual narrow pool must grant Kanne water buff');
+  assert.equal(sawUnexpectedCrate, false, 'Stage 6 must NOT spawn free timed supply crates');
+});

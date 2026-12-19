@@ -210,7 +210,9 @@ export class GameCanvas {
                   ? '#c9986b'
                   : ev.enemyType === 'canyon_hawk'
                     ? '#eb9446'
-                    : isBossDeath
+                    : ev.enemyType === 'swamp_toad'
+                      ? '#7ef558'
+                      : isBossDeath
                       ? '#78eeff'
                       : ev.isElite
                         ? PALETTE.eliteGold
@@ -475,6 +477,11 @@ export class GameCanvas {
         this.drawHazardWarning(ctx, hz.x, hz.y, hz.radius, 1 - hz.delay / hz.maxDelay);
       }
 
+      // Bubbling toxic Swamp Toad acid pools (area denial!)
+      for (const ap of snapshot.acidPools) {
+        this.drawAcidPool(ctx, ap.x, ap.y, ap.radius, ap.ttl / ap.maxTtl, ap.id);
+      }
+
       // Clear red/spectral ground telegraph lines for wolves, wisps, elites & Boss!
       if (snapshot.phase === 'PLAYING') {
         for (const enemy of snapshot.enemies) {
@@ -691,6 +698,11 @@ export class GameCanvas {
       return;
     }
 
+    if (obs.kind === 'river_ledge' && obs.w && obs.h) {
+      this.drawRiverLedge(ctx, obs.x, obs.y, obs.w, obs.h);
+      return;
+    }
+
     if (obs.kind === 'brazier') {
       const frame = Math.floor(this.visualTime * 6 + obs.x) % 2;
       const sprite = baked.brazierFrames[frame];
@@ -811,6 +823,93 @@ export class GameCanvas {
         ctx.fillRect(left + 3, by, w - 6, 1);
       }
     }
+  }
+
+  private drawRiverLedge(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+  ): void {
+    const left = Math.round(cx - w / 2);
+    const top = Math.round(cy - h / 2 - 9);
+    const totalH = h + 9;
+
+    ctx.fillStyle = 'rgba(12, 18, 20, 0.45)';
+    ctx.fillRect(left + 2, top + totalH - 4, w, 8);
+
+    ctx.fillStyle = '#151f21';
+    ctx.fillRect(left, top, w, totalH);
+
+    // Eroded water-worn slate cliff face
+    ctx.fillStyle = '#33454a';
+    ctx.fillRect(left + 2, top + totalH - 13, w - 4, 11);
+    ctx.fillStyle = '#475f66';
+    ctx.fillRect(left + 2, top + totalH - 9, w - 4, 2);
+
+    // Pale damp river-rock top
+    ctx.fillStyle = '#5c757a';
+    ctx.fillRect(left + 2, top + 2, w - 4, totalH - 15);
+    ctx.fillStyle = '#89a4a8';
+    ctx.fillRect(left + 3, top + 2, w - 6, 2);
+
+    // Moss patches clinging to damp riverbed rocks
+    ctx.fillStyle = '#3c7353';
+    if (w >= h) {
+      ctx.fillRect(left + 14, top + 4, 11, 3);
+      ctx.fillRect(left + w - 30, top + totalH - 11, 10, 3);
+    } else {
+      ctx.fillRect(left + 4, top + 16, 4, 9);
+      ctx.fillRect(left + w - 9, top + totalH - 24, 4, 8);
+    }
+  }
+
+  private drawAcidPool(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    lifeRatio: number,
+    id: number,
+  ): void {
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    const alpha = Math.min(1, lifeRatio * 4.5);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Toxic purple-emerald outline
+    ctx.fillStyle = 'rgba(66, 32, 84, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, radius + 2, Math.round((radius + 2) * 0.74), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Corrosive acid pool fill
+    ctx.fillStyle = 'rgba(62, 168, 50, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, radius, Math.round(radius * 0.74), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright lime bubbling inner ring
+    ctx.strokeStyle = 'rgba(170, 255, 92, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, radius - 2, Math.round((radius - 2) * 0.72), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Animated popping acid bubbles!
+    ctx.fillStyle = '#c8ff78';
+    for (let b = 0; b < 4; b++) {
+      const phase = (this.visualTime * 1.8 + b * 0.27 + id * 0.13) % 1;
+      const ang = b * 1.7 + id;
+      const dist = radius * 0.52 * (0.35 + (b % 2) * 0.4);
+      const bx = Math.round(cx + Math.cos(ang) * dist);
+      const by = Math.round(cy + Math.sin(ang) * dist * 0.7 - phase * 4);
+      const sz = phase < 0.7 ? 2 : 1;
+      ctx.fillRect(bx, by, sz, sz);
+    }
+    ctx.restore();
   }
 
   private drawFloodSurgeFloor(ctx: CanvasRenderingContext2D, stage: StageConfig): void {
@@ -970,6 +1069,29 @@ export class GameCanvas {
       ctx.fillStyle = '#ff4d63';
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 18), 2, 5);
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 12), 2, 2);
+    } else if (enemy.type === 'swamp_toad') {
+      // Glowing lime telegraph on Swamp Toad AND dotted landing preview where acid will splash!
+      const r = Math.max(7, Math.round(22 * (1 - progress * 0.55)));
+      ctx.strokeStyle = flash ? '#b8ff66' : '#8e4cff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = flash ? 'rgba(168, 255, 86, 0.8)' : 'rgba(116, 224, 72, 0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(
+        Math.round(enemy.telegraphTargetX),
+        Math.round(enemy.telegraphTargetY),
+        34,
+        25,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+      ctx.setLineDash([]);
     } else if (enemy.type === 'aqueduct_wisp') {
       // Contracting spectral teal-violet wisp ring before firing ghostly orb
       const r = Math.max(7, Math.round(24 * (1 - progress * 0.58)));
@@ -1122,11 +1244,15 @@ export class GameCanvas {
       ctx.fillRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
     }
 
-    // Obstacles (draw ruin_wall & canyon_rock rectangles accurately so corridors are legible!)
+    // Obstacles (draw ruin_wall, canyon_rock & river_ledge rectangles accurately so corridors are legible!)
     for (const obs of stage.obstacles) {
-      if ((obs.kind === 'ruin_wall' || obs.kind === 'canyon_rock') && obs.w && obs.h) {
+      if ((obs.kind === 'ruin_wall' || obs.kind === 'canyon_rock' || obs.kind === 'river_ledge') && obs.w && obs.h) {
         ctx.fillStyle =
-          obs.kind === 'canyon_rock' ? 'rgba(196, 138, 90, 0.82)' : 'rgba(155, 168, 190, 0.72)';
+          obs.kind === 'canyon_rock'
+            ? 'rgba(196, 138, 90, 0.82)'
+            : obs.kind === 'river_ledge'
+              ? 'rgba(124, 162, 168, 0.8)'
+              : 'rgba(155, 168, 190, 0.72)';
         const rw = Math.max(2, Math.round(obs.w * sx));
         const rh = Math.max(2, Math.round(obs.h * sy));
         ctx.fillRect(Math.round(mx + (obs.x - obs.w / 2) * sx), Math.round(my + (obs.y - obs.h / 2) * sy), rw, rh);
@@ -1156,9 +1282,11 @@ export class GameCanvas {
               ? '#e0a960'
               : e.type === 'canyon_hawk'
                 ? '#ff7040'
-                : e.type === 'dash_wolf'
-                  ? '#ff9c59'
-                  : 'rgba(255, 118, 128, 0.85)';
+                : e.type === 'swamp_toad'
+                  ? '#82f556'
+                  : e.type === 'dash_wolf'
+                    ? '#ff9c59'
+                    : 'rgba(255, 118, 128, 0.85)';
         ctx.fillRect(Math.round(mx + e.x * sx), Math.round(my + e.y * sy), 1, 1);
       }
     }

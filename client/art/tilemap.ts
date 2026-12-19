@@ -875,6 +875,132 @@ function bakeCanyonFloor(stage: StageConfig): HTMLCanvasElement {
   return canvas;
 }
 
+function bakeRiverBoulder(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 34;
+  c.height = 28;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const drawBlob = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color;
+    for (let y = -ry; y <= ry; y++) {
+      for (let x = -rx; x <= rx; x++) {
+        if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) {
+          ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    }
+  };
+
+  drawBlob(17, 22, 14, 5, 'rgba(12, 18, 20, 0.42)');
+  drawBlob(17, 15, 14, 10, '#182124');
+  drawBlob(17, 15, 12, 8, '#46575c');
+  drawBlob(16, 13, 10, 6, '#657a80');
+  drawBlob(14, 10, 6, 3, '#8da6ab');
+  ctx.fillStyle = '#3b6e52';
+  ctx.fillRect(10, 14, 6, 3);
+  ctx.fillRect(20, 12, 5, 2);
+  return c;
+}
+
+function bakeDryRiverbedFloor(stage: StageConfig): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const rng = new SeededRng(stage.index * 6133 + 17);
+  const tile = 16;
+
+  // 1. Cracked silty grey-olive dry ancient riverbed floor & smooth weathered river pebbles
+  for (let ty = 0; ty < stage.height; ty += tile) {
+    for (let tx = 0; tx < stage.width; tx += tile) {
+      const r = rng.next();
+      ctx.fillStyle = r < 0.45 ? '#48524d' : r < 0.80 ? '#525d57' : '#3d4743';
+      ctx.fillRect(tx, ty, tile, tile);
+
+      // Smooth pale riverstones embedded in dried silt
+      if (rng.next() < 0.24) {
+        ctx.fillStyle = '#75827c';
+        ctx.fillRect(tx + rng.int(2, 11), ty + rng.int(2, 11), 3, 2);
+      }
+      // Cracked dried mud fissures
+      if (rng.next() < 0.22) {
+        const cx = tx + rng.int(2, 9);
+        const cy = ty + rng.int(2, 9);
+        ctx.fillStyle = '#2d3633';
+        ctx.fillRect(cx, cy, 5, 1);
+        ctx.fillRect(cx + 3, cy + 1, 2, 2);
+      }
+      // Occasional sparse damp reeds/moss speckles
+      if (rng.next() < 0.09) {
+        ctx.fillStyle = '#477355';
+        ctx.fillRect(tx + rng.int(2, 12), ty + rng.int(2, 12), 2, 2);
+      }
+    }
+  }
+
+  // Faint dried-out sunken central old-river channel bed connecting NW -> SE pools
+  ctx.save();
+  ctx.strokeStyle = 'rgba(34, 44, 42, 0.45)';
+  ctx.lineWidth = 76;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(150, 145);
+  ctx.lineTo(590, 370);
+  ctx.lineTo(1030, 595);
+  ctx.stroke();
+  ctx.restore();
+
+  // 2. Two disconnected narrow residual shallow pools (strictly separate!)
+  if (stage.riverPaths) {
+    for (const rv of stage.riverPaths) {
+      // Damp dark mud bank
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 + 10, '#303b39');
+      // Crisp dark water rim
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 + 2, '#163547');
+      // Shallow aqua edge
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 - 2, '#54bdd9');
+      // Main pool water
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 - 10, '#247fa8');
+      // Deep narrow channel
+      drawRiverBand(ctx, rv, Math.max(8, rv.halfWidth - 6), '#175478');
+    }
+  }
+
+  // 3. Eroded slate-moss ancient riverbank cliff perimeter
+  const w = stage.wallThickness;
+  ctx.fillStyle = '#242e2d';
+  ctx.fillRect(0, 0, stage.width, w);
+  ctx.fillRect(0, stage.height - w, stage.width, w);
+  ctx.fillRect(0, 0, w, stage.height);
+  ctx.fillRect(stage.width - w, 0, w, stage.height);
+
+  ctx.fillStyle = '#3b4a48';
+  ctx.fillRect(0, 0, stage.width, w - 10);
+  ctx.fillRect(0, stage.height - w + 6, stage.width, w - 6);
+  ctx.fillRect(0, 0, w - 8, stage.height);
+  ctx.fillRect(stage.width - w + 8, 0, w - 8, stage.height);
+
+  ctx.fillStyle = '#5c706c';
+  for (let x = 8; x < stage.width - 12; x += 30) {
+    ctx.fillRect(x, 5, 20, 6);
+    ctx.fillRect(x + 4, stage.height - w + 10, 18, 6);
+  }
+  for (let y = w; y < stage.height - w; y += 28) {
+    ctx.fillRect(5, y + 3, 16, 16);
+    ctx.fillRect(stage.width - w + 12, y + 3, 16, 16);
+  }
+
+  ctx.strokeStyle = '#151c1c';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w - 1, w - 1, stage.width - w * 2 + 2, stage.height - w * 2 + 2);
+
+  return canvas;
+}
+
 const mapCache = new Map<string, BakedStageMap>();
 
 export function getBakedStageMap(stage: StageConfig): BakedStageMap {
@@ -884,6 +1010,7 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
   const isForest = stage.theme === 'creek_woods_day' || stage.theme === 'creek_woods_dusk';
   const isAqueduct = stage.theme === 'aqueduct_ruins';
   const isCanyon = stage.theme === 'canyon_day';
+  const isDryRiverbed = stage.theme === 'dry_riverbed';
   const courtyardTheme =
     stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
   const forestTheme =
@@ -891,17 +1018,23 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 
   const baked: BakedStageMap = {
     stageId: stage.id,
-    floorCanvas: isCanyon
-      ? bakeCanyonFloor(stage)
-      : isAqueduct
-        ? bakeAqueductFloor(stage)
-        : isForest
-          ? bakeForestFloor(stage, forestTheme)
-          : bakeCourtyardFloor(stage, courtyardTheme),
+    floorCanvas: isDryRiverbed
+      ? bakeDryRiverbedFloor(stage)
+      : isCanyon
+        ? bakeCanyonFloor(stage)
+        : isAqueduct
+          ? bakeAqueductFloor(stage)
+          : isForest
+            ? bakeForestFloor(stage, forestTheme)
+            : bakeCourtyardFloor(stage, courtyardTheme),
     pillarSprite: bakePillar(courtyardTheme),
     crateSprite: bakeCrate(),
     treeSprite: bakeForestTree(forestTheme),
-    boulderSprite: isCanyon ? bakeCanyonBoulder() : bakeMossyBoulder(forestTheme),
+    boulderSprite: isDryRiverbed
+      ? bakeRiverBoulder()
+      : isCanyon
+        ? bakeCanyonBoulder()
+        : bakeMossyBoulder(forestTheme),
     brazierFrames: [bakeBrazierFrame(0), bakeBrazierFrame(1)],
     fountainFrames: [
       bakeFountainFrame(0, courtyardTheme),

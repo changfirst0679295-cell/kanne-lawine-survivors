@@ -41,6 +41,7 @@ export type EnemyType =
   | 'aqueduct_wisp'
   | 'rock_beetle'
   | 'canyon_hawk'
+  | 'swamp_toad'
   | 'elite_golem'
   | 'boss_aqueduct';
 
@@ -100,7 +101,16 @@ export interface QuickPerkOption {
 
 export interface ObstacleDef {
   id: string;
-  kind: 'fountain' | 'pillar' | 'crate' | 'tree' | 'boulder' | 'ruin_wall' | 'brazier' | 'canyon_rock';
+  kind:
+    | 'fountain'
+    | 'pillar'
+    | 'crate'
+    | 'tree'
+    | 'boulder'
+    | 'ruin_wall'
+    | 'brazier'
+    | 'canyon_rock'
+    | 'river_ledge';
   shape: 'circle' | 'rect';
   x: number;
   y: number;
@@ -172,7 +182,8 @@ export interface StageConfig {
     | 'creek_woods_day'
     | 'creek_woods_dusk'
     | 'aqueduct_ruins'
-    | 'canyon_day';
+    | 'canyon_day'
+    | 'dry_riverbed';
   durationSec: number;
   width: number;
   height: number;
@@ -395,6 +406,17 @@ export interface HazardZoneState {
   maxDelay: number;
 }
 
+export interface AcidPoolState {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  damagePerTick: number;
+  tickTimer: number;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface CutsceneRuntimeState {
   scriptId: string;
   nodeId: string;
@@ -466,6 +488,7 @@ export interface RoomSnapshot {
   pickups: PickupState[];
   supplyCrates: SupplyCrateState[];
   hazardZones: HazardZoneState[];
+  acidPools: AcidPoolState[];
   events: SimEvent[];
   activeBanner: { title: string; subtitle: string; ttl: number } | null;
   activeHint: string | null;

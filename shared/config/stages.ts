@@ -126,6 +126,45 @@ const CANYON_SEEP_SPRINGS = [
   { id: 'canyon_seep_s', x: 580, y: 495, buffRadius: 40, wetRadius: 32 },
 ];
 
+const DRY_RIVERBED_OBSTACLES: StageConfig['obstacles'] = [
+  // Eroded stone riverbed ledges flanking the dry central basin & separated shallow pools
+  { id: 'rb_ledge_n', kind: 'river_ledge', shape: 'rect', x: 590, y: 185, w: 170, h: 28 },
+  { id: 'rb_ledge_s', kind: 'river_ledge', shape: 'rect', x: 590, y: 555, w: 170, h: 28 },
+  { id: 'rb_ledge_w', kind: 'river_ledge', shape: 'rect', x: 280, y: 410, w: 30, h: 126 },
+  { id: 'rb_ledge_e', kind: 'river_ledge', shape: 'rect', x: 900, y: 330, w: 30, h: 126 },
+  // Scattered smooth river boulders
+  { id: 'rb_boulder_1', kind: 'boulder', shape: 'circle', x: 430, y: 310, r: 17 },
+  { id: 'rb_boulder_2', kind: 'boulder', shape: 'circle', x: 750, y: 430, r: 17 },
+  { id: 'rb_boulder_3', kind: 'boulder', shape: 'circle', x: 175, y: 580, r: 16 },
+  { id: 'rb_boulder_4', kind: 'boulder', shape: 'circle', x: 1005, y: 165, r: 16 },
+];
+
+// Only TWO disconnected, narrow residual pools left in the dried riverbed (strict buffMargin: 4!)
+const DRY_RIVERBED_POOLS: RiverPathDef[] = [
+  {
+    id: 'riverbed_pool_nw',
+    points: [
+      { x: 165, y: 155 },
+      { x: 255, y: 210 },
+      { x: 345, y: 245 },
+    ],
+    halfWidth: 20,
+    buffMargin: 4,
+    bridges: [],
+  },
+  {
+    id: 'riverbed_pool_se',
+    points: [
+      { x: 835, y: 500 },
+      { x: 925, y: 540 },
+      { x: 1015, y: 590 },
+    ],
+    halfWidth: 20,
+    buffMargin: 4,
+    bridges: [],
+  },
+];
+
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -391,10 +430,69 @@ export const STAGES: Record<string, StageConfig> = {
     ],
     introCutsceneId: 'intro_canyon',
     clearCutsceneId: 'clear_canyon',
-    nextStageId: null,
+    nextStageId: 'stage_6_dry_riverbed',
     tutorialHints: [
       { startSec: 0, endSec: 18, text: '【校外實戰】出校後無老師補給箱！全圖僅 3 處小岩縫滲水點（右下小地圖藍點）可借水。' },
       { startSec: 18, endSec: 38, text: '【新魔物】岩殼甲蟲移動緩慢但有 35% 硬甲；峽谷魔鷹會拉出紅線高速俯衝，注意側閃！' },
+    ],
+  },
+
+  stage_6_dry_riverbed: {
+    id: 'stage_6_dry_riverbed',
+    index: 6,
+    name: '荒野深處・枯涸古河床',
+    subtitle: '第 6 關（校外進階）— 僅存 2 處不連續窄淺灘與酸液封位魔潮！',
+    objective: 'survive',
+    allowTimedSupplyCrates: false,
+    theme: 'dry_riverbed',
+    durationSec: 105,
+    width: 1180,
+    height: 740,
+    wallThickness: 36,
+    spawns: [
+      { x: 550, y: 370 },
+      { x: 630, y: 370 },
+    ],
+    obstacles: DRY_RIVERBED_OBSTACLES,
+    waterZones: [],
+    riverPaths: DRY_RIVERBED_POOLS,
+    waves: [
+      {
+        startSec: 0,
+        endSec: 35,
+        spawnInterval: 0.50,
+        maxEnemies: 52,
+        weights: { rock_beetle: 6, swamp_toad: 6, wood_golem: 5, canyon_hawk: 4 },
+        bannerTitle: '第 6 關 — 枯涸古河床深入委託',
+        bannerSubtitle: '全圖僅剩西北／東南 2 處窄淺灘！小心沼澤酸液蛙吐毒封路！',
+      },
+      {
+        startSec: 35,
+        endSec: 72,
+        spawnInterval: 0.40,
+        maxEnemies: 68,
+        weights: { rock_beetle: 7, swamp_toad: 7, canyon_hawk: 5, dash_wolf: 5 },
+        bannerTitle: '毒沼與重甲合圍 — 古河床高壓潮！',
+        bannerSubtitle: '酸液窪會持續腐蝕地面，別在淺灘原地站樁！',
+        spawnEliteAtSec: 40,
+      },
+      {
+        startSec: 72,
+        endSec: 105,
+        spawnInterval: 0.31,
+        maxEnemies: 84,
+        weights: { rock_beetle: 8, swamp_toad: 7, canyon_hawk: 6, dash_wolf: 6, wood_golem: 4 },
+        bannerTitle: 'FINAL 33s — 古河床極限魔潮！',
+        bannerSubtitle: '重甲與雙波菁英正面逼近，撐到倒數歸零！',
+        spawnEliteAtSec: 76,
+      },
+    ],
+    introCutsceneId: 'intro_dry_riverbed',
+    clearCutsceneId: 'clear_dry_riverbed',
+    nextStageId: null,
+    tutorialHints: [
+      { startSec: 0, endSec: 18, text: '【枯涸古河床】僅西北與東南角各殘留一條窄淺灘（小地圖藍條），轉點時注意走位空間！' },
+      { startSec: 18, endSec: 38, text: '【新魔物】沼澤酸液蛙蓄力綠光後會朝你腳下噴吐持續毒窪，看見毒窪立刻撤離！' },
     ],
   },
 };

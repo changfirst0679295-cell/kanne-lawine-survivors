@@ -991,6 +991,52 @@ const HAWK_F2 = [
   '..................',
 ];
 
+const TOAD_COLORS: Record<string, string> = {
+  o: PALETTE.outline,
+  d: '#1b3d2c', // deep bog green
+  m: '#2e6b45', // swamp toad skin
+  l: '#52a362', // mottled highlight
+  p: '#7d389e', // toxic venom gland purple
+  g: '#99ff4d', // glowing lime acid bubble
+  y: '#ffe852', // sharp yellow eye
+};
+
+const TOAD_F1 = [
+  '.....ooo..ooo.....',
+  '....oyyoooooyyo...',
+  '...ommmmoommmmo...',
+  '..olmmppggppmmlo..',
+  '.olmmgpggggpgmmlo.',
+  '.ommmppppppppmmmo.',
+  'omddmmmmmmmmmmddmo',
+  'omdmmmmllllmmmmdmo',
+  'odddmmggggggmmdddo',
+  '.odddmmmmmmmmdddo.',
+  '..ooddddddddddoo..',
+  '.oomdo......odmoo.',
+  'odddo........odddo',
+  '.ooo..........ooo.',
+  '..................',
+];
+
+const TOAD_F2 = [
+  '..................',
+  '.....ooo..ooo.....',
+  '....oyyoooooyyo...',
+  '...ommmmoommmmo...',
+  '..olmmppggppmmlo..',
+  '.olmmgpggggpgmmlo.',
+  '.ommmppppppppmmmo.',
+  'omddmmmmmmmmmmddmo',
+  'omdmmggggggggmmdmo',
+  'odddmggllllggmdddo',
+  '.odddmggggggmdddo.',
+  '..ooddddddddddoo..',
+  '..omdo......odmo..',
+  '..ooo........ooo..',
+  '..................',
+];
+
 const ELITE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
   d: PALETTE.eliteDark,
@@ -1341,6 +1387,7 @@ export function getSpriteAtlas(): SpriteAtlas {
       aqueduct_wisp: buildEnemySpriteSet([WISP_F1, WISP_F2], WISP_COLORS),
       rock_beetle: buildEnemySpriteSet([BEETLE_F1, BEETLE_F2], BEETLE_COLORS),
       canyon_hawk: buildEnemySpriteSet([HAWK_F1, HAWK_F2], HAWK_COLORS),
+      swamp_toad: buildEnemySpriteSet([TOAD_F1, TOAD_F2], TOAD_COLORS),
       elite_golem: buildEnemySpriteSet([ELITE_F1, ELITE_F2], ELITE_COLORS),
       boss_aqueduct: buildEnemySpriteSet([BOSS_AQUEDUCT_F1, BOSS_AQUEDUCT_F2], BOSS_AQUEDUCT_COLORS),
     },
