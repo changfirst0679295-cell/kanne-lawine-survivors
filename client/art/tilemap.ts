@@ -5,6 +5,7 @@ export interface BakedStageMap {
   stageId: string;
   floorCanvas: HTMLCanvasElement;
   pillarSprite: HTMLCanvasElement;
+  icePillarSprite: HTMLCanvasElement;
   crateSprite: HTMLCanvasElement;
   treeSprite: HTMLCanvasElement;
   boulderSprite: HTMLCanvasElement;
@@ -1163,6 +1164,202 @@ function bakeFortressFloor(stage: StageConfig): HTMLCanvasElement {
   return canvas;
 }
 
+function bakeIcePillar(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 36;
+  c.height = 48;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  // Crisp cold shadow beneath the ice obelisk
+  ctx.fillStyle = 'rgba(10, 22, 44, 0.45)';
+  ctx.fillRect(2, 38, 32, 10);
+
+  // Outer silhouette outline
+  ctx.fillStyle = '#0e1e38';
+  ctx.fillRect(3, 6, 30, 36);
+  ctx.fillRect(7, 2, 22, 6);
+  ctx.fillRect(12, 0, 12, 3);
+
+  // Deep sapphire ice base
+  ctx.fillStyle = '#225994';
+  ctx.fillRect(5, 8, 26, 32);
+  ctx.fillRect(9, 4, 18, 6);
+
+  // Translucent cerulean crystalline facets
+  ctx.fillStyle = '#48a4e3';
+  ctx.fillRect(6, 9, 14, 29);
+  ctx.fillRect(10, 4, 11, 6);
+  ctx.fillRect(21, 14, 8, 22);
+
+  // Bright glacial highlights & crystalline shard bevels
+  ctx.fillStyle = '#9be8ff';
+  ctx.fillRect(7, 10, 6, 26);
+  ctx.fillRect(11, 5, 6, 5);
+  ctx.fillRect(14, 2, 6, 3);
+  ctx.fillRect(22, 16, 3, 12);
+
+  // Pure white specular ridge sparkles
+  ctx.fillStyle = '#f2fcff';
+  ctx.fillRect(8, 11, 2, 14);
+  ctx.fillRect(13, 3, 3, 4);
+  ctx.fillRect(23, 18, 2, 4);
+
+  // Frosted snow-crusted pedestal base
+  ctx.fillStyle = '#183459';
+  ctx.fillRect(4, 35, 28, 6);
+  ctx.fillStyle = '#bceeff';
+  ctx.fillRect(5, 34, 26, 2);
+
+  return c;
+}
+
+function bakeFrostRuinsFloor(stage: StageConfig): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const rng = new SeededRng(stage.index * 7919 + 88);
+  const tile = 20;
+
+  // 1. Glacial pale-azure & deep frost-slate ruined flagstones
+  for (let ty = 0; ty < stage.height; ty += tile) {
+    for (let tx = 0; tx < stage.width; tx += tile) {
+      const r = rng.next();
+      ctx.fillStyle = r < 0.45 ? '#263854' : r < 0.80 ? '#2e4466' : '#1f2f47';
+      ctx.fillRect(tx, ty, tile, tile);
+
+      // Frosted grout seams
+      ctx.fillStyle = '#162236';
+      ctx.fillRect(tx, ty, tile, 1);
+      ctx.fillRect(tx, ty, 1, tile);
+
+      // Drifted pale snow patches & crystalline frost flecks
+      if (rng.next() < 0.24) {
+        ctx.fillStyle = '#476891';
+        ctx.fillRect(tx + rng.int(2, 13), ty + rng.int(2, 13), 4, 2);
+      }
+      if (rng.next() < 0.14) {
+        ctx.fillStyle = '#8cc9e8';
+        ctx.fillRect(tx + rng.int(2, 15), ty + rng.int(2, 15), 2, 1);
+      }
+      if (rng.next() < 0.10) {
+        // Jagged ice fissure across the slab
+        const fx = tx + rng.int(3, 11);
+        const fy = ty + rng.int(3, 11);
+        ctx.fillStyle = '#142033';
+        ctx.fillRect(fx, fy, 5, 1);
+        ctx.fillRect(fx + 3, fy + 1, 3, 2);
+      }
+    }
+  }
+
+  // 2. Ancient Frost Wyrm Certification Arena Runic Circle in the center
+  const cx = Math.round(stage.width / 2);
+  const cy = Math.round(stage.height / 2);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(130, 214, 255, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 132, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(176, 236, 255, 0.34)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Eight glacial compass spokes radiating from center seal
+  ctx.strokeStyle = 'rgba(120, 200, 248, 0.18)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+    ctx.lineTo(cx + Math.cos(a) * 132, cy + Math.sin(a) * 132);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 3. Two steaming turquoise geothermal meltwater vents (active water sources unless Boss freezes one!)
+  for (const wz of stage.waterZones) {
+    const bx = Math.round(wz.x);
+    const by = Math.round(wz.y);
+    const r = Math.round(wz.wetRadius * 0.92);
+
+    // Thawed dark basalt ring around the geothermal vent
+    ctx.fillStyle = 'rgba(46, 184, 214, 0.18)';
+    ctx.beginPath();
+    ctx.arc(bx, by, wz.buffRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jagged cracked glacier lip
+    ctx.fillStyle = '#0e1b2e';
+    ctx.beginPath();
+    ctx.arc(bx, by, r + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#75b8db';
+    ctx.beginPath();
+    ctx.arc(bx, by, r + 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#c8f2ff';
+    ctx.beginPath();
+    ctx.arc(bx - 1, by - 1, r + 1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warm vibrant geothermal turquoise spring water
+    ctx.fillStyle = '#116d8c';
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(10, r - 3), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#2dc4db';
+    ctx.beginPath();
+    ctx.arc(bx - 1, by - 1, Math.max(7, r - 7), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gleaming hot-spring shimmer highlights
+    ctx.fillStyle = '#a8fff7';
+    ctx.fillRect(bx - 7, by - 5, 7, 2);
+    ctx.fillRect(bx + 2, by + 3, 5, 2);
+  }
+
+  // 4. Ancient glacier-encrusted fortress perimeter walls
+  const w = stage.wallThickness;
+  ctx.fillStyle = '#121d30';
+  ctx.fillRect(0, 0, stage.width, w);
+  ctx.fillRect(0, stage.height - w, stage.width, w);
+  ctx.fillRect(0, 0, w, stage.height);
+  ctx.fillRect(stage.width - w, 0, w, stage.height);
+
+  // Frosted blue-granite battlements
+  ctx.fillStyle = '#334d73';
+  ctx.fillRect(0, 0, stage.width, w - 10);
+  ctx.fillRect(0, stage.height - w + 6, stage.width, w - 6);
+  ctx.fillRect(0, 0, w - 8, stage.height);
+  ctx.fillRect(stage.width - w + 8, 0, w - 8, stage.height);
+
+  // Snow-capped crystalline rim blocks
+  ctx.fillStyle = '#a8def7';
+  for (let x = 6; x < stage.width - 14; x += 28) {
+    ctx.fillRect(x, 4, 18, 5);
+    ctx.fillRect(x + 4, stage.height - w + 10, 18, 5);
+  }
+  for (let y = w; y < stage.height - w; y += 26) {
+    ctx.fillRect(4, y + 3, 15, 14);
+    ctx.fillRect(stage.width - w + 13, y + 3, 15, 14);
+  }
+
+  ctx.strokeStyle = '#6ec8f2';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w - 1, w - 1, stage.width - w * 2 + 2, stage.height - w * 2 + 2);
+
+  return canvas;
+}
+
 const mapCache = new Map<string, BakedStageMap>();
 
 export function getBakedStageMap(stage: StageConfig): BakedStageMap {
@@ -1174,6 +1371,7 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
   const isCanyon = stage.theme === 'canyon_day';
   const isDryRiverbed = stage.theme === 'dry_riverbed';
   const isFortress = stage.theme === 'fortress_hall';
+  const isFrostRuins = stage.theme === 'frost_ruins';
   const courtyardTheme =
     stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
   const forestTheme =
@@ -1181,18 +1379,21 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 
   const baked: BakedStageMap = {
     stageId: stage.id,
-    floorCanvas: isFortress
-      ? bakeFortressFloor(stage)
-      : isDryRiverbed
-        ? bakeDryRiverbedFloor(stage)
-        : isCanyon
-          ? bakeCanyonFloor(stage)
-          : isAqueduct
-            ? bakeAqueductFloor(stage)
-            : isForest
-              ? bakeForestFloor(stage, forestTheme)
-              : bakeCourtyardFloor(stage, courtyardTheme),
+    floorCanvas: isFrostRuins
+      ? bakeFrostRuinsFloor(stage)
+      : isFortress
+        ? bakeFortressFloor(stage)
+        : isDryRiverbed
+          ? bakeDryRiverbedFloor(stage)
+          : isCanyon
+            ? bakeCanyonFloor(stage)
+            : isAqueduct
+              ? bakeAqueductFloor(stage)
+              : isForest
+                ? bakeForestFloor(stage, forestTheme)
+                : bakeCourtyardFloor(stage, courtyardTheme),
     pillarSprite: isFortress ? bakeFortressPillar() : bakePillar(courtyardTheme),
+    icePillarSprite: bakeIcePillar(),
     crateSprite: bakeCrate(),
     treeSprite: bakeForestTree(forestTheme),
     boulderSprite: isDryRiverbed

@@ -191,6 +191,23 @@ const FORTRESS_BASINS = [
   { id: 'fortress_basin_se', x: 955, y: 535, buffRadius: 34, wetRadius: 27 },
 ];
 
+const FROST_RUINS_OBSTACLES: StageConfig['obstacles'] = [
+  // Four tall crystalline ice pillars providing frost-breath cover in the open glacial arena
+  { id: 'fr_ice_nw', kind: 'ice_pillar', shape: 'rect', x: 350, y: 225, w: 36, h: 42 },
+  { id: 'fr_ice_ne', kind: 'ice_pillar', shape: 'rect', x: 830, y: 225, w: 36, h: 42 },
+  { id: 'fr_ice_sw', kind: 'ice_pillar', shape: 'rect', x: 350, y: 515, w: 36, h: 42 },
+  { id: 'fr_ice_se', kind: 'ice_pillar', shape: 'rect', x: 830, y: 515, w: 36, h: 42 },
+  // Diagonal glacial rock ridges in NE & SW (leaving all 4 cardinal Boss spawn lanes wide open!)
+  { id: 'fr_ridge_sw', kind: 'river_ledge', shape: 'rect', x: 210, y: 525, w: 76, h: 24 },
+  { id: 'fr_ridge_ne', kind: 'river_ledge', shape: 'rect', x: 970, y: 215, w: 76, h: 24 },
+];
+
+// Only 2 small geothermal meltwater vents; Boss freezes one solid during Crystal Channel!
+const FROST_RUINS_VENTS = [
+  { id: 'frost_vent_nw', x: 235, y: 195, buffRadius: 36, wetRadius: 29 },
+  { id: 'frost_vent_se', x: 945, y: 545, buffRadius: 36, wetRadius: 29 },
+];
+
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -581,10 +598,55 @@ export const STAGES: Record<string, StageConfig> = {
     ],
     introCutsceneId: 'intro_fortress',
     clearCutsceneId: 'clear_fortress',
-    nextStageId: null,
+    nextStageId: 'stage_8_frost_ruins',
     tutorialHints: [
       { startSec: 0, endSec: 18, text: '【三級初試】全場僅剩西北／東南 2 座極小石盆水井（小地圖藍點）；魔物血量 4.5x、傷害 1.55x！' },
       { startSec: 18, endSec: 38, text: '【新魔物】魔導幻眼發射紫金微追蹤球，繞過石柱即可撞毀消彈；黑曜魔像有 40% 重甲！' },
+    ],
+  },
+
+  stage_8_frost_ruins: {
+    id: 'stage_8_frost_ruins',
+    index: 8,
+    name: '三級魔法使認證・蒼藍冰原遺跡',
+    subtitle: '第 8 關（三級認證 BOSS 關）— 清完高壓前哨後擊倒「霜鎧古龍」取得三級資格！',
+    objective: 'defeat_boss',
+    allowTimedSupplyCrates: false,
+    boss: {
+      type: 'boss_frost_wyrm',
+      name: '霜鎧古龍',
+      title: '極寒試煉古獸・三級魔法使認證 BOSS',
+      spawnAtSec: 30,
+      bountyXp: 4600,
+    },
+    theme: 'frost_ruins',
+    durationSec: 30,
+    width: 1180,
+    height: 740,
+    wallThickness: 36,
+    spawns: [
+      { x: 550, y: 370 },
+      { x: 630, y: 370 },
+    ],
+    obstacles: FROST_RUINS_OBSTACLES,
+    waterZones: FROST_RUINS_VENTS,
+    waves: [
+      {
+        startSec: 0,
+        endSec: 30,
+        spawnInterval: 0.48,
+        maxEnemies: 44,
+        weights: { obsidian_golem: 5, phantom_eye: 6, canyon_hawk: 5, rock_beetle: 5 },
+        bannerTitle: '三級認證前哨戰 — 30 秒後「霜鎧古龍」降臨！',
+        bannerSubtitle: '利用 4 根古代冰柱遮蔽彈幕！全圖僅 2 處地熱裂冰活水口！',
+      },
+    ],
+    introCutsceneId: 'intro_frost_ruins',
+    clearCutsceneId: 'clear_frost_ruins',
+    nextStageId: null,
+    tutorialHints: [
+      { startSec: 0, endSec: 15, text: '【三級 BOSS 關】30 秒前哨清場後「霜鎧古龍」降臨！擊倒牠即可正式晉升三級魔法使！' },
+      { startSec: 15, endSec: 30, text: '【核心破防】古龍蓄力寒潮大招時會召喚 2 顆「魔力冰核」並凍封一處活水——限時打碎雙核即可斷招破防！' },
     ],
   },
 };

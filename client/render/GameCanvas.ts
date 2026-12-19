@@ -197,8 +197,10 @@ export class GameCanvas {
       }
 
       case 'enemy_death': {
-        const isBossDeath = ev.enemyType === 'boss_aqueduct';
-        const count = isBossDeath ? 36 : ev.isElite ? 22 : 7;
+        const isBossDeath =
+          ev.enemyType === 'boss_aqueduct' || ev.enemyType === 'boss_frost_wyrm';
+        const isFrostCore = ev.enemyType === 'frost_core';
+        const count = isBossDeath ? 36 : isFrostCore ? 18 : ev.isElite ? 22 : 7;
         const color =
           ev.enemyType === 'slime'
             ? PALETTE.slimeMid
@@ -216,20 +218,34 @@ export class GameCanvas {
                         ? '#e67aff'
                         : ev.enemyType === 'obsidian_golem'
                           ? '#9b72ff'
-                          : isBossDeath
-                      ? '#78eeff'
-                      : ev.isElite
-                        ? PALETTE.eliteGold
-                        : PALETTE.golemLight;
+                          : isFrostCore
+                            ? '#9bf2ff'
+                            : isBossDeath
+                              ? '#78eeff'
+                              : ev.isElite
+                                ? PALETTE.eliteGold
+                                : PALETTE.golemLight;
         this.burstParticles(
           ev.x,
           ev.y,
           count,
           color,
-          isBossDeath ? 120 : ev.isElite ? 95 : 55,
-          isBossDeath ? 0.8 : ev.isElite ? 0.55 : 0.32,
+          isBossDeath ? 120 : isFrostCore ? 92 : ev.isElite ? 95 : 55,
+          isBossDeath ? 0.8 : isFrostCore ? 0.5 : ev.isElite ? 0.55 : 0.32,
         );
-        if (isBossDeath) {
+        if (isFrostCore) {
+          this.burstParticles(ev.x, ev.y, 10, '#ffe573', 75, 0.45);
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: 44,
+            color: '#9bf2ff',
+            ttl: 0.36,
+            maxTtl: 0.36,
+          });
+          this.spawnText(ev.x, ev.y - 16, '冰核擊碎!', '#9bf2ff', true);
+          this.triggerShake(0.18, 2.5);
+        } else if (isBossDeath) {
           this.burstParticles(ev.x, ev.y, 24, '#ffe573', 105, 0.72);
           this.rings.push({
             x: ev.x,
@@ -345,7 +361,7 @@ export class GameCanvas {
           maxTtl: 0.48,
         });
         this.burstParticles(ev.x, ev.y, 20, '#ffe875', 95, 0.55);
-        this.spawnText(ev.x, ev.y - 24, '破防碎甲! +45%', '#ffe97a', true);
+        this.spawnText(ev.x, ev.y - 24, '破防碎甲!', '#ffe97a', true);
         this.triggerShake(0.24, 3.2);
         break;
       }
@@ -453,9 +469,13 @@ export class GameCanvas {
     // 2. Shimmering Academy Exam Magic Barrier along inner perimeter
     this.drawMagicBarrierPerimeter(ctx, stage.width, stage.height, stage.wallThickness);
 
-    // 3. Fountain water source pulse ring, animated river/canal sparkles & aqueduct flood surge!
+    // 3. Fountain water source pulse ring, frozen geothermal ice caps, river sparkles & aqueduct flood surge!
     for (const wz of stage.waterZones) {
-      this.drawWaterZonePulse(ctx, wz.x, wz.y, wz.buffRadius, wz.wetRadius);
+      if (snapshot?.frozenWaterZoneId === wz.id) {
+        this.drawFrozenWaterCap(ctx, wz.x, wz.y, wz.wetRadius);
+      } else {
+        this.drawWaterZonePulse(ctx, wz.x, wz.y, wz.buffRadius, wz.wetRadius);
+      }
     }
     if (stage.riverPaths) {
       for (const rv of stage.riverPaths) {
@@ -486,8 +506,9 @@ export class GameCanvas {
         this.drawAcidPool(ctx, ap.x, ap.y, ap.radius, ap.ttl / ap.maxTtl, ap.id);
       }
 
-      // Clear red/spectral ground telegraph lines for wolves, wisps, elites & Boss!
+      // Clear red/spectral ground telegraph lines & Frost Wyrm crystal energy tethers!
       if (snapshot.phase === 'PLAYING') {
+        this.drawFrostChannelTethers(ctx, snapshot);
         for (const enemy of snapshot.enemies) {
           if (enemy.telegraphTimer > 0) {
             this.drawEnemyTelegraph(ctx, enemy);
@@ -495,16 +516,21 @@ export class GameCanvas {
         }
       }
 
-      // Pickups (bobbing crystals & herbs; golden glow burst during Boss Victory vacuum!)
+      // Pickups (bobbing crystals & herbs; golden glow burst during Boss Victory OR End-of-Stage Sweep!)
       for (const pk of snapshot.pickups) {
         const sprite = this.atlas.pickups[pk.kind];
         const bob = Math.round(Math.sin(this.visualTime * 5 + pk.id) * 1.5);
-        if (snapshot.bossVictoryActive && pk.kind === 'xp_large') {
+        if (
+          (snapshot.bossVictoryActive && pk.kind === 'xp_large') ||
+          (snapshot.stageSweepActive && pk.kind !== 'herb')
+        ) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(255, 232, 118, 0.85)';
+          ctx.strokeStyle = snapshot.bossVictoryActive
+            ? 'rgba(255, 232, 118, 0.88)'
+            : 'rgba(130, 240, 255, 0.85)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.arc(Math.round(pk.x), Math.round(pk.y + bob), 7 + Math.sin(this.visualTime * 12 + pk.id) * 1.5, 0, Math.PI * 2);
+          ctx.arc(Math.round(pk.x), Math.round(pk.y + bob), 6.5 + Math.sin(this.visualTime * 12 + pk.id) * 1.5, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
@@ -529,7 +555,7 @@ export class GameCanvas {
     for (const obs of stage.obstacles) {
       drawList.push({
         sortY: getObstacleSortY(obs),
-        draw: () => this.drawObstacle(ctx, obs, baked),
+        draw: () => this.drawObstacle(ctx, obs, baked, stage.theme),
       });
     }
 
@@ -650,10 +676,91 @@ export class GameCanvas {
     ctx.stroke();
   }
 
+  private drawFrozenWaterCap(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    wetR: number,
+  ): void {
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    const r = Math.round(wetR * 0.96);
+    ctx.save();
+    // Solid frosted ice seal capping the geothermal vent!
+    ctx.fillStyle = 'rgba(182, 232, 255, 0.78)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jagged white ice cracks across the sealed vent
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.7, cy - r * 0.25);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + r * 0.65, cy - r * 0.4);
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + r * 0.35, cy + r * 0.7);
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - r * 0.45, cy + r * 0.55);
+    ctx.stroke();
+
+    // Outer frosty lock ring
+    ctx.strokeStyle = '#5ab8eb';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Compact high-contrast pill label so players immediately see why Kanne's water buff won't trigger here!
+    ctx.fillStyle = 'rgba(10, 22, 42, 0.86)';
+    ctx.fillRect(cx - 12, cy - 5, 24, 10);
+    ctx.strokeStyle = '#7ad4ff';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 11.5, cy - 4.5, 23, 9);
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e8fbff';
+    ctx.fillText('凍封', cx, cy + 2.5);
+    ctx.restore();
+  }
+
+  private drawFrostChannelTethers(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    const boss = snapshot.enemies.find((e) => e.isBoss && e.channelTimer > 0 && e.hp > 0);
+    if (!boss) return;
+    const cores = snapshot.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0);
+    if (cores.length === 0) return;
+
+    ctx.save();
+    for (const core of cores) {
+      // Glowing cerulean-gold energy beam feeding the channeling Frost Wyrm!
+      ctx.strokeStyle = 'rgba(72, 208, 255, 0.42)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(core.x, core.y - 4);
+      ctx.lineTo(boss.x, boss.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#c8fbff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 4]);
+      ctx.lineDashOffset = -Math.floor(this.visualTime * 42);
+      ctx.beginPath();
+      ctx.moveTo(core.x, core.y - 4);
+      ctx.lineTo(boss.x, boss.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
   private drawObstacle(
     ctx: CanvasRenderingContext2D,
     obs: ObstacleDef,
     baked: ReturnType<typeof getBakedStageMap>,
+    theme: StageConfig['theme'],
   ): void {
     if (obs.kind === 'fountain') {
       const frameIdx = Math.floor(this.visualTime * 4) % 3;
@@ -664,6 +771,16 @@ export class GameCanvas {
 
     if (obs.kind === 'pillar') {
       const sprite = baked.pillarSprite;
+      ctx.drawImage(
+        sprite,
+        Math.round(obs.x - sprite.width / 2),
+        Math.round(obs.y - sprite.height / 2 - 4),
+      );
+      return;
+    }
+
+    if (obs.kind === 'ice_pillar') {
+      const sprite = baked.icePillarSprite;
       ctx.drawImage(
         sprite,
         Math.round(obs.x - sprite.width / 2),
@@ -703,7 +820,7 @@ export class GameCanvas {
     }
 
     if (obs.kind === 'river_ledge' && obs.w && obs.h) {
-      this.drawRiverLedge(ctx, obs.x, obs.y, obs.w, obs.h);
+      this.drawRiverLedge(ctx, obs.x, obs.y, obs.w, obs.h, theme === 'frost_ruins');
       return;
     }
 
@@ -835,31 +952,32 @@ export class GameCanvas {
     cy: number,
     w: number,
     h: number,
+    glacial = false,
   ): void {
     const left = Math.round(cx - w / 2);
     const top = Math.round(cy - h / 2 - 9);
     const totalH = h + 9;
 
-    ctx.fillStyle = 'rgba(12, 18, 20, 0.45)';
+    ctx.fillStyle = glacial ? 'rgba(10, 20, 40, 0.45)' : 'rgba(12, 18, 20, 0.45)';
     ctx.fillRect(left + 2, top + totalH - 4, w, 8);
 
-    ctx.fillStyle = '#151f21';
+    ctx.fillStyle = glacial ? '#0e192e' : '#151f21';
     ctx.fillRect(left, top, w, totalH);
 
-    // Eroded water-worn slate cliff face
-    ctx.fillStyle = '#33454a';
+    // Eroded water-worn slate OR frosted glacial cliff face
+    ctx.fillStyle = glacial ? '#243c61' : '#33454a';
     ctx.fillRect(left + 2, top + totalH - 13, w - 4, 11);
-    ctx.fillStyle = '#475f66';
+    ctx.fillStyle = glacial ? '#3a5f91' : '#475f66';
     ctx.fillRect(left + 2, top + totalH - 9, w - 4, 2);
 
-    // Pale damp river-rock top
-    ctx.fillStyle = '#5c757a';
+    // Pale damp river-rock OR snow-dusted glacier top
+    ctx.fillStyle = glacial ? '#4f7cb0' : '#5c757a';
     ctx.fillRect(left + 2, top + 2, w - 4, totalH - 15);
-    ctx.fillStyle = '#89a4a8';
-    ctx.fillRect(left + 3, top + 2, w - 6, 2);
+    ctx.fillStyle = glacial ? '#b8ebff' : '#89a4a8';
+    ctx.fillRect(left + 3, top + 2, w - 6, 3);
 
-    // Moss patches clinging to damp riverbed rocks
-    ctx.fillStyle = '#3c7353';
+    // Moss patches (riverbed) OR crystalline snow drifts (glacial ruins)
+    ctx.fillStyle = glacial ? '#dff8ff' : '#3c7353';
     if (w >= h) {
       ctx.fillRect(left + 14, top + 4, 11, 3);
       ctx.fillRect(left + w - 30, top + totalH - 11, 10, 3);
@@ -1023,9 +1141,35 @@ export class GameCanvas {
         ctx.fillStyle = flash ? '#ff4d63' : '#ffe27a';
         ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 32), 2, 6);
         ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 24), 2, 2);
-      } else if (enemy.bossAttackKind === 'fan_barrage') {
+      } else if (enemy.bossAttackKind === 'fan_barrage' || enemy.bossAttackKind === 'frost_breath') {
         const r = Math.max(12, Math.round(38 * (1 - progress * 0.55)));
-        ctx.strokeStyle = flash ? '#7df2ff' : '#c996ff';
+        ctx.strokeStyle =
+          enemy.bossAttackKind === 'frost_breath'
+            ? flash
+              ? '#c8fbff'
+              : '#42b8ff'
+            : flash
+              ? '#7df2ff'
+              : '#c996ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (enemy.bossAttackKind === 'frost_breath') {
+          // Aiming frost cone indicator toward target
+          const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
+          ctx.strokeStyle = 'rgba(130, 232, 255, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(enemy.x, enemy.y);
+          ctx.lineTo(enemy.x + Math.cos(ang - 0.5) * 95, enemy.y + Math.sin(ang - 0.5) * 95);
+          ctx.moveTo(enemy.x, enemy.y);
+          ctx.lineTo(enemy.x + Math.cos(ang + 0.5) * 95, enemy.y + Math.sin(ang + 0.5) * 95);
+          ctx.stroke();
+        }
+      } else if (enemy.bossAttackKind === 'crystal_channel') {
+        const r = Math.round(28 + progress * 24);
+        ctx.strokeStyle = flash ? '#ffe875' : '#80f2ff';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
@@ -1159,7 +1303,9 @@ export class GameCanvas {
       targets.push({ x: c.x, y: c.y, color: '#ffe066' });
     }
     for (const e of snapshot.enemies) {
-      if (e.isElite && e.hp > 0) {
+      if (e.type === 'frost_core' && e.hp > 0) {
+        targets.push({ x: e.x, y: e.y, color: '#7cfaff' });
+      } else if (e.isElite && e.hp > 0) {
         targets.push({ x: e.x, y: e.y, color: '#ff5c70' });
       }
     }
@@ -1227,12 +1373,18 @@ export class GameCanvas {
     ctx.strokeStyle = 'rgba(104, 210, 255, 0.35)';
     ctx.strokeRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
 
-    // Water zones (fountain)
+    // Water zones (fountain / basins / geothermal vents; frozen vent turns frosty silver!)
     for (const wz of stage.waterZones) {
-      ctx.fillStyle = 'rgba(72, 200, 255, 0.45)';
+      const isFrozen = snapshot.frozenWaterZoneId === wz.id;
+      ctx.fillStyle = isFrozen ? 'rgba(216, 236, 250, 0.72)' : 'rgba(72, 200, 255, 0.55)';
       ctx.beginPath();
       ctx.arc(mx + wz.x * sx, my + wz.y * sy, Math.max(3, wz.buffRadius * sx), 0, Math.PI * 2);
       ctx.fill();
+      if (isFrozen) {
+        ctx.strokeStyle = '#5a7899';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
 
     // River creeks
@@ -1256,18 +1408,23 @@ export class GameCanvas {
       ctx.fillRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
     }
 
-    // Obstacles (draw ruin_wall, canyon_rock & river_ledge rectangles accurately so corridors are legible!)
+    // Obstacles (draw ruin_wall, canyon_rock, river_ledge & ice_pillar accurately!)
     for (const obs of stage.obstacles) {
       if ((obs.kind === 'ruin_wall' || obs.kind === 'canyon_rock' || obs.kind === 'river_ledge') && obs.w && obs.h) {
         ctx.fillStyle =
           obs.kind === 'canyon_rock'
             ? 'rgba(196, 138, 90, 0.82)'
             : obs.kind === 'river_ledge'
-              ? 'rgba(124, 162, 168, 0.8)'
+              ? stage.theme === 'frost_ruins'
+                ? 'rgba(116, 168, 224, 0.82)'
+                : 'rgba(124, 162, 168, 0.8)'
               : 'rgba(155, 168, 190, 0.72)';
         const rw = Math.max(2, Math.round(obs.w * sx));
         const rh = Math.max(2, Math.round(obs.h * sy));
         ctx.fillRect(Math.round(mx + (obs.x - obs.w / 2) * sx), Math.round(my + (obs.y - obs.h / 2) * sy), rw, rh);
+      } else if (obs.kind === 'ice_pillar') {
+        ctx.fillStyle = 'rgba(155, 232, 255, 0.88)';
+        ctx.fillRect(Math.round(mx + obs.x * sx - 1.5), Math.round(my + obs.y * sy - 1.5), 3, 3);
       } else {
         ctx.fillStyle = 'rgba(155, 168, 190, 0.72)';
         ctx.fillRect(Math.round(mx + obs.x * sx - 1), Math.round(my + obs.y * sy - 1), 2, 2);
@@ -1283,6 +1440,13 @@ export class GameCanvas {
         ctx.fillRect(bx - 3, by - 3, 6, 6);
         ctx.fillStyle = '#ff2e4c';
         ctx.fillRect(bx - 2, by - 2, 4, 4);
+      } else if (e.type === 'frost_core') {
+        const fx = Math.round(mx + e.x * sx);
+        const fy = Math.round(my + e.y * sy);
+        ctx.fillStyle = '#ffe566';
+        ctx.fillRect(fx - 2, fy - 2, 5, 5);
+        ctx.fillStyle = '#7cfaff';
+        ctx.fillRect(fx - 1, fy - 1, 3, 3);
       } else if (e.isElite) {
         ctx.fillStyle = '#ff4a62';
         ctx.fillRect(Math.round(mx + e.x * sx - 2), Math.round(my + e.y * sy - 2), 4, 4);
@@ -1554,11 +1718,12 @@ export class GameCanvas {
     const ex = Math.round(enemy.x);
     const ey = Math.round(enemy.y);
     const isWisp = enemy.type === 'aqueduct_wisp';
-    const isFloating = isWisp || enemy.type === 'phantom_eye';
+    const isFrostCore = enemy.type === 'frost_core';
+    const isFloating = isWisp || enemy.type === 'phantom_eye' || isFrostCore;
     const floatBob = isFloating ? Math.round(Math.sin(this.visualTime * 5 + enemy.id) * 2.5) : 0;
 
     // Shadow
-    ctx.fillStyle = isWisp ? 'rgba(18, 52, 74, 0.35)' : PALETTE.shadow;
+    ctx.fillStyle = isWisp || isFrostCore ? 'rgba(18, 52, 74, 0.35)' : PALETTE.shadow;
     ctx.beginPath();
     ctx.ellipse(
       ex,
@@ -1571,18 +1736,27 @@ export class GameCanvas {
     );
     ctx.fill();
 
-    // Boss menacing aura OR Elite golden ground aura
+    // Boss menacing aura, Frost Core high-priority beacon ring, OR Elite golden ground aura
     if (enemy.isBoss) {
       const pulse = 2 + Math.sin(this.visualTime * (enemy.bossPhase >= 2 ? 9 : 4.5)) * 2;
       ctx.strokeStyle =
-        enemy.bossPhase >= 3
-          ? 'rgba(255, 84, 210, 0.92)'
-          : enemy.bossPhase === 2
-            ? 'rgba(255, 68, 92, 0.85)'
-            : 'rgba(255, 198, 72, 0.72)';
-      ctx.lineWidth = enemy.bossPhase >= 2 ? 1.5 : 1;
+        enemy.channelTimer > 0
+          ? 'rgba(124, 250, 255, 0.95)'
+          : enemy.bossPhase >= 3
+            ? 'rgba(255, 84, 210, 0.92)'
+            : enemy.bossPhase === 2
+              ? 'rgba(255, 68, 92, 0.85)'
+              : 'rgba(255, 198, 72, 0.72)';
+      ctx.lineWidth = enemy.bossPhase >= 2 || enemy.channelTimer > 0 ? 1.5 : 1;
       ctx.beginPath();
       ctx.ellipse(ex, ey + enemy.radius - 1, enemy.radius + 6 + pulse, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (isFrostCore) {
+      const pulse = 1.8 + Math.sin(this.visualTime * 8 + enemy.id) * 1.8;
+      ctx.strokeStyle = 'rgba(124, 250, 255, 0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + enemy.radius - 1, enemy.radius + 4 + pulse, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else if (enemy.isElite) {
       ctx.strokeStyle = 'rgba(255, 198, 72, 0.65)';
@@ -1642,7 +1816,25 @@ export class GameCanvas {
       ctx.restore();
     }
 
-    // Orbiting golden dizzy stars when Boss is wall-slammed & stunned!
+    // Frost Wyrm Active Crystal Channeling Shield & Countdown Gauge!
+    if (enemy.isBoss && enemy.channelTimer > 0 && enemy.channelMax > 0) {
+      const remRatio = Math.max(0, Math.min(1, enemy.channelTimer / enemy.channelMax));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(116, 232, 255, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(ex, ey + 2, enemy.radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = remRatio < 0.3 ? '#ff667a' : '#ffe875';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey + 2, enemy.radius + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remRatio);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Orbiting golden dizzy stars when Boss is stunned!
     if (enemy.stunTimer > 0) {
       const topY = Math.round(ey - img.height + enemy.radius - 2);
       for (let s = 0; s < 3; s++) {
@@ -1673,21 +1865,32 @@ export class GameCanvas {
       ctx.fillRect(fx + 2, fy + 3, 1, 2);
     }
 
-    // Mini HP bar on Boss, elites & damaged tougher enemies
-    if (enemy.isBoss || enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
-      const bw = enemy.isBoss ? 34 : enemy.isElite ? 26 : 14;
+    // Mini HP bar on Boss, Frost Cores, elites & damaged tougher enemies
+    if (enemy.isBoss || isFrostCore || enemy.isElite || (enemy.hp < enemy.maxHp && enemy.maxHp >= 35)) {
+      const bw = enemy.isBoss ? 34 : isFrostCore ? 24 : enemy.isElite ? 26 : 14;
       const ratio = Math.max(0, enemy.hp / enemy.maxHp);
-      const barY = Math.round(ey - img.height + enemy.radius - (enemy.isBoss ? 7 : 4) + floatBob);
+      const barY = Math.round(
+        ey - img.height + enemy.radius - (enemy.isBoss ? 7 : isFrostCore ? 6 : 4) + floatBob,
+      );
       ctx.fillStyle = '#141320';
-      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, enemy.isBoss ? 4 : 3);
+      ctx.fillRect(ex - bw / 2 - 1, barY, bw + 2, enemy.isBoss || isFrostCore ? 4 : 3);
       ctx.fillStyle = enemy.isBoss
-        ? enemy.bossPhase === 2
-          ? '#ff3b5c'
-          : '#ff704d'
-        : enemy.isElite
-          ? '#ff5768'
-          : '#ffb84d';
-      ctx.fillRect(ex - bw / 2, barY + 1, Math.max(1, Math.round(bw * ratio)), enemy.isBoss ? 2 : 1);
+        ? enemy.bossPhase >= 3
+          ? '#d94dff'
+          : enemy.bossPhase === 2
+            ? '#ff3b5c'
+            : '#ff704d'
+        : isFrostCore
+          ? '#6cf2ff'
+          : enemy.isElite
+            ? '#ff5768'
+            : '#ffb84d';
+      ctx.fillRect(
+        ex - bw / 2,
+        barY + 1,
+        Math.max(1, Math.round(bw * ratio)),
+        enemy.isBoss || isFrostCore ? 2 : 1,
+      );
     }
   }
 
@@ -1745,10 +1948,37 @@ export class GameCanvas {
       const x = Math.round(ep.x);
       const y = Math.round(ep.y);
       const r = Math.max(4, Math.round(ep.radius));
-      ctx.fillStyle = PALETTE.outline;
-      ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
-      ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
-      if (ep.variant === 'wisp') {
+      if (ep.variant === 'frost') {
+        // Razor-sharp crystalline Frost Wyrm shard rotated along its velocity vector!
+        const ang = Math.atan2(ep.vy, ep.vx);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#0c1c36';
+        ctx.beginPath();
+        ctx.moveTo(r + 3, 0);
+        ctx.lineTo(0, -r + 0.5);
+        ctx.lineTo(-r - 2, 0);
+        ctx.lineTo(0, r - 0.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#38a8f5';
+        ctx.beginPath();
+        ctx.moveTo(r + 2, 0);
+        ctx.lineTo(0, -r + 1.5);
+        ctx.lineTo(-r - 1, 0);
+        ctx.lineTo(0, r - 1.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#d4faff';
+        ctx.fillRect(-2, -1, 5, 2);
+        ctx.restore();
+      } else if (ep.variant === 'wisp') {
+        ctx.fillStyle = PALETTE.outline;
+        ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+        ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
         ctx.fillStyle = '#1e78a6';
         ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
         ctx.fillStyle = '#7ef2ff';
@@ -1757,6 +1987,9 @@ export class GameCanvas {
         ctx.fillRect(x - 1, y - 1, 2, 2);
       } else if (ep.variant === 'homing') {
         // Distinct violet-gold swirling homing orb from Phantom Eye!
+        ctx.fillStyle = PALETTE.outline;
+        ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+        ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
         ctx.save();
         ctx.strokeStyle = 'rgba(255, 224, 118, 0.78)';
         ctx.lineWidth = 1;
@@ -1771,6 +2004,9 @@ export class GameCanvas {
         ctx.fillStyle = '#fff3a8';
         ctx.fillRect(x - 1, y - 1, 2, 2);
       } else {
+        ctx.fillStyle = PALETTE.outline;
+        ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+        ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
         ctx.fillStyle = '#d92b48';
         ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
         ctx.fillStyle = '#ff9157';

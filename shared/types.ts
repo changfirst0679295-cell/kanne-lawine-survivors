@@ -44,8 +44,10 @@ export type EnemyType =
   | 'swamp_toad'
   | 'phantom_eye'
   | 'obsidian_golem'
+  | 'frost_core'
   | 'elite_golem'
-  | 'boss_aqueduct';
+  | 'boss_aqueduct'
+  | 'boss_frost_wyrm';
 
 export type PortraitMood = 'neutral' | 'angry' | 'flustered' | 'smile';
 
@@ -112,7 +114,8 @@ export interface ObstacleDef {
     | 'ruin_wall'
     | 'brazier'
     | 'canyon_rock'
-    | 'river_ledge';
+    | 'river_ledge'
+    | 'ice_pillar';
   shape: 'circle' | 'rect';
   x: number;
   y: number;
@@ -187,7 +190,8 @@ export interface StageConfig {
     | 'aqueduct_ruins'
     | 'canyon_day'
     | 'dry_riverbed'
-    | 'fortress_hall';
+    | 'fortress_hall'
+    | 'frost_ruins';
   durationSec: number;
   width: number;
   height: number;
@@ -293,9 +297,19 @@ export interface EnemyState {
   isElite: boolean;
   isBoss: boolean;
   bossPhase: 1 | 2 | 3;
-  bossAttackKind: 'none' | 'fan_barrage' | 'slam_ring' | 'charge' | 'nova_barrage';
+  bossAttackKind:
+    | 'none'
+    | 'fan_barrage'
+    | 'slam_ring'
+    | 'charge'
+    | 'nova_barrage'
+    | 'frost_breath'
+    | 'ice_barrage'
+    | 'crystal_channel';
   bossPatternIdx: number;
   phaseInvulnTimer: number;
+  channelTimer: number;
+  channelMax: number;
   stunTimer: number;
   facing: -1 | 1;
   animPhase: number;
@@ -339,7 +353,7 @@ export interface EnemyProjectileState {
   radius: number;
   damage: number;
   ttl: number;
-  variant: 'crimson' | 'wisp' | 'homing';
+  variant: 'crimson' | 'wisp' | 'homing' | 'frost';
   homingTurnRate?: number;
 }
 
@@ -477,6 +491,8 @@ export interface RoomSnapshot {
   bossHp: number;
   bossMaxHp: number;
   bossVictoryActive: boolean;
+  stageSweepActive: boolean;
+  frozenWaterZoneId: string | null;
   lastBossBountyXp: number;
   floodActive: boolean;
   floodRemaining: number;

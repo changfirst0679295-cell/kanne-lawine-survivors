@@ -154,6 +154,16 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     isElite: false,
     isBoss: false,
   },
+  frost_core: {
+    radius: 13,
+    maxHp: 430,
+    speed: 0,
+    contactDamage: 0,
+    xpValue: 0,
+    armorPct: 0,
+    isElite: false,
+    isBoss: false,
+  },
   elite_golem: {
     radius: 15,
     maxHp: 210,
@@ -170,6 +180,16 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     speed: 49,
     contactDamage: 18,
     xpValue: 260,
+    armorPct: 0,
+    isElite: true,
+    isBoss: true,
+  },
+  boss_frost_wyrm: {
+    radius: 22,
+    maxHp: 20000,
+    speed: 52,
+    contactDamage: 24,
+    xpValue: 0,
     armorPct: 0,
     isElite: true,
     isBoss: true,
@@ -258,10 +278,14 @@ export class GameEngine {
   private bossDefeated = false;
   private bossClearDelay = 0;
   private bossMagnetDelay = 0;
+  private stageClearSweep = false;
+  private stageClearSweepDelay = 0;
+  private frozenWaterZoneId: string | null = null;
+  private frozenWaterZoneTimer = 0;
   private lastBossBountyXp = 0;
   private bossStunRewardCooldown = 0;
   private bossSecondVolleyTimer = 0;
-  private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' } | null = null;
+  private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' | 'frost_fan' | 'frost_nova' } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
@@ -640,6 +664,10 @@ export class GameEngine {
     this.bossDefeated = false;
     this.bossClearDelay = 0;
     this.bossMagnetDelay = 0;
+    this.stageClearSweep = false;
+    this.stageClearSweepDelay = 0;
+    this.frozenWaterZoneId = null;
+    this.frozenWaterZoneTimer = 0;
     this.lastBossBountyXp = 0;
     this.bossStunRewardCooldown = 0;
     this.bossSecondVolleyTimer = 0;
@@ -779,6 +807,37 @@ export class GameEngine {
       return;
     }
 
+    // Survive-Stage End-of-Round Ground XP Auto-Sweep:
+    // Does NOT kill remaining monsters for extra XP; cleanly vacuums all XP crystals ALREADY on the ground!
+    if (this.stageClearSweep) {
+      this.stageClearSweepDelay = Math.max(0, this.stageClearSweepDelay - SIM_DT);
+      if (this.activeBanner) {
+        this.activeBanner.ttl = Math.max(this.activeBanner.ttl - SIM_DT, 0.2);
+      }
+      for (const p of this.players.values()) {
+        p.invulnTicks = Math.max(p.invulnTicks, 6);
+      }
+      this.updatePlayers(stage);
+      this.updatePickups();
+
+      const hasGroundXp = this.pickups.some((pk) => pk.kind !== 'herb');
+      if (this.stageClearSweepDelay <= 0 || (!hasGroundXp && this.stageClearSweepDelay <= 1.25)) {
+        const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+        for (const pk of this.pickups) {
+          if (pk.kind !== 'herb') {
+            for (const p of alivePlayers) {
+              this.grantXp(p, pk.value);
+            }
+          }
+        }
+        this.pickups = [];
+        this.stageClearSweep = false;
+        this.stageClearSweepDelay = 0;
+        this.completeCurrentStage(stage);
+      }
+      return;
+    }
+
     this.stageElapsed += SIM_DT;
 
     if (this.activeBanner) {
@@ -821,10 +880,30 @@ export class GameEngine {
       return;
     }
 
-    // 7. Check stage clear (survive timer clears immediately; Boss clear runs 3.2s crystal celebration above!)
+    // 7. Check stage clear (survive stages sweep ALREADY-DROPPED ground XP without killing remaining mobs!)
     const objective = stage.objective ?? 'survive';
     if (objective === 'survive' && this.stageElapsed >= stage.durationSec) {
-      this.completeCurrentStage(stage);
+      const hasGroundXp = this.pickups.some((pk) => pk.kind !== 'herb');
+      if (hasGroundXp) {
+        this.stageClearSweep = true;
+        this.stageClearSweepDelay = 1.65;
+        // Despawn surviving enemies cleanly WITHOUT killing them (no extra kills or XP drops!)
+        this.enemies = [];
+        this.enemyProjectiles = [];
+        this.hazardZones = [];
+        this.acidPools = [];
+        this.supplyCrates = [];
+        for (const p of this.players.values()) {
+          p.pendingQuickPerks = null;
+        }
+        this.activeBanner = {
+          title: '★ 時間到・關卡過關！',
+          subtitle: '正在自動回收場上殘留魔力結晶……',
+          ttl: 2.0,
+        };
+      } else {
+        this.completeCurrentStage(stage);
+      }
     }
   }
 
@@ -846,15 +925,26 @@ export class GameEngine {
       this.bossStunRewardCooldown = Math.max(0, this.bossStunRewardCooldown - SIM_DT);
     }
 
+    if (this.frozenWaterZoneTimer > 0) {
+      this.frozenWaterZoneTimer = Math.max(0, this.frozenWaterZoneTimer - SIM_DT);
+      if (this.frozenWaterZoneTimer <= 0) {
+        this.frozenWaterZoneId = null;
+      }
+    }
+
     if (this.bossSecondVolleyTimer > 0) {
       this.bossSecondVolleyTimer -= SIM_DT;
       if (this.bossSecondVolleyTimer <= 0 && this.bossSecondVolleyOrigin) {
         const { x, y, ang, kind } = this.bossSecondVolleyOrigin;
         this.bossSecondVolleyOrigin = null;
         if (kind === 'nova') {
-          this.fireBossNovaVolley(x, y, ang + Math.PI / 10, 10);
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 10, 10, 'wisp');
+        } else if (kind === 'frost_nova') {
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 12, 12, 'frost');
+        } else if (kind === 'frost_fan') {
+          this.fireBossFanVolley(x, y, ang, 6, 0.19, 'frost', 142, 16);
         } else {
-          this.fireBossFanVolley(x, y, ang, 4, 0.22);
+          this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
       }
     }
@@ -894,9 +984,13 @@ export class GameEngine {
       if (!this.bossSpawned && this.stageElapsed >= stage.boss.spawnAtSec) {
         this.bossSpawned = true;
         this.spawnBoss(stage, stage.boss.type);
+        const bossTip =
+          stage.boss.type === 'boss_frost_wyrm'
+            ? '蓄力寒潮時擊碎 2 顆魔力冰核即可斷招破防！'
+            : '引導衝撞石牆可造成破防暈眩！';
         this.activeBanner = {
           title: `⚠ BOSS 降臨 — ${stage.boss.name}！`,
-          subtitle: `${stage.boss.title}（引導衝撞石牆可造成破防暈眩！）`,
+          subtitle: `${stage.boss.title}（${bossTip}）`,
           ttl: 3.8,
         };
         this.tickEvents.push({
@@ -907,11 +1001,19 @@ export class GameEngine {
       }
 
       if (this.bossSpawned) {
-        // Light support spawns during boss duel so focus stays on reading the Boss!
+        // Light 0-XP support spawns during boss duel so focus stays on reading the Boss!
         this.spawnTimer -= SIM_DT;
-        if (this.spawnTimer <= 0 && this.enemies.length < 9) {
-          this.spawnTimer = this.players.size > 1 ? 2.6 : 3.5;
-          const supportType: EnemyType = this.rng.next() < 0.65 ? 'aqueduct_wisp' : 'slime';
+        const nonCoreCount = this.enemies.filter((e) => e.type !== 'frost_core').length;
+        if (this.spawnTimer <= 0 && nonCoreCount < 8) {
+          this.spawnTimer = this.players.size > 1 ? 2.8 : 3.7;
+          const supportType: EnemyType =
+            stage.boss.type === 'boss_frost_wyrm'
+              ? this.rng.next() < 0.65
+                ? 'phantom_eye'
+                : 'canyon_hawk'
+              : this.rng.next() < 0.65
+                ? 'aqueduct_wisp'
+                : 'slime';
           this.spawnEnemy(stage, supportType);
         }
         return;
@@ -1059,6 +1161,8 @@ export class GameEngine {
       bossAttackKind: 'none',
       bossPatternIdx: 0,
       phaseInvulnTimer: 0,
+      channelTimer: 0,
+      channelMax: 0,
       stunTimer: 0,
       facing: 1,
       animPhase: this.rng.next() * 10,
@@ -1135,6 +1239,8 @@ export class GameEngine {
       bossAttackKind: 'none',
       bossPatternIdx: 0,
       phaseInvulnTimer: 0,
+      channelTimer: 0,
+      channelMax: 0,
       stunTimer: 0,
       facing: 1,
       animPhase: 0,
@@ -1152,6 +1258,67 @@ export class GameEngine {
       dashVx: 0,
       dashVy: 0,
     });
+  }
+
+  private spawnFrostCores(stage: StageConfig, bossX: number, bossY: number): void {
+    const tpl = ENEMY_TEMPLATES.frost_core;
+    const coopScale = this.players.size > 1 ? 1.45 : 1.0;
+    const maxHp = Math.round(tpl.maxHp * coopScale);
+    const pad = stage.wallThickness + 95;
+    // Place 2 destructible Frost Cores at distinct open quadrants around the Boss
+    const spots = [
+      { x: Math.max(pad, Math.min(stage.width - pad, bossX - 155)), y: Math.max(pad, Math.min(stage.height - pad, bossY - 78)) },
+      { x: Math.max(pad, Math.min(stage.width - pad, bossX + 155)), y: Math.max(pad, Math.min(stage.height - pad, bossY + 78)) },
+    ];
+    for (const sp of spots) {
+      // Nudge slightly clear of obstacles if needed
+      let cx = sp.x;
+      let cy = sp.y;
+      for (const obs of stage.obstacles) {
+        if (Math.hypot(cx - obs.x, cy - obs.y) < 52) {
+          cx = cx < stage.width / 2 ? cx + 65 : cx - 65;
+        }
+      }
+      this.enemies.push({
+        id: this.nextEntityId++,
+        type: 'frost_core',
+        x: Math.max(pad, Math.min(stage.width - pad, cx)),
+        y: Math.max(pad, Math.min(stage.height - pad, cy)),
+        vx: 0,
+        vy: 0,
+        radius: tpl.radius,
+        hp: maxHp,
+        maxHp,
+        speed: 0,
+        contactDamage: 0,
+        xpValue: 0,
+        armorPct: 0,
+        isElite: false,
+        isBoss: false,
+        bossPhase: 1,
+        bossAttackKind: 'none',
+        bossPatternIdx: 0,
+        phaseInvulnTimer: 0,
+        channelTimer: 0,
+        channelMax: 0,
+        stunTimer: 0,
+        facing: 1,
+        animPhase: 0,
+        wetTimer: 0,
+        freezeTimer: 0,
+        freezeResistTimer: 0,
+        slowTimer: 0,
+        hitFlashTicks: 0,
+        attackCooldown: 99,
+        telegraphTimer: 0,
+        telegraphMax: 0,
+        telegraphTargetX: cx,
+        telegraphTargetY: cy,
+        dashTimer: 0,
+        dashVx: 0,
+        dashVy: 0,
+      });
+    }
   }
 
   private getPlayerWaterEmpower(player: PlayerState): WaterEmpowerBonus {
@@ -1260,6 +1427,7 @@ export class GameEngine {
       let nearWater = this.floodActive;
       if (!nearWater) {
         for (const wz of stage.waterZones) {
+          if (wz.id === this.frozenWaterZoneId) continue;
           if (Math.hypot(player.x - wz.x, player.y - wz.y) <= wz.buffRadius) {
             nearWater = true;
             break;
@@ -1720,8 +1888,10 @@ export class GameEngine {
     centerAngle: number,
     count: number,
     stepAngle: number,
+    variant: 'wisp' | 'frost' = 'wisp',
+    orbSpeed = 114,
+    damage = 11,
   ): void {
-    const orbSpeed = 114;
     for (let i = 0; i < count; i++) {
       const ang = centerAngle + (i - (count - 1) / 2) * stepAngle;
       this.enemyProjectiles.push({
@@ -1731,9 +1901,9 @@ export class GameEngine {
         vx: Math.cos(ang) * orbSpeed,
         vy: Math.sin(ang) * orbSpeed,
         radius: 5,
-        damage: 11,
+        damage,
         ttl: 3.2,
-        variant: 'wisp',
+        variant,
       });
     }
   }
@@ -1743,8 +1913,10 @@ export class GameEngine {
     y: number,
     baseAngle: number,
     count: number,
+    variant: 'wisp' | 'frost' = 'wisp',
   ): void {
-    const orbSpeed = 102;
+    const orbSpeed = variant === 'frost' ? 116 : 102;
+    const damage = variant === 'frost' ? 15 : 10;
     for (let i = 0; i < count; i++) {
       const ang = baseAngle + (i * Math.PI * 2) / count;
       this.enemyProjectiles.push({
@@ -1754,9 +1926,9 @@ export class GameEngine {
         vx: Math.cos(ang) * orbSpeed,
         vy: Math.sin(ang) * orbSpeed,
         radius: 4.5,
-        damage: 10,
+        damage,
         ttl: 3.4,
-        variant: 'wisp',
+        variant,
       });
     }
   }
@@ -1789,7 +1961,7 @@ export class GameEngine {
             enemy.wetTimer = Math.max(enemy.wetTimer, 5.0);
             enemy.slowTimer = Math.max(enemy.slowTimer, 1.5);
             // Gentle stagger outward (not screen-wide knockback invincibility)
-            if (!enemy.isBoss && enemy.hp > 0) {
+            if (!enemy.isBoss && enemy.type !== 'frost_core' && enemy.hp > 0) {
               const ang = dist > 0.5 ? Math.atan2(enemy.y - orb.y, enemy.x - orb.x) : 0;
               const kb = enemy.isElite ? 3 : orb.empowered ? 8 : 4;
               enemy.x += Math.cos(ang) * kb;
@@ -1870,10 +2042,12 @@ export class GameEngine {
             this.orbitHitCooldowns.set(cdKey, lv.cooldown);
             this.damageEnemy(enemy, player, damage, 'water', 0);
             // Gentle knockback outward from player
-            const ang = Math.atan2(enemy.y - player.y, enemy.x - player.x);
-            const kb = enemy.isElite ? 3 : 10;
-            enemy.x += Math.cos(ang) * kb;
-            enemy.y += Math.sin(ang) * kb;
+            if (!enemy.isBoss && enemy.type !== 'frost_core') {
+              const ang = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+              const kb = enemy.isElite ? 3 : 10;
+              enemy.x += Math.cos(ang) * kb;
+              enemy.y += Math.sin(ang) * kb;
+            }
           }
         }
       }
@@ -1908,15 +2082,23 @@ export class GameEngine {
     // reduce chip damage — EXCEPT empowered Kanne's high-mass physical water strikes punch through 60% of armor!
     const waterEmp = element === 'water' ? this.getPlayerWaterEmpower(attacker) : null;
     const rawArmor = enemy.isBoss
-      ? enemy.bossPhase >= 3
-        ? 0.25
-        : enemy.bossPhase === 2
-          ? 0.2
-          : 0
+      ? enemy.channelTimer > 0
+        ? 0.55
+        : enemy.type === 'boss_frost_wyrm'
+          ? enemy.bossPhase >= 3
+            ? 0.30
+            : enemy.bossPhase === 2
+              ? 0.25
+              : 0
+          : enemy.bossPhase >= 3
+            ? 0.25
+            : enemy.bossPhase === 2
+              ? 0.2
+              : 0
       : enemy.armorPct;
 
     if (enemy.stunTimer > 0) {
-      finalDamage = Math.round(finalDamage * 1.45);
+      finalDamage = Math.round(finalDamage * (enemy.type === 'boss_frost_wyrm' ? 1.5 : 1.45));
       isCrit = true;
     } else if (rawArmor > 0) {
       const effectiveArmor = rawArmor * (1 - (waterEmp?.active ? waterEmp.armorPierceFrac : 0));
@@ -1946,8 +2128,10 @@ export class GameEngine {
         isCrit = true;
         isShatter = true;
 
-        const bossBusy = enemy.isBoss && (enemy.telegraphTimer > 0 || enemy.dashTimer > 0);
+        const bossBusy =
+          enemy.isBoss && (enemy.telegraphTimer > 0 || enemy.dashTimer > 0 || enemy.channelTimer > 0);
         const canFreeze =
+          enemy.type !== 'frost_core' &&
           enemy.freezeTimer <= 0 &&
           (!enemy.isBoss || (enemy.freezeResistTimer <= 0 && !bossBusy));
 
@@ -2030,8 +2214,10 @@ export class GameEngine {
       this.hazardZones = [];
       this.acidPools = [];
       this.enemyProjectiles = [];
+      this.frozenWaterZoneId = null;
+      this.frozenWaterZoneTimer = 0;
 
-      // Vaporize leftover stray mobs cleanly so the victory crystal celebration is 100% safe!
+      // Vaporize leftover stray mobs & frost cores cleanly so the victory crystal celebration is 100% safe!
       for (const other of this.enemies) {
         if (other.id !== enemy.id && other.hp > 0) {
           other.hp = 0;
@@ -2045,8 +2231,8 @@ export class GameEngine {
         }
       }
 
-      // Erupt 12 large golden Boss Mana Crystals totaling exact fixed bountyXp!
-      const crystalCount = 12;
+      // Erupt gleaming large golden Boss Mana Crystals totaling exact fixed bountyXp!
+      const crystalCount = bountyXp >= 4000 ? 16 : 12;
       const baseVal = Math.floor(bountyXp / crystalCount);
       let remVal = bountyXp - baseVal * crystalCount;
       const pad = stage.wallThickness + 24;
@@ -2112,7 +2298,7 @@ export class GameEngine {
       if (enemy.xpValue > 0) {
         this.spawnOrMergeXpPickup(enemy.x, enemy.y, enemy.xpValue);
       }
-      if (this.rng.next() < 0.045) {
+      if (enemy.type !== 'frost_core' && this.rng.next() < 0.045) {
         this.pickups.push({
           id: this.nextEntityId++,
           kind: 'herb',
@@ -2160,11 +2346,20 @@ export class GameEngine {
       if (e.freezeResistTimer > 0) e.freezeResistTimer = Math.max(0, e.freezeResistTimer - SIM_DT);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - SIM_DT);
 
+      // Stationary destructible Frost Core crystals spawned by Stage 8 Boss during crystal_channel
+      if (e.type === 'frost_core') {
+        e.vx = 0;
+        e.vy = 0;
+        e.animPhase += SIM_DT * 4;
+        continue;
+      }
+
       // Splash wet onto enemies during flood surge, near fountain rim, or wading in creek/canal!
       if (this.floodActive) {
         e.wetTimer = Math.max(e.wetTimer, 2.2);
       }
       for (const wz of stage.waterZones) {
+        if (wz.id === this.frozenWaterZoneId) continue;
         if (Math.hypot(e.x - wz.x, e.y - wz.y) <= wz.wetRadius) {
           e.wetTimer = Math.max(e.wetTimer, 2.8);
         }
@@ -2206,20 +2401,39 @@ export class GameEngine {
         continue;
       }
 
-      // Boss 3-Phase Escalation (65% HP -> Phase 2 Water Armor, 30% HP -> Phase 3 Final Overload!)
+      // Boss 3-Phase Escalation (65% HP -> Phase 2 Armor, 30% HP -> Phase 3 Final Overload!)
       // No free full-map floods: enraging makes the Boss MORE dangerous rather than handing players global buffs!
       if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
         e.bossPhase = 2;
         e.phaseInvulnTimer = 1.2;
         e.bossAttackKind = 'none';
+        e.channelTimer = 0;
+        e.channelMax = 0;
         e.attackCooldown = 0.8;
-        this.spawnEnemy(stage, 'aqueduct_wisp');
-        this.spawnEnemy(stage, 'aqueduct_wisp');
-        this.activeBanner = {
-          title: '⚡ 古代水道巨獸・第 2 階段！展開水壓護膜！',
-          subtitle: '減傷 20% 並召喚水道幽靈 — 引導衝鋒撞牆可擊碎護膜！',
-          ttl: 3.4,
-        };
+        if (e.type === 'boss_frost_wyrm') {
+          this.frozenWaterZoneId = null;
+          this.frozenWaterZoneTimer = 0;
+          for (const other of this.enemies) {
+            if (other.type === 'frost_core' && other.hp > 0) {
+              other.hp = 0;
+            }
+          }
+          this.spawnEnemy(stage, 'phantom_eye');
+          this.spawnEnemy(stage, 'phantom_eye');
+          this.activeBanner = {
+            title: '⚡ 霜鎧古龍・第 2 階段！展開 25% 霜鎧！',
+            subtitle: '召喚魔導之眼干擾走位 — 擊碎魔力冰核即可斷招破防！',
+            ttl: 3.4,
+          };
+        } else {
+          this.spawnEnemy(stage, 'aqueduct_wisp');
+          this.spawnEnemy(stage, 'aqueduct_wisp');
+          this.activeBanner = {
+            title: '⚡ 古代水道巨獸・第 2 階段！展開水壓護膜！',
+            subtitle: '減傷 20% 並召喚水道幽靈 — 引導衝鋒撞牆可擊碎護膜！',
+            ttl: 3.4,
+          };
+        }
         this.tickEvents.push({
           type: 'wave_banner',
           title: this.activeBanner.title,
@@ -2232,19 +2446,132 @@ export class GameEngine {
         e.bossPhase = 3;
         e.phaseInvulnTimer = 1.2;
         e.bossAttackKind = 'none';
+        e.channelTimer = 0;
+        e.channelMax = 0;
         e.attackCooldown = 0.7;
-        this.spawnEnemy(stage, 'aqueduct_wisp');
-        this.spawnEnemy(stage, 'aqueduct_wisp');
-        this.activeBanner = {
-          title: '🔥 最終過載・第 3 階段！全周水壓彈幕解鎖！',
-          subtitle: '水壓護膜強化至 25% 且攻擊全面加速 — 抓準破防做最後一擊！',
-          ttl: 3.6,
-        };
+        if (e.type === 'boss_frost_wyrm') {
+          this.frozenWaterZoneId = null;
+          this.frozenWaterZoneTimer = 0;
+          for (const other of this.enemies) {
+            if (other.type === 'frost_core' && other.hp > 0) {
+              other.hp = 0;
+            }
+          }
+          this.spawnEnemy(stage, 'phantom_eye');
+          this.spawnEnemy(stage, 'phantom_eye');
+          this.activeBanner = {
+            title: '🔥 霜鎧古龍・第 3 階段！極寒星環解鎖！',
+            subtitle: '霜鎧減傷提升至 30% 且詠唱加速 — 把握斷招破防全力反擊！',
+            ttl: 3.6,
+          };
+        } else {
+          this.spawnEnemy(stage, 'aqueduct_wisp');
+          this.spawnEnemy(stage, 'aqueduct_wisp');
+          this.activeBanner = {
+            title: '🔥 最終過載・第 3 階段！全周水壓彈幕解鎖！',
+            subtitle: '水壓護膜強化至 25% 且攻擊全面加速 — 抓準破防做最後一擊！',
+            ttl: 3.6,
+          };
+        }
         this.tickEvents.push({
           type: 'wave_banner',
           title: this.activeBanner.title,
           subtitle: this.activeBanner.subtitle,
         });
+        continue;
+      }
+
+      // Stage 8 Frost Wyrm Active Crystal Channeling:
+      // Destroy BOTH Frost Cores in time -> interrupt, thaw frozen geothermal vent, stun Boss 2.6s (+50% dmg)!
+      // Otherwise -> Frost Cataclysm (12-way frost nova + 6 ground frost explosions)!
+      if (e.isBoss && e.channelTimer > 0) {
+        e.channelTimer = Math.max(0, e.channelTimer - SIM_DT);
+        e.vx = 0;
+        e.vy = 0;
+        e.animPhase += SIM_DT * 6;
+        const coresLeft = this.enemies.filter((x) => x.type === 'frost_core' && x.hp > 0).length;
+        if (coresLeft === 0) {
+          e.channelTimer = 0;
+          e.channelMax = 0;
+          e.bossAttackKind = 'none';
+          e.stunTimer = 2.8;
+          e.attackCooldown = e.bossPhase >= 3 ? 1.25 : 1.65;
+          this.frozenWaterZoneId = null;
+          this.frozenWaterZoneTimer = 0;
+          // Resonant crystal shatter backlash directly cracks Boss frost armor!
+          const backlash = Math.round(e.maxHp * 0.045);
+          e.hp = Math.max(1, e.hp - backlash);
+          e.hitFlashTicks = 6;
+          this.tickEvents.push({
+            type: 'damage',
+            x: e.x,
+            y: e.y - e.radius - 4,
+            amount: backlash,
+            element: 'arcane',
+            isCrit: true,
+            isShatter: true,
+            isFreeze: false,
+          });
+          this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
+          this.activeBanner = {
+            title: '★ 魔力冰核全數擊碎！古龍反噬破防 2.8 秒！',
+            subtitle: `冰核魔力反噬造成 ${backlash} 傷害並解凍地熱泉 — 破防期間 +50% 傷害！`,
+            ttl: 2.6,
+          };
+          if (this.bossStunRewardCooldown <= 0) {
+            this.bossStunRewardCooldown = 28;
+            this.pickups.push({
+              id: this.nextEntityId++,
+              kind: 'herb',
+              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
+              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 20)),
+              value: 24,
+              magnetTargetId: null,
+            });
+          }
+        } else if (e.channelTimer <= 0) {
+          e.channelMax = 0;
+          e.bossAttackKind = 'none';
+          e.attackCooldown = e.bossPhase >= 3 ? 1.3 : 1.75;
+          // Consume remaining frost cores to unleash Frost Cataclysm!
+          for (const other of this.enemies) {
+            if (other.type === 'frost_core' && other.hp > 0) {
+              other.hp = 0;
+              this.tickEvents.push({
+                type: 'enemy_death',
+                enemyType: 'frost_core',
+                x: other.x,
+                y: other.y,
+                isElite: false,
+              });
+            }
+          }
+          if (this.frozenWaterZoneId) {
+            this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 4.0);
+          }
+          this.fireBossNovaVolley(e.x, e.y, 0.25, 12, 'frost');
+          const pad = stage.wallThickness + 34;
+          for (let h = 0; h < 6; h++) {
+            const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
+            const ang = (h / 6) * Math.PI * 2 + 0.4;
+            const bx = pTarget ? pTarget.x + Math.cos(ang) * (h < 2 ? 22 : 76) : e.x + Math.cos(ang) * 120;
+            const by = pTarget ? pTarget.y + Math.sin(ang) * (h < 2 ? 22 : 76) : e.y + Math.sin(ang) * 120;
+            this.hazardZones.push({
+              id: this.nextEntityId++,
+              x: Math.max(pad, Math.min(stage.width - pad, bx)),
+              y: Math.max(pad, Math.min(stage.height - pad, by)),
+              radius: 46,
+              damage: 20,
+              delay: 0.68 + h * 0.12,
+              maxDelay: 0.68 + h * 0.12,
+            });
+          }
+          this.activeBanner = {
+            title: '❄ 極寒大招爆發！閃避全場冰爆！',
+            subtitle: '未能及時擊碎冰核 — 避開冰爆衝擊並等待泉眼解凍！',
+            ttl: 2.6,
+          };
+        }
         continue;
       }
 
@@ -2318,10 +2645,60 @@ export class GameEngine {
                 this.bossSecondVolleyTimer = 0.36;
                 this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.11, kind: 'fan' };
               }
+            } else if (e.bossAttackKind === 'frost_breath') {
+              this.fireBossFanVolley(e.x, e.y, ang, e.bossPhase >= 3 ? 8 : 7, 0.17, 'frost', 142, 16);
+              if (e.bossPhase >= 2) {
+                this.bossSecondVolleyTimer = 0.32;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.09, kind: 'frost_fan' };
+              }
             } else if (e.bossAttackKind === 'nova_barrage') {
-              this.fireBossNovaVolley(e.x, e.y, ang, 10);
-              this.bossSecondVolleyTimer = 0.42;
-              this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'nova' };
+              if (e.type === 'boss_frost_wyrm') {
+                this.fireBossNovaVolley(e.x, e.y, ang, 12, 'frost');
+                this.bossSecondVolleyTimer = 0.40;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'frost_nova' };
+              } else {
+                this.fireBossNovaVolley(e.x, e.y, ang, 10, 'wisp');
+                this.bossSecondVolleyTimer = 0.42;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'nova' };
+              }
+            } else if (e.bossAttackKind === 'ice_barrage') {
+              const pad = stage.wallThickness + 30;
+              const ringCount = e.bossPhase >= 3 ? 6 : e.bossPhase === 2 ? 5 : 4;
+              for (let r = 0; r < ringCount; r++) {
+                const leadX = target ? target.x + target.vx * (0.26 * r) : e.telegraphTargetX;
+                const leadY = target ? target.y + target.vy * (0.26 * r) : e.telegraphTargetY;
+                const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-22, 22)));
+                const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-22, 22)));
+                this.hazardZones.push({
+                  id: this.nextEntityId++,
+                  x: hx,
+                  y: hy,
+                  radius: 44,
+                  damage: 18,
+                  delay: 0.70 + r * 0.20,
+                  maxDelay: 0.70 + r * 0.20,
+                });
+              }
+            } else if (e.bossAttackKind === 'crystal_channel') {
+              this.spawnFrostCores(stage, e.x, e.y);
+              const chanDur = e.bossPhase >= 3 ? 7.2 : 8.2;
+              e.channelTimer = chanDur;
+              e.channelMax = chanDur;
+              if (stage.waterZones.length > 0) {
+                const ventIdx = Math.floor(e.bossPatternIdx / 3) % stage.waterZones.length;
+                this.frozenWaterZoneId = stage.waterZones[ventIdx].id;
+                this.frozenWaterZoneTimer = chanDur + 2.0;
+              }
+              this.activeBanner = {
+                title: '❄ 霜鎧古龍蓄力詠唱！一處地熱泉已被凍封！',
+                subtitle: '快擊碎場上 2 顆魔力冰核斷招（詠唱期間古龍減傷 55%）！',
+                ttl: 3.4,
+              };
+              this.tickEvents.push({
+                type: 'wave_banner',
+                title: this.activeBanner.title,
+                subtitle: this.activeBanner.subtitle,
+              });
             } else if (e.bossAttackKind === 'slam_ring') {
               const pad = stage.wallThickness + 28;
               const ringCount = e.bossPhase >= 3 ? 5 : e.bossPhase === 2 ? 4 : 3;
@@ -2347,7 +2724,9 @@ export class GameEngine {
               e.dashVy = Math.sin(ang) * chargeSpd;
               e.facing = e.dashVx >= 0 ? 1 : -1;
             }
-            e.bossAttackKind = 'none';
+            if (e.channelTimer <= 0) {
+              e.bossAttackKind = 'none';
+            }
           } else if (e.type === 'dash_wolf' || e.type === 'canyon_hawk') {
             const dashSpd = e.type === 'canyon_hawk' ? 232 : 188;
             e.dashTimer = 0.42;
@@ -2471,27 +2850,51 @@ export class GameEngine {
 
           if (e.isBoss) {
             e.attackCooldown -= SIM_DT;
-            if (e.attackCooldown <= 0 && dist <= 390) {
-              const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge' | 'nova_barrage'> =
-                e.bossPhase >= 3
-                  ? ['fan_barrage', 'slam_ring', 'charge', 'nova_barrage']
-                  : ['fan_barrage', 'slam_ring', 'charge'];
-              const pick = patterns[e.bossPatternIdx % patterns.length];
-              e.bossPatternIdx += 1;
-              e.bossAttackKind = pick;
-              e.attackCooldown = e.bossPhase >= 3 ? 1.15 : e.bossPhase === 2 ? 1.35 : 1.85;
-              const telegraphDur =
-                pick === 'charge'
-                  ? 0.72
-                  : pick === 'nova_barrage'
-                    ? 0.70
-                    : pick === 'slam_ring'
+            if (e.attackCooldown <= 0 && dist <= 420) {
+              if (e.type === 'boss_frost_wyrm') {
+                const patterns: Array<'frost_breath' | 'ice_barrage' | 'crystal_channel' | 'nova_barrage'> =
+                  e.bossPhase >= 3
+                    ? ['frost_breath', 'ice_barrage', 'crystal_channel', 'nova_barrage']
+                    : ['frost_breath', 'ice_barrage', 'crystal_channel'];
+                let pick = patterns[e.bossPatternIdx % patterns.length];
+                e.bossPatternIdx += 1;
+                if (pick === 'crystal_channel' && this.enemies.some((x) => x.type === 'frost_core' && x.hp > 0)) {
+                  pick = 'frost_breath';
+                }
+                e.bossAttackKind = pick;
+                e.attackCooldown = e.bossPhase >= 3 ? 1.2 : e.bossPhase === 2 ? 1.45 : 1.95;
+                const telegraphDur =
+                  pick === 'crystal_channel'
+                    ? 0.45
+                    : pick === 'ice_barrage'
                       ? 0.50
-                      : 0.65;
-              e.telegraphTimer = telegraphDur;
-              e.telegraphMax = telegraphDur;
-              e.telegraphTargetX = target.x;
-              e.telegraphTargetY = target.y;
+                      : 0.68;
+                e.telegraphTimer = telegraphDur;
+                e.telegraphMax = telegraphDur;
+                e.telegraphTargetX = target.x;
+                e.telegraphTargetY = target.y;
+              } else if (dist <= 390) {
+                const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge' | 'nova_barrage'> =
+                  e.bossPhase >= 3
+                    ? ['fan_barrage', 'slam_ring', 'charge', 'nova_barrage']
+                    : ['fan_barrage', 'slam_ring', 'charge'];
+                const pick = patterns[e.bossPatternIdx % patterns.length];
+                e.bossPatternIdx += 1;
+                e.bossAttackKind = pick;
+                e.attackCooldown = e.bossPhase >= 3 ? 1.15 : e.bossPhase === 2 ? 1.35 : 1.85;
+                const telegraphDur =
+                  pick === 'charge'
+                    ? 0.72
+                    : pick === 'nova_barrage'
+                      ? 0.70
+                      : pick === 'slam_ring'
+                        ? 0.50
+                        : 0.65;
+                e.telegraphTimer = telegraphDur;
+                e.telegraphMax = telegraphDur;
+                e.telegraphTargetX = target.x;
+                e.telegraphTargetY = target.y;
+              }
             }
           } else if (e.type === 'dash_wolf' || e.type === 'canyon_hawk') {
             e.attackCooldown -= SIM_DT;
@@ -2559,7 +2962,7 @@ export class GameEngine {
             e.x -= nx * push;
             e.y -= ny * push;
           }
-          if (!other.isBoss) {
+          if (!other.isBoss && other.type !== 'frost_core') {
             other.x += nx * push;
             other.y += ny * push;
           }
@@ -2600,9 +3003,11 @@ export class GameEngine {
       for (const enemy of this.enemies) {
         const d = Math.hypot(enemy.x - player.x, enemy.y - player.y);
         if (d <= radius) {
-          const ang = Math.atan2(enemy.y - player.y, enemy.x - player.x);
-          enemy.x += Math.cos(ang) * (enemy.isElite ? 12 : 28);
-          enemy.y += Math.sin(ang) * (enemy.isElite ? 12 : 28);
+          if (enemy.type !== 'frost_core' && !enemy.isBoss) {
+            const ang = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+            enemy.x += Math.cos(ang) * (enemy.isElite ? 12 : 28);
+            enemy.y += Math.sin(ang) * (enemy.isElite ? 12 : 28);
+          }
           this.damageEnemy(enemy, player, dmg, 'arcane', 0);
         }
       }
@@ -2638,9 +3043,16 @@ export class GameEngine {
   private updatePickups(): void {
     const remaining: PickupState[] = [];
     const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+    const bossBurstPause = this.bossDefeated && this.bossMagnetDelay > 0;
     const bossVacuum = this.bossDefeated && this.bossMagnetDelay <= 0;
+    const sweepVacuum = this.stageClearSweep;
 
     for (const pk of this.pickups) {
+      if (bossBurstPause) {
+        remaining.push(pk);
+        continue;
+      }
+      const globalPull = bossVacuum || (sweepVacuum && pk.kind !== 'herb');
       let target: PlayerState | null = null;
       if (pk.magnetTargetId) {
         const existing = this.players.get(pk.magnetTargetId);
@@ -2653,7 +3065,7 @@ export class GameEngine {
         let bestDist = Infinity;
         for (const p of alivePlayers) {
           const d = Math.hypot(p.x - pk.x, p.y - pk.y);
-          const range = bossVacuum ? Infinity : this.getPlayerMagnetRadius(p);
+          const range = globalPull ? Infinity : this.getPlayerMagnetRadius(p);
           if (d <= range && d < bestDist) {
             bestDist = d;
             target = p;
@@ -2668,11 +3080,11 @@ export class GameEngine {
         const dx = target.x - pk.x;
         const dy = target.y - pk.y;
         const dist = Math.hypot(dx, dy);
-        if (dist <= (bossVacuum ? 16 : 11)) {
+        if (dist <= (sweepVacuum ? 18 : bossVacuum ? 16 : 11)) {
           this.collectPickup(target, pk);
           continue;
         }
-        const pullSpeed = bossVacuum ? 460 : 240;
+        const pullSpeed = sweepVacuum ? 520 : bossVacuum ? 460 : 240;
         pk.x += (dx / dist) * pullSpeed * SIM_DT;
         pk.y += (dy / dist) * pullSpeed * SIM_DT;
       }
@@ -2772,7 +3184,7 @@ export class GameEngine {
       r.sp += 1;
       r.ap += 1;
       r.hp = Math.min(r.maxHp, r.hp + 8);
-      if (!r.pendingQuickPerks && !this.bossDefeated) {
+      if (!r.pendingQuickPerks && !this.bossDefeated && !this.stageClearSweep) {
         r.pendingQuickPerks = this.rollQuickPerks();
       }
       this.tickEvents.push({
@@ -2851,7 +3263,7 @@ export class GameEngine {
         const by = actor.y;
         this.pushOutOfObstacle(actor, radius, obs);
         if (
-          (obs.kind === 'ruin_wall' || obs.kind === 'pillar') &&
+          (obs.kind === 'ruin_wall' || obs.kind === 'pillar' || obs.kind === 'ice_pillar') &&
           (Math.abs(actor.x - bx) > 0.25 || Math.abs(actor.y - by) > 0.25)
         ) {
           hitWall = true;
@@ -2950,6 +3362,8 @@ export class GameEngine {
       bossHp: activeBoss ? Math.max(0, activeBoss.hp) : 0,
       bossMaxHp: activeBoss ? activeBoss.maxHp : 0,
       bossVictoryActive: this.bossDefeated && this.bossClearDelay > 0,
+      stageSweepActive: this.stageClearSweep,
+      frozenWaterZoneId: this.frozenWaterZoneId,
       lastBossBountyXp: this.lastBossBountyXp,
       floodActive: this.floodActive,
       floodRemaining: this.floodRemaining,

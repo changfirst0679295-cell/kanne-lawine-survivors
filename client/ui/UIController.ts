@@ -285,6 +285,10 @@ export class UIController {
         this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
         this.hudTimer.classList.remove('boss-duel');
       }
+    } else if (snap.stageSweepActive) {
+      this.hudTimerCaption.classList.add('hidden');
+      this.hudTimer.textContent = '★ 回收結晶…';
+      this.hudTimer.classList.add('boss-duel');
     } else {
       this.hudTimerCaption.classList.add('hidden');
       const rem = Math.max(0, Math.ceil(snap.stageDuration - snap.stageElapsed));
@@ -303,17 +307,25 @@ export class UIController {
 
     // Dedicated Boss HP Bar (takes priority over Elite bar)
     if (snap.bossActive && snap.bossMaxHp > 0) {
+      const bossEntity = snap.enemies.find((e) => e.isBoss && e.hp > 0);
+      const isFrostWyrm = bossEntity?.type === 'boss_frost_wyrm';
       this.hudBossWrap.classList.remove('hidden');
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
       this.hudBossName.textContent = snap.bossName ?? '頭目魔物';
       this.hudBossTitle.textContent = snap.bossTitle ?? '';
       this.hudBossPhase.textContent =
-        snap.bossPhase >= 3
-          ? '🔥 第 3 階段・最終過載'
-          : snap.bossPhase === 2
-            ? '⚡ 第 2 階段・水壓護膜'
-            : '第 1 階段';
+        isFrostWyrm && bossEntity && bossEntity.channelTimer > 0
+          ? `❄ 蓄力詠唱 ${bossEntity.channelTimer.toFixed(1)}s — 擊碎雙冰核！`
+          : snap.bossPhase >= 3
+            ? isFrostWyrm
+              ? '🔥 第 3 階段・極寒過載'
+              : '🔥 第 3 階段・最終過載'
+            : snap.bossPhase === 2
+              ? isFrostWyrm
+                ? '⚡ 第 2 階段・霜鎧護盾'
+                : '⚡ 第 2 階段・水壓護膜'
+              : '第 1 階段';
       const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
       this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
@@ -465,9 +477,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業 → 五級／四級 → 三級前哨（第 1～7 關實裝 / 全 10 關規劃）</div>
+          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業 → 五級／四級 → 三級魔法使認證 BOSS（第 1～8 關實裝 / 全 10 關規劃）</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">學校畢業 BOSS → 五級峽谷 → 四級古河床 → 三級前哨「古堡試煉迴廊」，邁向三級 BOSS 與結界破碎</p>
+          <p class="game-subtitle">學校畢業 BOSS → 五級峽谷 → 四級古河床 → 三級古堡前哨 → 第 8 關「霜鎧古龍」三級認證決戰！</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -845,9 +857,9 @@ export class UIController {
       <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
         <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charCfg.name}" />
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
-        <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
+        <h2 class="end-title">${victory ? '三級魔法使認證通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功突破「五級峽谷 → 四級古河床 → 三級前哨古堡試煉迴廊」全部 7 關高壓考驗！接下來古堡深處的冰原大門已開啟，將正面迎戰第 8 關「三級魔法使認證」BOSS 戰！` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體、水源轉點與走位拉扯再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}成功討伐第 8 關「霜鎧古龍」，正式取得三級魔法使資格！魔法都市奧伊薩斯特的大門近在眼前，接下來將準備踏上第 9～10 關的一級魔法使測驗「結界破碎」終章！` : snap.stageId === 'stage_8_frost_ruins' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰霜鎧古龍時，利用 4 根冰柱遮蔽冰霜吐息；古龍蓄力凍封地熱泉時，務必優先擊碎場上 2 顆「魔力冰核」斷招破防並解凍水源！` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體、水源轉點與走位拉扯再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">

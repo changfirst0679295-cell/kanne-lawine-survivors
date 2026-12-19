@@ -43,8 +43,8 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
   engine.handleCommand('p1', { type: 'cutscene_skip' });
   assert.equal(engine.getSnapshot().phase, 'PLAYING');
 
-  // Run full 75 seconds of Stage 1 tutorial with basic kiting movement
-  for (let t = 0; t < 76 * SIM_TICK_RATE; t++) {
+  // Run full 75 seconds of Stage 1 tutorial (+ snappy ~1.65s ground XP auto-sweep) with basic kiting movement
+  for (let t = 0; t < 79 * SIM_TICK_RATE; t++) {
     const cur = engine.getSnapshot();
     const p = cur.players[0];
     let dx = (480 - p.x) * 0.002;
@@ -702,4 +702,191 @@ test('Stage 7 Fortress Hall: phantom_eye homing orbs, 40%-armored obsidian_golem
   assert.equal(sawDryCenter, true, 'Stage 7 center hall must be dry');
   assert.equal(sawBasinBuff, true, 'Stepping beside a tiny marble basin must grant Kanne water buff');
   assert.equal(sawUnexpectedCrate, false, 'Stage 7 must NOT spawn free timed supply crates');
+});
+
+test('Survive-stage end-of-round sweep vacuums ALREADY-DROPPED ground XP without killing remaining enemies', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 1212,
+    storyEnabled: false,
+    initialStageId: 'stage_1_courtyard',
+  });
+  engine.addPlayer('p1', 'SweepTester', 'lawine');
+  engine.handleCommand('p1', { type: 'start_game' });
+
+  const internal = engine as unknown as {
+    stageElapsed: number;
+    enemies: Array<{ id: number; hp: number; xpValue: number }>;
+    pickups: Array<{ id: number; kind: 'xp_small' | 'xp_large' | 'herb'; x: number; y: number; value: number; magnetTargetId: string | null }>;
+    players: Map<string, { xp: number; level: number; kills: number; hp: number; maxHp: number }>;
+  };
+
+  // Run 3 seconds so normal enemies spawn on the field
+  for (let i = 0; i < 3 * SIM_TICK_RATE; i++) engine.step();
+  assert.ok(internal.enemies.length >= 2, 'Live enemies should be on the field right before timer ends');
+
+  // Record exact kills & xp before end-of-stage, then place 2 known ground XP crystals far away (55 + 45 = 100 XP)
+  const ip = internal.players.get('p1')!;
+  ip.xp = 0;
+  ip.level = 1;
+  ip.hp = ip.maxHp;
+  const killsBeforeExpire = ip.kills;
+  internal.pickups = [
+    { id: 9001, kind: 'xp_small', x: 100, y: 100, value: 45, magnetTargetId: null },
+    { id: 9002, kind: 'xp_large', x: 860, y: 540, value: 55, magnetTargetId: null },
+  ];
+  // Jump right to 74.98s so next tick triggers end-of-stage sweep!
+  internal.stageElapsed = 74.98;
+
+  let sawSweepActive = false;
+  let sawEnemyDespawnWithoutKill = false;
+  for (let i = 0; i < 3 * SIM_TICK_RATE; i++) {
+    const snap = engine.step();
+    if (snap.stageSweepActive) {
+      sawSweepActive = true;
+      if (snap.enemies.length === 0) sawEnemyDespawnWithoutKill = true;
+    }
+    if (snap.phase === 'STAGE_PREP') break;
+  }
+
+  const endSnap = engine.getSnapshot();
+  assert.equal(sawSweepActive, true, 'Survive stage with ground XP must enter stageSweepActive before prep');
+  assert.equal(sawEnemyDespawnWithoutKill, true, 'Surviving enemies must despawn cleanly during sweep');
+  assert.equal(endSnap.phase, 'STAGE_PREP', 'Stage should smoothly finish into STAGE_PREP after vacuuming ground XP');
+  assert.equal(
+    endSnap.players[0].kills,
+    killsBeforeExpire,
+    'Surviving enemies must NOT be auto-killed for extra kill credit or extra XP!',
+  );
+  // Total collected XP should be EXACTLY 100 (LV1->LV2 takes 80 XP, leaving 20 XP at LV2)
+  assert.equal(endSnap.players[0].level, 2, '100 swept ground XP should level LV1 (80 to next) -> LV2');
+  assert.equal(endSnap.players[0].xp, 20, 'Remaining XP after LV2 should be exact 20 (zero bonus XP from despawned mobs)');
+});
+
+test('Stage 8 Frost Ruins Boss Gate: 30s vanguard -> Frost Wyrm, Crystal Channel freezes vent & spawns 2 Frost Cores, breaking cores interrupts & stuns, Boss kill bursts +4600 XP', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 8888,
+    storyEnabled: false,
+    initialStageId: 'stage_8_frost_ruins',
+  });
+  engine.addPlayer('p1', 'FrostTester', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+
+  const internal = engine as unknown as {
+    stageElapsed: number;
+    enemies: Array<{
+      id: number;
+      type: string;
+      isBoss: boolean;
+      bossPhase: number;
+      channelTimer: number;
+      stunTimer: number;
+      hp: number;
+      maxHp: number;
+      x: number;
+      y: number;
+      xpValue: number;
+    }>;
+    players: Map<string, { hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
+  };
+  const ip = internal.players.get('p1')!;
+  ip.maxHp = 500;
+  ip.hp = 500;
+  ip.level = 14;
+  ip.stats.power = 8;
+
+  // Jump right to 29.95s so Frost Wyrm descends cleanly!
+  internal.enemies = [];
+  internal.stageElapsed = 29.95;
+  for (let i = 0; i < 6; i++) engine.step();
+
+  let snap = engine.getSnapshot();
+  assert.equal(snap.bossActive, true, 'Frost Wyrm Boss must descend at 30s');
+  assert.equal(snap.bossName, '霜鎧古龍');
+  assert.equal(snap.objective, 'defeat_boss');
+
+  // Observe Frost Wyrm cycle until it enters crystal_channel (spawning 2 frost_core crystals & freezing 1 geothermal vent!)
+  let sawFrostBreath = false;
+  let sawCrystalChannel = false;
+  let sawFrozenVent = false;
+  let sawTwoFrostCores = false;
+  for (let t = 0; t < 24 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const boss = cur.enemies.find((e) => e.isBoss);
+    if (boss) {
+      const p = cur.players[0];
+      // Stay at medium distance so Frost Wyrm stays in attack range without killing cores early
+      engine.handleCommand('p1', {
+        type: 'input',
+        dx: boss.x + 210 - p.x,
+        dy: boss.y - p.y,
+      });
+    }
+    snap = engine.step();
+    if (snap.enemyProjectiles.some((ep) => ep.variant === 'frost')) sawFrostBreath = true;
+    const b = snap.enemies.find((e) => e.isBoss);
+    if (b && b.channelTimer > 0) {
+      sawCrystalChannel = true;
+      if (snap.frozenWaterZoneId !== null) sawFrozenVent = true;
+      const cores = snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0);
+      if (cores.length === 2) {
+        sawTwoFrostCores = true;
+        for (const c of cores) {
+          assert.equal(c.xpValue, 0, 'Frost Cores must drop 0 XP');
+        }
+        break;
+      }
+    }
+  }
+
+  assert.equal(sawFrostBreath, true, 'Frost Wyrm should fire icy frost shards');
+  assert.equal(sawCrystalChannel, true, 'Frost Wyrm should enter Crystal Channel phase');
+  assert.equal(sawFrozenVent, true, 'Crystal Channel must freeze one of the 2 geothermal vents');
+  assert.equal(sawTwoFrostCores, true, 'Crystal Channel must spawn 2 destructible Frost Cores');
+
+  // Now shatter both Frost Cores -> Boss MUST immediately interrupt channel, thaw frozen vent, and get stunned 2.6s!
+  for (const e of internal.enemies) {
+    if (e.type === 'frost_core') e.hp = 0;
+  }
+  const afterBreak = engine.step();
+  const bossAfterBreak = afterBreak.enemies.find((e) => e.isBoss)!;
+  assert.equal(bossAfterBreak.channelTimer, 0, 'Breaking both Frost Cores must interrupt Boss channel');
+  assert.ok(bossAfterBreak.stunTimer >= 2.4, `Breaking both Frost Cores must stun Boss ~2.6s, got ${bossAfterBreak.stunTimer}`);
+  assert.equal(afterBreak.frozenWaterZoneId, null, 'Interrupting Crystal Channel must immediately thaw the frozen vent');
+
+  // Defeat Frost Wyrm -> verify 16-crystal +4600 XP Scheme A burst -> VICTORY!
+  const bossRef = internal.enemies.find((e) => e.isBoss)!;
+  const lvBeforeKill = afterBreak.players[0].level;
+  internal.enemies = [bossRef];
+  bossRef.bossPhase = 3;
+  bossRef.stunTimer = 0;
+  bossRef.hp = 1;
+  ip.stats.power = 15;
+
+  let sawSixteenCrystals = false;
+  for (let t = 0; t < 10 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const b = cur.enemies.find((e) => e.isBoss);
+    if (b) {
+      const p = cur.players[0];
+      engine.handleCommand('p1', { type: 'input', dx: b.x - p.x, dy: b.y - p.y });
+    }
+    const s = engine.step();
+    if (s.bossVictoryActive && s.pickups.filter((pk) => pk.kind === 'xp_large').length >= 14) {
+      sawSixteenCrystals = true;
+    }
+    if (s.phase === 'VICTORY') break;
+  }
+
+  const finalSnap = engine.getSnapshot();
+  assert.equal(sawSixteenCrystals, true, 'Defeating Frost Wyrm must erupt 16 golden Boss Mana Crystals');
+  assert.equal(finalSnap.phase, 'VICTORY', 'Defeating Stage 8 Boss should reach VICTORY (3rd-Class Mage certified!)');
+  assert.equal(finalSnap.lastBossBountyXp, 4600);
+  assert.ok(
+    finalSnap.players[0].level >= lvBeforeKill + 2,
+    `4600 XP bounty should grant multiple levels from LV ${lvBeforeKill}, got LV ${finalSnap.players[0].level}`,
+  );
 });

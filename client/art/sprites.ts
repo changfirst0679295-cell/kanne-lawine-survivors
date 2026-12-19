@@ -899,6 +899,154 @@ const BOSS_AQUEDUCT_F2 = [
   '................................',
 ];
 
+const FROST_CORE_COLORS: Record<string, string> = {
+  o: '#0c182e',
+  d: '#194f8a',
+  m: '#3899e0',
+  l: '#94ebff',
+  w: '#f2ffff',
+  g: '#e8b948', // arcane golden core collar
+  y: '#fff4a8',
+};
+
+const FROST_CORE_F1 = [
+  '........oo........',
+  '.......olwo.......',
+  '......olwwlo......',
+  '.....ollwwmlo.....',
+  '....ollmwwmmlo....',
+  '...ollmmwwmmdlo...',
+  '..ooolmmwwmmdooo..',
+  '.ogyoolmwwmdooygo.',
+  '.ogoolmmwwmmdoogo.',
+  '..o.olmmwwmmdo.o..',
+  '....olmmwwmmdo....',
+  '....olmwwwwmdo....',
+  '....olmmwwmmdo....',
+  '....odmmwwmmdo....',
+  '.....odmwwmdo.....',
+  '.....odmwwddo.....',
+  '......odmddo......',
+  '.......oddo.......',
+  '........oo........',
+  '......oy..yo......',
+  '........oo........',
+  '..................',
+];
+
+const FROST_CORE_F2 = [
+  '..................',
+  '........oo........',
+  '.......owwo.......',
+  '......olwwwo......',
+  '.....ollwwmlo.....',
+  '....ollwwwwmlo....',
+  '...ollmwwwwmdlo...',
+  '..ooolmwwwwmdooo..',
+  '.oyyoolwwwwdooyyo.',
+  '.ogyolmmwwmmdoygo.',
+  '..o.olmmwwmmdo.o..',
+  '....olmmwwmmdo....',
+  '....olmmwwmmdo....',
+  '....odmmwwmmdo....',
+  '.....odmwwmdo.....',
+  '.....odmwwddo.....',
+  '......odmddo......',
+  '.......oddo.......',
+  '........oo........',
+  '.....oy....yo.....',
+  '..................',
+  '..................',
+];
+
+const BOSS_FROST_WYRM_COLORS: Record<string, string> = {
+  o: '#0b1426', // deep midnight outline
+  d: '#1b3861', // deep glacial scale
+  m: '#376da3', // frost armor plate
+  l: '#7ec8f2', // icy crystal ridge
+  i: '#c7f4ff', // bright frost spike / wing membrane
+  w: '#f4ffff', // pure diamond glare
+  c: '#1bc4e8', // glacial mana core
+  a: '#7cfaff', // bright mana aura
+  g: '#e6b84c', // ancient dragon crown / golden iris
+  y: '#fff28c', // radiant eye glint
+  k: '#101a2e', // dark jaw shadow
+};
+
+const BOSS_FROST_WYRM_F1 = [
+  '..oo..........oo....oo..........oo..',
+  '.oiwo........oiwo..owio........owio.',
+  'oiiwo...ooo..olwo..owlo..ooo...owiio',
+  'oiliwo.oiiwo..ooollooo..owiio.owilio',
+  'olmliwooimliooolllllloooilmioowilmlo',
+  'odmmlioommmllolmmggmmlollmmmooilmmdo',
+  'odmmmloommmmmmmkggggkmmmmmmmoomlmmdo',
+  '.odmmmooommmmkyykddkyykmmmmooommmdo.',
+  '.odmmmloommmmkgkkddkkgkmmmmoomlmmdo.',
+  '..odmmmooommmmmkllllkmmmmmooommmdo..',
+  '..oodmmo..oommllwwwwllmmoollmmmdoo..',
+  '...oimmo.oolmmmdccccdmmmloo.ommio...',
+  '....oo..olmmmdccawwaccdmmmlo..oo....',
+  '.......olmmmmdcawwwwacdmmmmlo.......',
+  '......olmmllmdcawwwwacdmllmmlo......',
+  '.....olmmillmdccawwaccdmllimmlo.....',
+  '.....ommmillmmdccccccdmmllimmmo.....',
+  '.....odmmlllmmmdccccdmmmlllmmdo.....',
+  '.....oodmmmmmmmmllllmmmmmmmmdoo.....',
+  '......odddddmmmmmmmmmmmmdddddo......',
+  '.....oommllmmddmmmmmmddmmllmmmo.....',
+  '....oimmmllmmmdmmmmmmmdmmllmmmio....',
+  '....oimmdooommmmmmmmmmmmooodmmio....',
+  '....oiiwo..odmmmmmmmmmdo...owiio....',
+  '....oooo...odmmmdoodmmmdo..oooo.....',
+  '...........odmmmdoodmmmdo...........',
+  '..........olmmmmdoodmmmmlo..........',
+  '..........olmmddo..oddmmlo..........',
+  '.........oiiwddo....oddwiio.........',
+  '.........oiiddo......oddiio.........',
+  '.........ooooo........ooooo.........',
+  '....................................',
+  '....................................',
+  '....................................',
+];
+
+const BOSS_FROST_WYRM_F2 = [
+  '....................................',
+  '....oo........oo....oo........oo....',
+  '...oiwo......oiwo..owio......owio...',
+  '..oiiwo.ooo..olwo..owlo..ooo.owiio..',
+  '.oiliwooiiwo..ooollooo..owiioowilio.',
+  '.olmliooimliooolllllloooilmiooilmlo.',
+  'odmmlioommmllolmmggmmlollmmmooilmmdo',
+  'odmmmloommmmmmmkggggkmmmmmmmoomlmmdo',
+  'odmmmmooommmmkyykddkyykmmmmooommmmdo',
+  '.odmmmloommmmkykkddkkykmmmmoomlmmdo.',
+  '.oodmmmooommmmmkllllkmmmmmooommmmdoo',
+  '..oodmmo..oommllwwwwllmmoollmmmdoo..',
+  '...oimmo.oolmmmdcaaacdmmmloo.ommio..',
+  '....oo..olmmmdcawwwwacdmmmlo..oo....',
+  '.......olmmmmdcwwwwwwcdmmmmlo.......',
+  '......olmmllmdcwwwwwwcdmllmmlo......',
+  '.....olmmillmdcawwwwacdmllimmlo.....',
+  '.....ommmillmmdcaaaaacmmllimmmo.....',
+  '.....odmmlllmmmdccccdmmmlllmmdo.....',
+  '.....oodmmmmmmmmllllmmmmmmmmdoo.....',
+  '......odddddmmmmmmmmmmmmdddddo......',
+  '....oommllmmmddmmmmmmddmmmllmmmo....',
+  '...oimmmllmmmmdmmmmmmmdmmmllmmmio...',
+  '...oimmdo.oommmmmmmmmmmmoo.odmmio...',
+  '...oiiwo...odmmmmmmmmmdo....owiio...',
+  '...oooo....odmmmdoodmmmdo...oooo....',
+  '..........olmmmmdoodmmmmlo..........',
+  '.........olmmmmmdoodmmmmmlo.........',
+  '.........oiiwmddo..oddmwiio.........',
+  '.........oiiwddo....oddwiio.........',
+  '.........oooooo......oooooo.........',
+  '....................................',
+  '....................................',
+  '....................................',
+];
+
 const BEETLE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
   d: '#40342e', // deep rocky under-shell
@@ -1503,8 +1651,10 @@ export function getSpriteAtlas(): SpriteAtlas {
       swamp_toad: buildEnemySpriteSet([TOAD_F1, TOAD_F2], TOAD_COLORS),
       phantom_eye: buildEnemySpriteSet([EYE_F1, EYE_F2], EYE_COLORS),
       obsidian_golem: buildEnemySpriteSet([OBSIDIAN_F1, OBSIDIAN_F2], OBSIDIAN_COLORS),
+      frost_core: buildEnemySpriteSet([FROST_CORE_F1, FROST_CORE_F2], FROST_CORE_COLORS),
       elite_golem: buildEnemySpriteSet([ELITE_F1, ELITE_F2], ELITE_COLORS),
       boss_aqueduct: buildEnemySpriteSet([BOSS_AQUEDUCT_F1, BOSS_AQUEDUCT_F2], BOSS_AQUEDUCT_COLORS),
+      boss_frost_wyrm: buildEnemySpriteSet([BOSS_FROST_WYRM_F1, BOSS_FROST_WYRM_F2], BOSS_FROST_WYRM_COLORS),
     },
     skillIcons,
     skillIconUrls,
