@@ -644,3 +644,62 @@ test('Stage 6 Dry Riverbed: swamp_toad acid pools, 2 disconnected narrow pools, 
   assert.equal(sawNwPoolBuff, true, 'Stepping into NW residual narrow pool must grant Kanne water buff');
   assert.equal(sawUnexpectedCrate, false, 'Stage 6 must NOT spawn free timed supply crates');
 });
+
+test('Stage 7 Fortress Hall: phantom_eye homing orbs, 40%-armored obsidian_golem, 2 tiny basins & zero supply crates', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 7777,
+    storyEnabled: false,
+    initialStageId: 'stage_7_fortress',
+  });
+  engine.addPlayer('p1', 'FortressTester', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const ip = (engine as unknown as {
+    players: Map<string, { hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
+  }).players.get('p1')!;
+  ip.maxHp = 400;
+  ip.hp = 400;
+  ip.level = 12;
+  ip.stats.power = 6;
+
+  let sawPhantomEye = false;
+  let sawHomingOrb = false;
+  let sawObsidianGolem = false;
+  let sawDryCenter = false;
+  let sawBasinBuff = false;
+  let sawUnexpectedCrate = false;
+
+  for (let t = 0; t < 24 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    ip.hp = ip.maxHp;
+    const p = cur.players[0];
+    // Stay in dry center hall (590, 370) for 6s, then walk to NW tiny marble basin (225, 205)
+    const gx = t < 6 * SIM_TICK_RATE ? 590 : 225;
+    const gy = t < 6 * SIM_TICK_RATE ? 370 : 205;
+    engine.handleCommand('p1', { type: 'input', dx: gx - p.x, dy: gy - p.y });
+    const snap = engine.step();
+    if (snap.players[0].pendingQuickPerks) {
+      engine.handleCommand('p1', { type: 'pick_quick_perk', index: 0 });
+    }
+
+    if (snap.supplyCrates.length > 0) sawUnexpectedCrate = true;
+    if (t < 5 * SIM_TICK_RATE && !snap.players[0].inWaterSource) sawDryCenter = true;
+    if (Math.hypot(snap.players[0].x - 225, snap.players[0].y - 205) < 22 && snap.players[0].inWaterSource) {
+      sawBasinBuff = true;
+    }
+    if (snap.enemies.some((e) => e.type === 'phantom_eye')) sawPhantomEye = true;
+    if (snap.enemyProjectiles.some((ep) => ep.variant === 'homing' && (ep.homingTurnRate ?? 0) > 0)) {
+      sawHomingOrb = true;
+    }
+    if (snap.enemies.some((e) => e.type === 'obsidian_golem' && e.armorPct >= 0.4 && e.maxHp >= 500)) {
+      sawObsidianGolem = true;
+    }
+  }
+
+  assert.equal(sawPhantomEye, true, 'Stage 7 must spawn levitating phantom_eye');
+  assert.equal(sawHomingOrb, true, 'Phantom Eyes must fire gently homing arcane orbs');
+  assert.equal(sawObsidianGolem, true, 'Stage 7 must spawn 40%-armored high-HP obsidian_golem');
+  assert.equal(sawDryCenter, true, 'Stage 7 center hall must be dry');
+  assert.equal(sawBasinBuff, true, 'Stepping beside a tiny marble basin must grant Kanne water buff');
+  assert.equal(sawUnexpectedCrate, false, 'Stage 7 must NOT spawn free timed supply crates');
+});

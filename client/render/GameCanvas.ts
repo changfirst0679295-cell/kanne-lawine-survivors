@@ -212,7 +212,11 @@ export class GameCanvas {
                     ? '#eb9446'
                     : ev.enemyType === 'swamp_toad'
                       ? '#7ef558'
-                      : isBossDeath
+                      : ev.enemyType === 'phantom_eye'
+                        ? '#e67aff'
+                        : ev.enemyType === 'obsidian_golem'
+                          ? '#9b72ff'
+                          : isBossDeath
                       ? '#78eeff'
                       : ev.isElite
                         ? PALETTE.eliteGold
@@ -1092,6 +1096,14 @@ export class GameCanvas {
       );
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (enemy.type === 'phantom_eye') {
+      // Glowing violet-gold focusing ring on Phantom Eye before launching homing orb!
+      const r = Math.max(7, Math.round(23 * (1 - progress * 0.56)));
+      ctx.strokeStyle = flash ? '#ff7ae0' : '#ffe078';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (enemy.type === 'aqueduct_wisp') {
       // Contracting spectral teal-violet wisp ring before firing ghostly orb
       const r = Math.max(7, Math.round(24 * (1 - progress * 0.58)));
@@ -1284,7 +1296,11 @@ export class GameCanvas {
                 ? '#ff7040'
                 : e.type === 'swamp_toad'
                   ? '#82f556'
-                  : e.type === 'dash_wolf'
+                  : e.type === 'phantom_eye'
+                    ? '#ee78ff'
+                    : e.type === 'obsidian_golem'
+                      ? '#a985ff'
+                      : e.type === 'dash_wolf'
                     ? '#ff9c59'
                     : 'rgba(255, 118, 128, 0.85)';
         ctx.fillRect(Math.round(mx + e.x * sx), Math.round(my + e.y * sy), 1, 1);
@@ -1538,7 +1554,8 @@ export class GameCanvas {
     const ex = Math.round(enemy.x);
     const ey = Math.round(enemy.y);
     const isWisp = enemy.type === 'aqueduct_wisp';
-    const floatBob = isWisp ? Math.round(Math.sin(this.visualTime * 5 + enemy.id) * 2.5) : 0;
+    const isFloating = isWisp || enemy.type === 'phantom_eye';
+    const floatBob = isFloating ? Math.round(Math.sin(this.visualTime * 5 + enemy.id) * 2.5) : 0;
 
     // Shadow
     ctx.fillStyle = isWisp ? 'rgba(18, 52, 74, 0.35)' : PALETTE.shadow;
@@ -1737,6 +1754,21 @@ export class GameCanvas {
         ctx.fillStyle = '#7ef2ff';
         ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
         ctx.fillStyle = '#f2e8ff';
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+      } else if (ep.variant === 'homing') {
+        // Distinct violet-gold swirling homing orb from Phantom Eye!
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 224, 118, 0.78)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 2 + Math.sin(this.visualTime * 14 + ep.id) * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#7a26c9';
+        ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
+        ctx.fillStyle = '#f07dff';
+        ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
+        ctx.fillStyle = '#fff3a8';
         ctx.fillRect(x - 1, y - 1, 2, 2);
       } else {
         ctx.fillStyle = '#d92b48';

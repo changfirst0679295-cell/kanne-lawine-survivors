@@ -1037,6 +1037,119 @@ const TOAD_F2 = [
   '..................',
 ];
 
+const EYE_COLORS: Record<string, string> = {
+  o: PALETTE.outline,
+  d: '#331d52', // deep arcane wing violet
+  m: '#6d3bb5', // bright sentinel purple
+  l: '#c28aff', // glowing rune edge
+  g: '#f0c451', // gilded frame trim
+  w: '#f4f0ff', // sclera white
+  r: '#ff3b6b', // piercing magenta-red iris
+  k: '#1a0a1f', // sharp pupil
+};
+
+const EYE_F1 = [
+  'oo....oooo....oo',
+  'olo..oggggo..olo',
+  'omloogwwwwgoolmo',
+  '.omogwwrrwwgomo.',
+  '.odogwrkkrwgodo.',
+  '..oogwrkkrwgoo..',
+  '..oogwwrrwwgoo..',
+  '...oogwwwwgoo...',
+  '....ooggggoo....',
+  '.....oommoo.....',
+  '....oll..llo....',
+  '...oo......oo...',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const EYE_F2 = [
+  '................',
+  '......oooo......',
+  '.....oggggo.....',
+  'oo..ogwwwwgo..oo',
+  'olmogwwrrwwgomlo',
+  'omdogwrkkrwgodmo',
+  '.ooogwrkkrwgooo.',
+  '...ogwwrrwwgo...',
+  '...oogwwwwgoo...',
+  '....ooggggoo....',
+  '.....oommoo.....',
+  '......oloo......',
+  '.......oo.......',
+  '................',
+  '................',
+  '................',
+];
+
+const OBSIDIAN_COLORS: Record<string, string> = {
+  o: PALETTE.outline,
+  d: '#181426', // obsidian shadow
+  m: '#2f2947', // dark obsidian stone
+  l: '#574d7d', // beveled obsidian edge
+  g: '#d9a84a', // gilded trim
+  p: '#b45cff', // glowing violet rune fissure
+  w: '#f2d9ff', // bright arcane core
+};
+
+const OBSIDIAN_F1 = [
+  '......oooooooooo......',
+  '....oogllllllllgoo....',
+  '....ogmmmmmmmmmmgo....',
+  '....ommmppmmppmmmo....',
+  '....ommmwpmmpwmmmo....',
+  '....ommmmmmmmmmmmo....',
+  '..oooggggggggggggooo..',
+  '.ogllmmmmmmmmmmmmllgo.',
+  'oglmmmmmggppppggmmmlgo',
+  'ogdmmmmgpwwwwwwpgmmmdo',
+  'ogdmmmmgppwwwwppgmmmdo',
+  'ogdmmmmmggppppggmmmdgo',
+  'oddommmmmggggggmmmoddo',
+  'oddo.ommmmmmmmmmo.oddo',
+  'oooo.oddddddddddo.oooo',
+  '.....oggggggggggo.....',
+  '.....ommmmmmmmmmo.....',
+  '.....ommmmo.ommmo.....',
+  '.....ommmmo.ommmo.....',
+  '.....oddddo.odddo.....',
+  '....oggdddo.oddggo....',
+  '....odddddo.oddddo....',
+  '....ooooooo.oooooo....',
+  '......................',
+];
+
+const OBSIDIAN_F2 = [
+  '......................',
+  '......oooooooooo......',
+  '....oogllllllllgoo....',
+  '....ogmmmmmmmmmmgo....',
+  '....ommmppmmppmmmo....',
+  '....ommmwpmmpwmmmo....',
+  '....ommmmmmmmmmmmo....',
+  '..oooggggggggggggooo..',
+  '.ogllmmmmmmmmmmmmllgo.',
+  'oglmmmmmggppppggmmmlgo',
+  'ogdmmmmgpwwwwwwpgmmmdo',
+  'ogdmmmmgppwwwwppgmmmdo',
+  'ogdmmmmmggppppggmmmdgo',
+  'oddommmmmggggggmmmoddo',
+  'oddo.ommmmmmmmmmo.oddo',
+  'oooo.oddddddddddo.oooo',
+  '.....oggggggggggo.....',
+  '....ommmmo...ommmo....',
+  '....oddddo...odddo....',
+  '...oggdddo...oddggo...',
+  '...odddddo...oddddo...',
+  '...ooooooo...oooooo...',
+  '......................',
+  '......................',
+];
+
 const ELITE_COLORS: Record<string, string> = {
   o: PALETTE.outline,
   d: PALETTE.eliteDark,
@@ -1388,6 +1501,8 @@ export function getSpriteAtlas(): SpriteAtlas {
       rock_beetle: buildEnemySpriteSet([BEETLE_F1, BEETLE_F2], BEETLE_COLORS),
       canyon_hawk: buildEnemySpriteSet([HAWK_F1, HAWK_F2], HAWK_COLORS),
       swamp_toad: buildEnemySpriteSet([TOAD_F1, TOAD_F2], TOAD_COLORS),
+      phantom_eye: buildEnemySpriteSet([EYE_F1, EYE_F2], EYE_COLORS),
+      obsidian_golem: buildEnemySpriteSet([OBSIDIAN_F1, OBSIDIAN_F2], OBSIDIAN_COLORS),
       elite_golem: buildEnemySpriteSet([ELITE_F1, ELITE_F2], ELITE_COLORS),
       boss_aqueduct: buildEnemySpriteSet([BOSS_AQUEDUCT_F1, BOSS_AQUEDUCT_F2], BOSS_AQUEDUCT_COLORS),
     },

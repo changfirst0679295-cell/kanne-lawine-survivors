@@ -134,6 +134,26 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     isElite: false,
     isBoss: false,
   },
+  phantom_eye: {
+    radius: 9,
+    maxHp: 46,
+    speed: 31,
+    contactDamage: 13,
+    xpValue: 18,
+    armorPct: 0,
+    isElite: false,
+    isBoss: false,
+  },
+  obsidian_golem: {
+    radius: 13,
+    maxHp: 120,
+    speed: 24,
+    contactDamage: 17,
+    xpValue: 22,
+    armorPct: 0.4,
+    isElite: false,
+    isBoss: false,
+  },
   elite_golem: {
     radius: 15,
     maxHp: 210,
@@ -997,7 +1017,7 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Meaningful HP & damage scaling across stages (school drills 1-4 -> real out-of-school threats 5-6+!)
+    // Meaningful HP & damage scaling across stages (school drills 1-4 -> real out-of-school threats 5-7+!)
     const stageScale =
       stage.index === 1
         ? 1.0
@@ -1009,8 +1029,10 @@ export class GameEngine {
               ? 1.95
               : stage.index === 5
                 ? 3.1
-                : 3.8;
-    const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : 1.4;
+                : stage.index === 6
+                  ? 3.8
+                  : 4.5;
+    const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : stage.index === 6 ? 1.4 : 1.55;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
     const contactDamage = Math.round(tpl.contactDamage * dmgScale);
@@ -1051,7 +1073,7 @@ export class GameEngine {
           ? this.rng.range(1.6, 2.8)
           : type === 'swamp_toad'
             ? this.rng.range(1.8, 3.0)
-            : type === 'aqueduct_wisp'
+            : type === 'aqueduct_wisp' || type === 'phantom_eye'
               ? this.rng.range(1.5, 2.6)
               : 3.4,
       telegraphTimer: 0,
@@ -1557,6 +1579,31 @@ export class GameEngine {
     const pad = stage.wallThickness - 4;
 
     for (const ep of this.enemyProjectiles) {
+      // Gentle homing steering for Phantom Eye orbs (can be cleanly shed behind stone pillars!)
+      if (ep.homingTurnRate && ep.homingTurnRate > 0 && alivePlayers.length > 0) {
+        let closest: PlayerState | null = null;
+        let bestD = Infinity;
+        for (const p of alivePlayers) {
+          const d = Math.hypot(p.x - ep.x, p.y - ep.y);
+          if (d < bestD) {
+            bestD = d;
+            closest = p;
+          }
+        }
+        if (closest && bestD > 6) {
+          const spd = Math.hypot(ep.vx, ep.vy);
+          const curAng = Math.atan2(ep.vy, ep.vx);
+          const wantAng = Math.atan2(closest.y - ep.y, closest.x - ep.x);
+          let diff = wantAng - curAng;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const maxStep = ep.homingTurnRate * SIM_DT;
+          const nextAng = curAng + Math.max(-maxStep, Math.min(maxStep, diff));
+          ep.vx = Math.cos(nextAng) * spd;
+          ep.vy = Math.sin(nextAng) * spd;
+        }
+      }
+
       ep.x += ep.vx * SIM_DT;
       ep.y += ep.vy * SIM_DT;
       ep.ttl -= SIM_DT;
@@ -2325,6 +2372,22 @@ export class GameEngine {
                 maxTtl: 5.5,
               });
             }
+          } else if (e.type === 'phantom_eye') {
+            // Fires a slow gently-homing violet-gold arcane orb (shed it behind fortress stone pillars!)
+            const orbSpeed = 88;
+            const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : stage.index === 6 ? 1.4 : 1.55;
+            this.enemyProjectiles.push({
+              id: this.nextEntityId++,
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang) * orbSpeed,
+              vy: Math.sin(ang) * orbSpeed,
+              radius: 5,
+              damage: Math.round(10 * dmgScale),
+              ttl: 3.6,
+              variant: 'homing',
+              homingTurnRate: 1.45,
+            });
           } else if (e.type === 'aqueduct_wisp') {
             const orbSpeed = 104;
             this.enemyProjectiles.push({
@@ -2341,7 +2404,7 @@ export class GameEngine {
           } else {
             // Elite Golem crimson rune orb (scales damage cleanly in out-of-school stages!)
             const orbSpeed = 110;
-            const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : 1.4;
+            const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : stage.index === 6 ? 1.4 : 1.55;
             this.enemyProjectiles.push({
               id: this.nextEntityId++,
               x: e.x,
@@ -2361,12 +2424,14 @@ export class GameEngine {
         const dist = Math.max(0.001, Math.hypot(dx, dy));
         const speedMult = e.slowTimer > 0 ? 0.62 : 1.0;
 
-        if (e.type === 'aqueduct_wisp') {
-          // Ethereal spirit drifts through walls and zones at medium distance!
-          if (dist > 155) {
+        if (e.type === 'aqueduct_wisp' || e.type === 'phantom_eye') {
+          // Ethereal spirits & levitating Phantom Eyes zone at medium distance!
+          const farDist = e.type === 'phantom_eye' ? 175 : 155;
+          const nearDist = e.type === 'phantom_eye' ? 108 : 92;
+          if (dist > farDist) {
             e.vx = (dx / dist) * e.speed * speedMult;
             e.vy = (dy / dist) * e.speed * speedMult;
-          } else if (dist < 92) {
+          } else if (dist < nearDist) {
             e.vx = -(dx / dist) * e.speed * 0.65 * speedMult;
             e.vy = -(dy / dist) * e.speed * 0.65 * speedMult;
           } else {
@@ -2378,10 +2443,12 @@ export class GameEngine {
           e.facing = dx >= 0 ? 1 : -1;
 
           e.attackCooldown -= SIM_DT;
-          if (e.attackCooldown <= 0 && dist <= 235) {
-            e.attackCooldown = 3.2;
-            e.telegraphTimer = 0.6;
-            e.telegraphMax = 0.6;
+          const fireRange = e.type === 'phantom_eye' ? 255 : 235;
+          if (e.attackCooldown <= 0 && dist <= fireRange) {
+            e.attackCooldown = e.type === 'phantom_eye' ? 3.4 : 3.2;
+            const tele = e.type === 'phantom_eye' ? 0.55 : 0.6;
+            e.telegraphTimer = tele;
+            e.telegraphMax = tele;
             e.telegraphTargetX = target.x;
             e.telegraphTargetY = target.y;
           }
@@ -2499,13 +2566,13 @@ export class GameEngine {
         }
       }
 
-      // Aqueduct wisps & canyon hawks pass over rocks/walls; mana birds fly over fountain/crates
+      // Aqueduct wisps, Phantom Eyes & Canyon Hawks pass over obstacles/pillars
       this.resolveActorCollisions(
         e,
         e.radius,
         stage,
-        e.type === 'mana_bird' || e.type === 'canyon_hawk',
-        e.type === 'aqueduct_wisp' || e.type === 'canyon_hawk',
+        e.type === 'mana_bird' || e.type === 'canyon_hawk' || e.type === 'phantom_eye',
+        e.type === 'aqueduct_wisp' || e.type === 'canyon_hawk' || e.type === 'phantom_eye',
       );
 
       // Contact damage against alive players

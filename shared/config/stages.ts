@@ -165,6 +165,32 @@ const DRY_RIVERBED_POOLS: RiverPathDef[] = [
   },
 ];
 
+const FORTRESS_OBSTACLES: StageConfig['obstacles'] = [
+  // Symmetrical grand fortress stone pillar colonnade for blocking homing Phantom Eye orbs!
+  { id: 'f_pil_1', kind: 'pillar', shape: 'rect', x: 320, y: 205, w: 34, h: 38 },
+  { id: 'f_pil_2', kind: 'pillar', shape: 'rect', x: 590, y: 185, w: 34, h: 38 },
+  { id: 'f_pil_3', kind: 'pillar', shape: 'rect', x: 860, y: 205, w: 34, h: 38 },
+  { id: 'f_pil_4', kind: 'pillar', shape: 'rect', x: 320, y: 535, w: 34, h: 38 },
+  { id: 'f_pil_5', kind: 'pillar', shape: 'rect', x: 590, y: 555, w: 34, h: 38 },
+  { id: 'f_pil_6', kind: 'pillar', shape: 'rect', x: 860, y: 535, w: 34, h: 38 },
+  { id: 'f_pil_w', kind: 'pillar', shape: 'rect', x: 195, y: 370, w: 34, h: 38 },
+  { id: 'f_pil_e', kind: 'pillar', shape: 'rect', x: 985, y: 370, w: 34, h: 38 },
+  // Four grand castle wall partitions framing inner tactical sanctuaries
+  { id: 'f_wall_w', kind: 'ruin_wall', shape: 'rect', x: 430, y: 370, w: 26, h: 112 },
+  { id: 'f_wall_e', kind: 'ruin_wall', shape: 'rect', x: 750, y: 370, w: 26, h: 112 },
+  // Four flickering arcane braziers illuminating the dark hall
+  { id: 'f_braz_nw', kind: 'brazier', shape: 'circle', x: 445, y: 215, r: 12 },
+  { id: 'f_braz_ne', kind: 'brazier', shape: 'circle', x: 735, y: 215, r: 12 },
+  { id: 'f_braz_sw', kind: 'brazier', shape: 'circle', x: 445, y: 525, r: 12 },
+  { id: 'f_braz_se', kind: 'brazier', shape: 'circle', x: 735, y: 525, r: 12 },
+];
+
+// Even scarcer water: ONLY 2 small diagonal marble water basins exposed in open hall quadrants!
+const FORTRESS_BASINS = [
+  { id: 'fortress_basin_nw', x: 225, y: 205, buffRadius: 34, wetRadius: 27 },
+  { id: 'fortress_basin_se', x: 955, y: 535, buffRadius: 34, wetRadius: 27 },
+];
+
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -494,10 +520,71 @@ export const STAGES: Record<string, StageConfig> = {
     ],
     introCutsceneId: 'intro_dry_riverbed',
     clearCutsceneId: 'clear_dry_riverbed',
-    nextStageId: null,
+    nextStageId: 'stage_7_fortress',
     tutorialHints: [
       { startSec: 0, endSec: 18, text: '【四級試煉】僅西北與東南各殘留一條窄淺灘；魔物血量 3.8x、傷害 1.4x，隨時拉開距離！' },
       { startSec: 18, endSec: 36, text: '【酸液封位】沼澤酸液蛙會密集噴吐持續毒窪，踩進去扣血極快，見綠圈預警立刻轉移！' },
+    ],
+  },
+
+  stage_7_fortress: {
+    id: 'stage_7_fortress',
+    index: 7,
+    name: '三級前哨・古堡試煉迴廊',
+    subtitle: '第 7 關（三級認證初試）— 魔導幻眼追蹤球、40% 重甲黑曜魔像與極稀少水盆！',
+    objective: 'survive',
+    allowTimedSupplyCrates: false,
+    theme: 'fortress_hall',
+    durationSec: 105,
+    width: 1180,
+    height: 740,
+    wallThickness: 36,
+    spawns: [
+      { x: 550, y: 370 },
+      { x: 630, y: 370 },
+    ],
+    obstacles: FORTRESS_OBSTACLES,
+    waterZones: FORTRESS_BASINS,
+    waves: [
+      {
+        startSec: 0,
+        endSec: 35,
+        spawnInterval: 0.42,
+        maxEnemies: 66,
+        weights: { obsidian_golem: 5, phantom_eye: 7, rock_beetle: 5, canyon_hawk: 5 },
+        bannerTitle: '第 7 關 — 三級認證前哨・古堡試煉迴廊',
+        bannerSubtitle: '魔導幻眼會發射慢速微追蹤魔球，善用石柱擋掉！黑曜魔像自帶 40% 重甲！',
+        spawnEliteAtSec: 24,
+      },
+      {
+        startSec: 35,
+        endSec: 72,
+        spawnInterval: 0.32,
+        maxEnemies: 84,
+        weights: { obsidian_golem: 6, phantom_eye: 8, swamp_toad: 5, canyon_hawk: 5, dash_wolf: 5 },
+        bannerTitle: '古堡陣列啟動 — 幻眼彈幕與雙菁英壓境！',
+        bannerSubtitle: '全場僅對角 2 座極小石盆水井，切斷追蹤球同時小心毒窪與重甲圍堵！',
+        spawnEliteAtSec: 44,
+        spawnEliteCount: 2,
+      },
+      {
+        startSec: 72,
+        endSec: 105,
+        spawnInterval: 0.24,
+        maxEnemies: 102,
+        weights: { obsidian_golem: 7, phantom_eye: 8, rock_beetle: 5, swamp_toad: 5, canyon_hawk: 6, dash_wolf: 6 },
+        bannerTitle: 'FINAL 33s — 三級前哨最終考驗！',
+        bannerSubtitle: '撐過高壓魔潮，直面第 8 關「三級魔法使認證 BOSS」！',
+        spawnEliteAtSec: 75,
+        spawnEliteCount: 2,
+      },
+    ],
+    introCutsceneId: 'intro_fortress',
+    clearCutsceneId: 'clear_fortress',
+    nextStageId: null,
+    tutorialHints: [
+      { startSec: 0, endSec: 18, text: '【三級初試】全場僅剩西北／東南 2 座極小石盆水井（小地圖藍點）；魔物血量 4.5x、傷害 1.55x！' },
+      { startSec: 18, endSec: 38, text: '【新魔物】魔導幻眼發射紫金微追蹤球，繞過石柱即可撞毀消彈；黑曜魔像有 40% 重甲！' },
     ],
   },
 };

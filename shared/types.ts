@@ -42,6 +42,8 @@ export type EnemyType =
   | 'rock_beetle'
   | 'canyon_hawk'
   | 'swamp_toad'
+  | 'phantom_eye'
+  | 'obsidian_golem'
   | 'elite_golem'
   | 'boss_aqueduct';
 
@@ -184,7 +186,8 @@ export interface StageConfig {
     | 'creek_woods_dusk'
     | 'aqueduct_ruins'
     | 'canyon_day'
-    | 'dry_riverbed';
+    | 'dry_riverbed'
+    | 'fortress_hall';
   durationSec: number;
   width: number;
   height: number;
@@ -336,7 +339,8 @@ export interface EnemyProjectileState {
   radius: number;
   damage: number;
   ttl: number;
-  variant: 'crimson' | 'wisp';
+  variant: 'crimson' | 'wisp' | 'homing';
+  homingTurnRate?: number;
 }
 
 export interface WaterOrbStrikeState {

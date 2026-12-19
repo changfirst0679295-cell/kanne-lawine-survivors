@@ -1001,6 +1001,168 @@ function bakeDryRiverbedFloor(stage: StageConfig): HTMLCanvasElement {
   return canvas;
 }
 
+function bakeFortressPillar(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 34;
+  c.height = 46;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  ctx.fillStyle = 'rgba(10, 8, 22, 0.5)';
+  ctx.fillRect(2, 36, 30, 10);
+
+  ctx.fillStyle = '#141024';
+  ctx.fillRect(2, 2, 30, 40);
+
+  // Dark amethyst castle base
+  ctx.fillStyle = '#2d2645';
+  ctx.fillRect(4, 30, 26, 10);
+  ctx.fillStyle = '#c99c4a';
+  ctx.fillRect(5, 31, 24, 2);
+
+  // Fluted indigo-purple stone shaft
+  ctx.fillStyle = '#473e69';
+  ctx.fillRect(6, 10, 22, 21);
+  ctx.fillStyle = '#685b94';
+  ctx.fillRect(8, 11, 4, 19);
+  ctx.fillRect(15, 11, 4, 19);
+  ctx.fillStyle = '#2a2342';
+  ctx.fillRect(12, 11, 2, 19);
+  ctx.fillRect(20, 11, 2, 19);
+  ctx.fillRect(25, 11, 3, 19);
+
+  // Gilded capital crown
+  ctx.fillStyle = '#c99c4a';
+  ctx.fillRect(4, 4, 26, 7);
+  ctx.fillStyle = '#ffe082';
+  ctx.fillRect(5, 5, 24, 2);
+  ctx.fillStyle = '#6a4d22';
+  ctx.fillRect(4, 9, 26, 2);
+
+  return c;
+}
+
+function bakeFortressFloor(stage: StageConfig): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const rng = new SeededRng(stage.index * 9173 + 77);
+  const tile = 20;
+
+  // 1. Deep royal amethyst-indigo castle flagstones
+  for (let ty = 0; ty < stage.height; ty += tile) {
+    for (let tx = 0; tx < stage.width; tx += tile) {
+      const r = rng.next();
+      ctx.fillStyle = r < 0.48 ? '#28233d' : r < 0.82 ? '#312b4a' : '#211d33';
+      ctx.fillRect(tx, ty, tile, tile);
+
+      ctx.fillStyle = '#181429';
+      ctx.fillRect(tx, ty, tile, 1);
+      ctx.fillRect(tx, ty, 1, tile);
+
+      if (rng.next() < 0.14) {
+        ctx.fillStyle = '#3f385e';
+        ctx.fillRect(tx + rng.int(3, 14), ty + rng.int(3, 14), 3, 2);
+      }
+    }
+  }
+
+  // 2. Ornate gilded Magic Association geometric carpet & central arcane seal!
+  const cx = Math.round(stage.width / 2);
+  const cy = Math.round(stage.height / 2);
+  ctx.strokeStyle = 'rgba(201, 156, 74, 0.34)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(110, 110, stage.width - 220, stage.height - 220);
+
+  // Royal burgundy runner down horizontal & vertical axes
+  ctx.fillStyle = 'rgba(84, 26, 58, 0.42)';
+  ctx.fillRect(cx - 26, 110, 52, stage.height - 220);
+  ctx.fillRect(110, cy - 26, stage.width - 220, 52);
+  ctx.strokeStyle = 'rgba(224, 180, 92, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx - 24, 112, 48, stage.height - 224);
+  ctx.strokeRect(112, cy - 24, stage.width - 224, 48);
+
+  // Central Association magic crest ring
+  ctx.strokeStyle = 'rgba(176, 144, 240, 0.36)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 3. Two tiny ornate marble water basins (scarce tactical water points!)
+  for (const wz of stage.waterZones) {
+    const bx = Math.round(wz.x);
+    const by = Math.round(wz.y);
+    const r = Math.round(wz.wetRadius * 0.88);
+
+    // Subtle stone wet rim
+    ctx.fillStyle = 'rgba(72, 168, 224, 0.16)';
+    ctx.beginPath();
+    ctx.arc(bx, by, wz.buffRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ornate octagonal/circular marble basin rim
+    ctx.fillStyle = '#141124';
+    ctx.beginPath();
+    ctx.arc(bx, by, r + 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#9aa6c4';
+    ctx.beginPath();
+    ctx.arc(bx, by, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#d4ddf2';
+    ctx.beginPath();
+    ctx.arc(bx - 1, by - 1, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clear sapphire basin water
+    ctx.fillStyle = '#1b649c';
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(8, r - 4), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#3daee8';
+    ctx.beginPath();
+    ctx.arc(bx - 1, by - 1, Math.max(5, r - 8), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b8f5ff';
+    ctx.fillRect(bx - 5, by - 4, 5, 2);
+    ctx.fillRect(bx + 2, by + 2, 3, 1);
+  }
+
+  // 4. Grand castle fortress perimeter walls with gilded trim
+  const w = stage.wallThickness;
+  ctx.fillStyle = '#1b172b';
+  ctx.fillRect(0, 0, stage.width, w);
+  ctx.fillRect(0, stage.height - w, stage.width, w);
+  ctx.fillRect(0, 0, w, stage.height);
+  ctx.fillRect(stage.width - w, 0, w, stage.height);
+
+  ctx.fillStyle = '#3d345c';
+  ctx.fillRect(0, 0, stage.width, w - 10);
+  ctx.fillRect(0, stage.height - w + 6, stage.width, w - 6);
+  ctx.fillRect(0, 0, w - 8, stage.height);
+  ctx.fillRect(stage.width - w + 8, 0, w - 8, stage.height);
+
+  ctx.fillStyle = '#c99c4a';
+  ctx.fillRect(w - 2, w - 2, stage.width - w * 2 + 4, 2);
+  ctx.fillRect(w - 2, stage.height - w, stage.width - w * 2 + 4, 2);
+  ctx.fillRect(w - 2, w - 2, 2, stage.height - w * 2 + 4);
+  ctx.fillRect(stage.width - w, w - 2, 2, stage.height - w * 2 + 4);
+
+  return canvas;
+}
+
 const mapCache = new Map<string, BakedStageMap>();
 
 export function getBakedStageMap(stage: StageConfig): BakedStageMap {
@@ -1011,6 +1173,7 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
   const isAqueduct = stage.theme === 'aqueduct_ruins';
   const isCanyon = stage.theme === 'canyon_day';
   const isDryRiverbed = stage.theme === 'dry_riverbed';
+  const isFortress = stage.theme === 'fortress_hall';
   const courtyardTheme =
     stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
   const forestTheme =
@@ -1018,16 +1181,18 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 
   const baked: BakedStageMap = {
     stageId: stage.id,
-    floorCanvas: isDryRiverbed
-      ? bakeDryRiverbedFloor(stage)
-      : isCanyon
-        ? bakeCanyonFloor(stage)
-        : isAqueduct
-          ? bakeAqueductFloor(stage)
-          : isForest
-            ? bakeForestFloor(stage, forestTheme)
-            : bakeCourtyardFloor(stage, courtyardTheme),
-    pillarSprite: bakePillar(courtyardTheme),
+    floorCanvas: isFortress
+      ? bakeFortressFloor(stage)
+      : isDryRiverbed
+        ? bakeDryRiverbedFloor(stage)
+        : isCanyon
+          ? bakeCanyonFloor(stage)
+          : isAqueduct
+            ? bakeAqueductFloor(stage)
+            : isForest
+              ? bakeForestFloor(stage, forestTheme)
+              : bakeCourtyardFloor(stage, courtyardTheme),
+    pillarSprite: isFortress ? bakeFortressPillar() : bakePillar(courtyardTheme),
     crateSprite: bakeCrate(),
     treeSprite: bakeForestTree(forestTheme),
     boulderSprite: isDryRiverbed
