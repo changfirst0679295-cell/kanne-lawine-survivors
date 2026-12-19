@@ -77,7 +77,7 @@ export class UIController {
     this.hudEl.innerHTML = `
       <div class="hud-top">
         <div class="hud-player-card pixel-box">
-          <img class="hud-portrait pixel-img" id="hud-portrait" alt="portrait" />
+          <img class="hud-portrait anime-portrait" id="hud-portrait" alt="portrait" />
           <div class="hud-player-meta">
             <div class="hud-name-row">
               <span class="hud-char-name" id="hud-char-name">康涅</span>
@@ -342,7 +342,7 @@ export class UIController {
       return `
         <button class="char-card pixel-box ${selected ? 'selected' : ''} elem-${ch.element}" data-select-char="${ch.id}" type="button">
           <div class="char-card-top">
-            <img class="char-portrait pixel-img" src="${spriteSet.portraitUrls.smile}" alt="${ch.name}" />
+            <img class="char-portrait anime-portrait" src="${spriteSet.portraitUrls.smile}" alt="${ch.name}" />
             <div class="char-heading">
               <div class="char-name-line">
                 <span class="char-name">${ch.name}</span>
@@ -501,6 +501,13 @@ export class UIController {
     const leftImg = this.atlas.characters.kanne.portraitUrls[leftMood];
     const rightImg = this.atlas.characters.lawine.portraitUrls[rightMood];
 
+    const moodBadge = (mood: string) => {
+      if (mood === 'flustered') return '<span class="mood-badge flustered">💧</span>';
+      if (mood === 'angry') return '<span class="mood-badge angry">💢</span>';
+      if (mood === 'smile') return '<span class="mood-badge smile">✦</span>';
+      return '';
+    };
+
     this.overlayEl.innerHTML = `
       <div class="cutscene-shell">
         <div class="cutscene-top-bar">
@@ -509,13 +516,19 @@ export class UIController {
         </div>
 
         <div class="cutscene-stage">
-          <div class="portrait-frame left ${node.activeSide === 'left' ? 'active' : 'dim'}">
-            <img class="pixel-img" src="${leftImg}" alt="康涅" />
+          <div class="portrait-frame left ${node.activeSide === 'left' ? 'active' : 'dim'} mood-${leftMood}">
+            <div class="portrait-img-wrap">
+              <img class="anime-portrait" src="${leftImg}" alt="康涅" />
+              ${node.activeSide === 'left' ? moodBadge(leftMood) : ''}
+            </div>
             <div class="portrait-name">康涅</div>
           </div>
 
-          <div class="portrait-frame right ${node.activeSide === 'right' ? 'active' : 'dim'}">
-            <img class="pixel-img" src="${rightImg}" alt="拉比涅" />
+          <div class="portrait-frame right ${node.activeSide === 'right' ? 'active' : 'dim'} mood-${rightMood}">
+            <div class="portrait-img-wrap">
+              <img class="anime-portrait" src="${rightImg}" alt="拉比涅" />
+              ${node.activeSide === 'right' ? moodBadge(rightMood) : ''}
+            </div>
             <div class="portrait-name">拉比涅</div>
           </div>
         </div>
@@ -642,7 +655,7 @@ export class UIController {
       <div class="prep-shell">
         <div class="prep-header pixel-box">
           <div class="prep-char-summary">
-            <img class="pixel-img prep-portrait" src="${this.atlas.characters[player.characterId].portraitUrls.smile}" alt="${charCfg.name}" />
+            <img class="anime-portrait prep-portrait" src="${this.atlas.characters[player.characterId].portraitUrls.smile}" alt="${charCfg.name}" />
             <div>
               <div class="prep-title-row">
                 <h2>整備室 — 關卡前嚴格配點</h2>
@@ -737,7 +750,7 @@ export class UIController {
 
     this.overlayEl.innerHTML = `
       <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
-        <img class="pixel-img end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charCfg.name}" />
+        <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charCfg.name}" />
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">

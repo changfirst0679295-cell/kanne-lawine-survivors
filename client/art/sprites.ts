@@ -1025,10 +1025,11 @@ function buildCharacterSpriteSet(
   const moods: PortraitMood[] = ['neutral', 'angry', 'flustered', 'smile'];
   const portraits = {} as Record<PortraitMood, HTMLCanvasElement>;
   const portraitUrls = {} as Record<PortraitMood, string>;
+  const animePortraitPath = `./assets/portraits/${id}.png`;
   for (const m of moods) {
     const canvas = id === 'kanne' ? buildKannePortrait(m) : buildLawinePortrait(m);
     portraits[m] = canvas;
-    portraitUrls[m] = bakeScaledDataUrl(canvas, 3);
+    portraitUrls[m] = animePortraitPath;
   }
 
   return {
