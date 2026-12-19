@@ -156,7 +156,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   frost_core: {
     radius: 13,
-    maxHp: 430,
+    maxHp: 560,
     speed: 0,
     contactDamage: 0,
     xpValue: 0,
@@ -186,9 +186,9 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_frost_wyrm: {
     radius: 22,
-    maxHp: 20000,
-    speed: 52,
-    contactDamage: 24,
+    maxHp: 17500,
+    speed: 64,
+    contactDamage: 26,
     xpValue: 0,
     armorPct: 0,
     isElite: true,
@@ -285,6 +285,7 @@ export class GameEngine {
   private lastBossBountyXp = 0;
   private bossStunRewardCooldown = 0;
   private bossSecondVolleyTimer = 0;
+  private bossDiveTrailTimer = 0;
   private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' | 'frost_fan' | 'frost_nova' } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
@@ -671,6 +672,7 @@ export class GameEngine {
     this.lastBossBountyXp = 0;
     this.bossStunRewardCooldown = 0;
     this.bossSecondVolleyTimer = 0;
+    this.bossDiveTrailTimer = 0;
     this.bossSecondVolleyOrigin = null;
     this.currentWaveIndex = -1;
     this.eliteSpawnedWaves.clear();
@@ -940,9 +942,9 @@ export class GameEngine {
         if (kind === 'nova') {
           this.fireBossNovaVolley(x, y, ang + Math.PI / 10, 10, 'wisp');
         } else if (kind === 'frost_nova') {
-          this.fireBossNovaVolley(x, y, ang + Math.PI / 12, 12, 'frost');
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 14, 14, 'frost', 132, 22);
         } else if (kind === 'frost_fan') {
-          this.fireBossFanVolley(x, y, ang, 6, 0.19, 'frost', 142, 16);
+          this.fireBossFanVolley(x, y, ang, 7, 0.17, 'frost', 158, 22);
         } else {
           this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
@@ -986,12 +988,12 @@ export class GameEngine {
         this.spawnBoss(stage, stage.boss.type);
         const bossTip =
           stage.boss.type === 'boss_frost_wyrm'
-            ? '蓄力寒潮時擊碎 2 顆魔力冰核即可斷招破防！'
+            ? '小心冰翼突襲與召喚魔物潮，蓄力時優先擊碎雙冰核！'
             : '引導衝撞石牆可造成破防暈眩！';
         this.activeBanner = {
           title: `⚠ BOSS 降臨 — ${stage.boss.name}！`,
           subtitle: `${stage.boss.title}（${bossTip}）`,
-          ttl: 3.8,
+          ttl: 2.8,
         };
         this.tickEvents.push({
           type: 'wave_banner',
@@ -1001,19 +1003,42 @@ export class GameEngine {
       }
 
       if (this.bossSpawned) {
-        // Light 0-XP support spawns during boss duel so focus stays on reading the Boss!
+        // 0-XP support spawns during boss duel (Stage 8 Frost Wyrm summons heavy escalating swarms!)
         this.spawnTimer -= SIM_DT;
         const nonCoreCount = this.enemies.filter((e) => e.type !== 'frost_core').length;
-        if (this.spawnTimer <= 0 && nonCoreCount < 8) {
-          this.spawnTimer = this.players.size > 1 ? 2.8 : 3.7;
-          const supportType: EnemyType =
-            stage.boss.type === 'boss_frost_wyrm'
-              ? this.rng.next() < 0.65
+        const activeBoss = this.enemies.find((e) => e.isBoss && e.hp > 0);
+        const phase = activeBoss?.bossPhase ?? 1;
+        const isFrostWyrm = stage.boss.type === 'boss_frost_wyrm';
+        const cap = isFrostWyrm
+          ? phase >= 3
+            ? 22
+            : phase === 2
+              ? 16
+              : 12
+          : 8;
+        if (this.spawnTimer <= 0 && nonCoreCount < cap) {
+          const baseInterval = isFrostWyrm
+            ? phase >= 3
+              ? 1.25
+              : phase === 2
+                ? 1.75
+                : 2.3
+            : 3.7;
+          this.spawnTimer = this.players.size > 1 ? baseInterval * 0.76 : baseInterval;
+          let supportType: EnemyType;
+          if (isFrostWyrm) {
+            const roll = this.rng.next();
+            supportType =
+              roll < 0.34
                 ? 'phantom_eye'
-                : 'canyon_hawk'
-              : this.rng.next() < 0.65
-                ? 'aqueduct_wisp'
-                : 'slime';
+                : roll < 0.64
+                  ? 'canyon_hawk'
+                  : roll < 0.85
+                    ? 'dash_wolf'
+                    : 'obsidian_golem';
+          } else {
+            supportType = this.rng.next() < 0.65 ? 'aqueduct_wisp' : 'slime';
+          }
           this.spawnEnemy(stage, supportType);
         }
         return;
@@ -1035,7 +1060,7 @@ export class GameEngine {
         this.activeBanner = {
           title: wave.bannerTitle,
           subtitle: wave.bannerSubtitle ?? '',
-          ttl: 3.2,
+          ttl: 2.3,
         };
         this.tickEvents.push({
           type: 'wave_banner',
@@ -1362,7 +1387,11 @@ export class GameEngine {
   private getPlayerSpeed(player: PlayerState): number {
     const base = CHARACTERS[player.characterId].baseSpeed;
     const rushMult = player.rushTimer > 0 ? 1.18 : 1.0;
-    return base * (1 + player.stats.speed * 0.04 + player.stageBonuses.speedPct) * rushMult;
+    const inFrostTrail = this.acidPools.some(
+      (ap) => ap.variant === 'frost' && Math.hypot(player.x - ap.x, player.y - ap.y) <= ap.radius + 4,
+    );
+    const chillMult = inFrostTrail ? 0.66 : 1.0;
+    return base * (1 + player.stats.speed * 0.04 + player.stageBonuses.speedPct) * rushMult * chillMult;
   }
 
   private getPlayerMagnetRadius(player: PlayerState): number {
@@ -1914,9 +1943,11 @@ export class GameEngine {
     baseAngle: number,
     count: number,
     variant: 'wisp' | 'frost' = 'wisp',
+    orbSpeedOverride?: number,
+    damageOverride?: number,
   ): void {
-    const orbSpeed = variant === 'frost' ? 116 : 102;
-    const damage = variant === 'frost' ? 15 : 10;
+    const orbSpeed = orbSpeedOverride ?? (variant === 'frost' ? 132 : 102);
+    const damage = damageOverride ?? (variant === 'frost' ? 22 : 10);
     for (let i = 0; i < count; i++) {
       const ang = baseAngle + (i * Math.PI * 2) / count;
       this.enemyProjectiles.push({
@@ -2098,7 +2129,7 @@ export class GameEngine {
       : enemy.armorPct;
 
     if (enemy.stunTimer > 0) {
-      finalDamage = Math.round(finalDamage * (enemy.type === 'boss_frost_wyrm' ? 1.5 : 1.45));
+      finalDamage = Math.round(finalDamage * (enemy.type === 'boss_frost_wyrm' ? 1.35 : 1.45));
       isCrit = true;
     } else if (rawArmor > 0) {
       const effectiveArmor = rawArmor * (1 - (waterEmp?.active ? waterEmp.armorPierceFrac : 0));
@@ -2401,15 +2432,15 @@ export class GameEngine {
         continue;
       }
 
-      // Boss 3-Phase Escalation (65% HP -> Phase 2 Armor, 30% HP -> Phase 3 Final Overload!)
+      // Boss 3-Phase Escalation (65% HP -> Phase 2 Armor, 30%/35% HP -> Phase 3 Final Overload / Berserk!)
       // No free full-map floods: enraging makes the Boss MORE dangerous rather than handing players global buffs!
       if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
         e.bossPhase = 2;
-        e.phaseInvulnTimer = 1.2;
+        e.phaseInvulnTimer = 1.0;
         e.bossAttackKind = 'none';
         e.channelTimer = 0;
         e.channelMax = 0;
-        e.attackCooldown = 0.8;
+        e.attackCooldown = 0.65;
         if (e.type === 'boss_frost_wyrm') {
           this.frozenWaterZoneId = null;
           this.frozenWaterZoneTimer = 0;
@@ -2418,12 +2449,15 @@ export class GameEngine {
               other.hp = 0;
             }
           }
+          // Phase 2 summons a menacing wave of 0-XP guards!
           this.spawnEnemy(stage, 'phantom_eye');
           this.spawnEnemy(stage, 'phantom_eye');
+          this.spawnEnemy(stage, 'canyon_hawk');
+          this.spawnEnemy(stage, 'canyon_hawk');
           this.activeBanner = {
-            title: '⚡ 霜鎧古龍・第 2 階段！展開 25% 霜鎧！',
-            subtitle: '召喚魔導之眼干擾走位 — 擊碎魔力冰核即可斷招破防！',
-            ttl: 3.4,
+            title: '⚡ 霜鎧古龍・第 2 階段！霜鎧護盾與魔物軍勢！',
+            subtitle: '古龍減傷 25%、召喚大量魔物並加速翼襲突擊！',
+            ttl: 2.5,
           };
         } else {
           this.spawnEnemy(stage, 'aqueduct_wisp');
@@ -2431,7 +2465,7 @@ export class GameEngine {
           this.activeBanner = {
             title: '⚡ 古代水道巨獸・第 2 階段！展開水壓護膜！',
             subtitle: '減傷 20% 並召喚水道幽靈 — 引導衝鋒撞牆可擊碎護膜！',
-            ttl: 3.4,
+            ttl: 2.6,
           };
         }
         this.tickEvents.push({
@@ -2442,27 +2476,34 @@ export class GameEngine {
         continue;
       }
 
-      if (e.isBoss && e.bossPhase === 2 && e.hp <= e.maxHp * 0.30) {
+      const phase3Threshold = e.type === 'boss_frost_wyrm' ? 0.35 : 0.30;
+      if (e.isBoss && e.bossPhase === 2 && e.hp <= e.maxHp * phase3Threshold) {
         e.bossPhase = 3;
-        e.phaseInvulnTimer = 1.2;
+        e.phaseInvulnTimer = 1.0;
         e.bossAttackKind = 'none';
         e.channelTimer = 0;
         e.channelMax = 0;
-        e.attackCooldown = 0.7;
+        e.attackCooldown = 0.5;
         if (e.type === 'boss_frost_wyrm') {
-          this.frozenWaterZoneId = null;
-          this.frozenWaterZoneTimer = 0;
           for (const other of this.enemies) {
             if (other.type === 'frost_core' && other.hp > 0) {
               other.hp = 0;
             }
           }
-          this.spawnEnemy(stage, 'phantom_eye');
-          this.spawnEnemy(stage, 'phantom_eye');
+          if (stage.waterZones.length > 0) {
+            this.frozenWaterZoneId = stage.waterZones[0].id;
+            this.frozenWaterZoneTimer = 12.0;
+          }
+          // Phase 3 BERSERK summons an overwhelming 5-mob pack!
+          this.spawnEnemy(stage, 'canyon_hawk');
+          this.spawnEnemy(stage, 'canyon_hawk');
+          this.spawnEnemy(stage, 'dash_wolf');
+          this.spawnEnemy(stage, 'dash_wolf');
+          this.spawnEnemy(stage, 'obsidian_golem');
           this.activeBanner = {
-            title: '🔥 霜鎧古龍・第 3 階段！極寒星環解鎖！',
-            subtitle: '霜鎧減傷提升至 30% 且詠唱加速 — 把握斷招破防全力反擊！',
-            ttl: 3.6,
+            title: '🔥 霜鎧古龍・極寒暴走！攻速移速全面激增！',
+            subtitle: '解鎖 14 向極寒星環、高速連段翼襲與暴走魔物潮！',
+            ttl: 2.6,
           };
         } else {
           this.spawnEnemy(stage, 'aqueduct_wisp');
@@ -2470,7 +2511,7 @@ export class GameEngine {
           this.activeBanner = {
             title: '🔥 最終過載・第 3 階段！全周水壓彈幕解鎖！',
             subtitle: '水壓護膜強化至 25% 且攻擊全面加速 — 抓準破防做最後一擊！',
-            ttl: 3.6,
+            ttl: 2.6,
           };
         }
         this.tickEvents.push({
@@ -2482,8 +2523,8 @@ export class GameEngine {
       }
 
       // Stage 8 Frost Wyrm Active Crystal Channeling:
-      // Destroy BOTH Frost Cores in time -> interrupt, thaw frozen geothermal vent, stun Boss 2.6s (+50% dmg)!
-      // Otherwise -> Frost Cataclysm (12-way frost nova + 6 ground frost explosions)!
+      // Destroy BOTH Frost Cores in time -> interrupt cataclysm, thaw frozen geothermal vent, brief 1.6s stun (+35% dmg), NO free herbs!
+      // Otherwise -> Devastating Frost Cataclysm (14-way frost nova + 7 ground ice explosions + 2 extra guards)!
       if (e.isBoss && e.channelTimer > 0) {
         e.channelTimer = Math.max(0, e.channelTimer - SIM_DT);
         e.vx = 0;
@@ -2494,45 +2535,20 @@ export class GameEngine {
           e.channelTimer = 0;
           e.channelMax = 0;
           e.bossAttackKind = 'none';
-          e.stunTimer = 2.8;
-          e.attackCooldown = e.bossPhase >= 3 ? 1.25 : 1.65;
+          e.stunTimer = 1.6;
+          e.attackCooldown = e.bossPhase >= 3 ? 0.85 : 1.25;
           this.frozenWaterZoneId = null;
           this.frozenWaterZoneTimer = 0;
-          // Resonant crystal shatter backlash directly cracks Boss frost armor!
-          const backlash = Math.round(e.maxHp * 0.045);
-          e.hp = Math.max(1, e.hp - backlash);
-          e.hitFlashTicks = 6;
-          this.tickEvents.push({
-            type: 'damage',
-            x: e.x,
-            y: e.y - e.radius - 4,
-            amount: backlash,
-            element: 'arcane',
-            isCrit: true,
-            isShatter: true,
-            isFreeze: false,
-          });
           this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
           this.activeBanner = {
-            title: '★ 魔力冰核全數擊碎！古龍反噬破防 2.8 秒！',
-            subtitle: `冰核魔力反噬造成 ${backlash} 傷害並解凍地熱泉 — 破防期間 +50% 傷害！`,
-            ttl: 2.6,
+            title: '★ 雙冰核擊碎！成功斷招並破防 1.6 秒！',
+            subtitle: '凍封活水已解凍 — 把握短暫空檔集中反擊（+35% 傷）！',
+            ttl: 2.1,
           };
-          if (this.bossStunRewardCooldown <= 0) {
-            this.bossStunRewardCooldown = 28;
-            this.pickups.push({
-              id: this.nextEntityId++,
-              kind: 'herb',
-              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
-              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 20)),
-              value: 24,
-              magnetTargetId: null,
-            });
-          }
         } else if (e.channelTimer <= 0) {
           e.channelMax = 0;
           e.bossAttackKind = 'none';
-          e.attackCooldown = e.bossPhase >= 3 ? 1.3 : 1.75;
+          e.attackCooldown = e.bossPhase >= 3 ? 0.95 : 1.35;
           // Consume remaining frost cores to unleash Frost Cataclysm!
           for (const other of this.enemies) {
             if (other.type === 'frost_core' && other.hp > 0) {
@@ -2547,29 +2563,31 @@ export class GameEngine {
             }
           }
           if (this.frozenWaterZoneId) {
-            this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 4.0);
+            this.frozenWaterZoneTimer = Math.max(this.frozenWaterZoneTimer, 5.5);
           }
-          this.fireBossNovaVolley(e.x, e.y, 0.25, 12, 'frost');
+          this.fireBossNovaVolley(e.x, e.y, 0.25, 14, 'frost', 136, 24);
+          this.spawnEnemy(stage, 'canyon_hawk');
+          this.spawnEnemy(stage, 'dash_wolf');
           const pad = stage.wallThickness + 34;
-          for (let h = 0; h < 6; h++) {
+          for (let h = 0; h < 7; h++) {
             const pTarget = alivePlayers.length > 0 ? alivePlayers[h % alivePlayers.length] : null;
-            const ang = (h / 6) * Math.PI * 2 + 0.4;
-            const bx = pTarget ? pTarget.x + Math.cos(ang) * (h < 2 ? 22 : 76) : e.x + Math.cos(ang) * 120;
-            const by = pTarget ? pTarget.y + Math.sin(ang) * (h < 2 ? 22 : 76) : e.y + Math.sin(ang) * 120;
+            const ang = (h / 7) * Math.PI * 2 + 0.4;
+            const bx = pTarget ? pTarget.x + Math.cos(ang) * (h < 2 ? 20 : 72) : e.x + Math.cos(ang) * 115;
+            const by = pTarget ? pTarget.y + Math.sin(ang) * (h < 2 ? 20 : 72) : e.y + Math.sin(ang) * 115;
             this.hazardZones.push({
               id: this.nextEntityId++,
               x: Math.max(pad, Math.min(stage.width - pad, bx)),
               y: Math.max(pad, Math.min(stage.height - pad, by)),
-              radius: 46,
-              damage: 20,
-              delay: 0.68 + h * 0.12,
-              maxDelay: 0.68 + h * 0.12,
+              radius: 48,
+              damage: 28,
+              delay: 0.62 + h * 0.11,
+              maxDelay: 0.62 + h * 0.11,
             });
           }
           this.activeBanner = {
-            title: '❄ 極寒大招爆發！閃避全場冰爆！',
-            subtitle: '未能及時擊碎冰核 — 避開冰爆衝擊並等待泉眼解凍！',
-            ttl: 2.6,
+            title: '❄ 極寒大招爆發！全場冰爆與魔物襲來！',
+            subtitle: '未能及時斷招 — 閃避連續冰爆並注意走位！',
+            ttl: 2.3,
           };
         }
         continue;
@@ -2589,12 +2607,44 @@ export class GameEngine {
       }
 
       if (e.dashTimer > 0) {
-        // Active wolf lunge OR Boss wall-breaking charge!
+        // Active wolf/hawk lunge, Stage 4 Boss wall-breaking charge, OR Stage 8 Frost Wyrm gliding swoop!
         e.dashTimer = Math.max(0, e.dashTimer - SIM_DT);
         e.vx = e.dashVx;
         e.vy = e.dashVy;
         e.x += e.vx * SIM_DT;
         e.y += e.vy * SIM_DT;
+
+        if (e.isBoss && e.type === 'boss_frost_wyrm') {
+          // Agile Frost Wyrm swoops over pillars, leaves a chilling frost-trail behind, and stops cleanly at perimeter!
+          this.bossDiveTrailTimer -= SIM_DT;
+          if (this.bossDiveTrailTimer <= 0 && this.acidPools.length < 18) {
+            this.bossDiveTrailTimer = 0.13;
+            const pad = stage.wallThickness + 24;
+            this.acidPools.push({
+              id: this.nextEntityId++,
+              x: Math.max(pad, Math.min(stage.width - pad, e.x)),
+              y: Math.max(pad, Math.min(stage.height - pad, e.y)),
+              radius: 34,
+              damagePerTick: e.bossPhase >= 3 ? 16 : 13,
+              tickTimer: 0.2,
+              ttl: 4.2,
+              maxTtl: 4.2,
+              variant: 'frost',
+            });
+          }
+          const hitOuter = this.resolveActorCollisions(e, e.radius, stage, true, true);
+          if (hitOuter) {
+            e.dashTimer = 0;
+            e.bossAttackKind = 'none';
+          }
+          for (const p of alivePlayers) {
+            if (p.invulnTicks > 0) continue;
+            if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + 8) {
+              this.hurtPlayer(p, e.contactDamage + 8);
+            }
+          }
+          continue;
+        }
 
         if (e.isBoss) {
           const hitWall = this.resolveActorCollisions(e, e.radius, stage, false, false);
@@ -2608,7 +2658,7 @@ export class GameEngine {
             this.activeBanner = {
               title: '★ 巨獸撞牆碎甲！暈眩 1.8 秒！',
               subtitle: '水壓護膜破碎！把握短暫破防窗口輸出 +45% 傷害！',
-              ttl: 2.2,
+              ttl: 2.1,
             };
             if (this.bossStunRewardCooldown <= 0) {
               this.bossStunRewardCooldown = 26;
@@ -2645,16 +2695,25 @@ export class GameEngine {
                 this.bossSecondVolleyTimer = 0.36;
                 this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.11, kind: 'fan' };
               }
+            } else if (e.bossAttackKind === 'frost_dive') {
+              const diveSpd = e.bossPhase >= 3 ? 380 : e.bossPhase === 2 ? 345 : 315;
+              e.dashTimer = 0.62;
+              e.dashVx = Math.cos(ang) * diveSpd;
+              e.dashVy = Math.sin(ang) * diveSpd;
+              e.facing = e.dashVx >= 0 ? 1 : -1;
+              this.bossDiveTrailTimer = 0;
             } else if (e.bossAttackKind === 'frost_breath') {
-              this.fireBossFanVolley(e.x, e.y, ang, e.bossPhase >= 3 ? 8 : 7, 0.17, 'frost', 142, 16);
+              const frostDmg = e.bossPhase >= 3 ? 26 : e.bossPhase === 2 ? 23 : 20;
+              const shardCnt = e.bossPhase >= 3 ? 9 : e.bossPhase === 2 ? 8 : 7;
+              this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.16, 'frost', 158, frostDmg);
               if (e.bossPhase >= 2) {
-                this.bossSecondVolleyTimer = 0.32;
-                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.09, kind: 'frost_fan' };
+                this.bossSecondVolleyTimer = 0.28;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.08, kind: 'frost_fan' };
               }
             } else if (e.bossAttackKind === 'nova_barrage') {
               if (e.type === 'boss_frost_wyrm') {
-                this.fireBossNovaVolley(e.x, e.y, ang, 12, 'frost');
-                this.bossSecondVolleyTimer = 0.40;
+                this.fireBossNovaVolley(e.x, e.y, ang, 14, 'frost', 132, 22);
+                this.bossSecondVolleyTimer = 0.36;
                 this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'frost_nova' };
               } else {
                 this.fireBossNovaVolley(e.x, e.y, ang, 10, 'wisp');
@@ -2663,36 +2722,40 @@ export class GameEngine {
               }
             } else if (e.bossAttackKind === 'ice_barrage') {
               const pad = stage.wallThickness + 30;
-              const ringCount = e.bossPhase >= 3 ? 6 : e.bossPhase === 2 ? 5 : 4;
+              const ringCount = e.bossPhase >= 3 ? 7 : e.bossPhase === 2 ? 6 : 5;
+              const ringDmg = e.bossPhase >= 3 ? 30 : e.bossPhase === 2 ? 26 : 24;
               for (let r = 0; r < ringCount; r++) {
-                const leadX = target ? target.x + target.vx * (0.26 * r) : e.telegraphTargetX;
-                const leadY = target ? target.y + target.vy * (0.26 * r) : e.telegraphTargetY;
-                const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-22, 22)));
-                const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-22, 22)));
+                const leadX = target ? target.x + target.vx * (0.24 * r) : e.telegraphTargetX;
+                const leadY = target ? target.y + target.vy * (0.24 * r) : e.telegraphTargetY;
+                const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-20, 20)));
+                const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-20, 20)));
                 this.hazardZones.push({
                   id: this.nextEntityId++,
                   x: hx,
                   y: hy,
-                  radius: 44,
-                  damage: 18,
-                  delay: 0.70 + r * 0.20,
-                  maxDelay: 0.70 + r * 0.20,
+                  radius: 46,
+                  damage: ringDmg,
+                  delay: 0.64 + r * 0.18,
+                  maxDelay: 0.64 + r * 0.18,
                 });
               }
             } else if (e.bossAttackKind === 'crystal_channel') {
               this.spawnFrostCores(stage, e.x, e.y);
-              const chanDur = e.bossPhase >= 3 ? 7.2 : 8.2;
+              // Summon 2 agile 0-XP guard mobs to pressure players while shattering Frost Cores!
+              this.spawnEnemy(stage, 'canyon_hawk');
+              this.spawnEnemy(stage, 'dash_wolf');
+              const chanDur = e.bossPhase >= 3 ? 6.8 : 7.8;
               e.channelTimer = chanDur;
               e.channelMax = chanDur;
               if (stage.waterZones.length > 0) {
                 const ventIdx = Math.floor(e.bossPatternIdx / 3) % stage.waterZones.length;
                 this.frozenWaterZoneId = stage.waterZones[ventIdx].id;
-                this.frozenWaterZoneTimer = chanDur + 2.0;
+                this.frozenWaterZoneTimer = chanDur + 2.5;
               }
               this.activeBanner = {
                 title: '❄ 霜鎧古龍蓄力詠唱！一處地熱泉已被凍封！',
-                subtitle: '快擊碎場上 2 顆魔力冰核斷招（詠唱期間古龍減傷 55%）！',
-                ttl: 3.4,
+                subtitle: '快擊碎 2 顆魔力冰核斷招（同時召喚護衛魔物干擾）！',
+                ttl: 2.4,
               };
               this.tickEvents.push({
                 type: 'wave_banner',
@@ -2839,7 +2902,17 @@ export class GameEngine {
               : this.flowField.sampleDirection(e.x, e.y, target.x, target.y);
 
           const phaseSpeedBoost =
-            e.isBoss && e.bossPhase >= 3 ? 1.26 : e.isBoss && e.bossPhase === 2 ? 1.15 : 1.0;
+            e.type === 'boss_frost_wyrm'
+              ? e.bossPhase >= 3
+                ? 1.42
+                : e.bossPhase === 2
+                  ? 1.18
+                  : 1.0
+              : e.isBoss && e.bossPhase >= 3
+                ? 1.26
+                : e.isBoss && e.bossPhase === 2
+                  ? 1.15
+                  : 1.0;
           e.vx = moveDir.dx * e.speed * speedMult * phaseSpeedBoost;
           e.vy = moveDir.dy * e.speed * speedMult * phaseSpeedBoost;
           e.x += e.vx * SIM_DT;
@@ -2850,25 +2923,33 @@ export class GameEngine {
 
           if (e.isBoss) {
             e.attackCooldown -= SIM_DT;
-            if (e.attackCooldown <= 0 && dist <= 420) {
+            if (e.attackCooldown <= 0 && dist <= 460) {
               if (e.type === 'boss_frost_wyrm') {
-                const patterns: Array<'frost_breath' | 'ice_barrage' | 'crystal_channel' | 'nova_barrage'> =
+                const patterns: Array<'frost_dive' | 'frost_breath' | 'ice_barrage' | 'crystal_channel' | 'nova_barrage'> =
                   e.bossPhase >= 3
-                    ? ['frost_breath', 'ice_barrage', 'crystal_channel', 'nova_barrage']
-                    : ['frost_breath', 'ice_barrage', 'crystal_channel'];
+                    ? ['frost_dive', 'nova_barrage', 'ice_barrage', 'frost_breath', 'crystal_channel']
+                    : e.bossPhase === 2
+                      ? ['frost_dive', 'frost_breath', 'ice_barrage', 'crystal_channel', 'frost_dive']
+                      : ['frost_dive', 'frost_breath', 'ice_barrage', 'crystal_channel'];
                 let pick = patterns[e.bossPatternIdx % patterns.length];
                 e.bossPatternIdx += 1;
                 if (pick === 'crystal_channel' && this.enemies.some((x) => x.type === 'frost_core' && x.hp > 0)) {
-                  pick = 'frost_breath';
+                  pick = 'frost_dive';
                 }
                 e.bossAttackKind = pick;
-                e.attackCooldown = e.bossPhase >= 3 ? 1.2 : e.bossPhase === 2 ? 1.45 : 1.95;
+                e.attackCooldown = e.bossPhase >= 3 ? 0.88 : e.bossPhase === 2 ? 1.20 : 1.55;
                 const telegraphDur =
                   pick === 'crystal_channel'
                     ? 0.45
                     : pick === 'ice_barrage'
-                      ? 0.50
-                      : 0.68;
+                      ? 0.45
+                      : pick === 'frost_dive'
+                        ? e.bossPhase >= 3
+                          ? 0.48
+                          : 0.56
+                        : e.bossPhase >= 3
+                          ? 0.48
+                          : 0.58;
                 e.telegraphTimer = telegraphDur;
                 e.telegraphMax = telegraphDur;
                 e.telegraphTargetX = target.x;

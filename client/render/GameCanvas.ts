@@ -501,9 +501,9 @@ export class GameCanvas {
         this.drawHazardWarning(ctx, hz.x, hz.y, hz.radius, 1 - hz.delay / hz.maxDelay);
       }
 
-      // Bubbling toxic Swamp Toad acid pools (area denial!)
+      // Bubbling toxic Swamp Toad acid pools & Frost Wyrm chilling frost trails!
       for (const ap of snapshot.acidPools) {
-        this.drawAcidPool(ctx, ap.x, ap.y, ap.radius, ap.ttl / ap.maxTtl, ap.id);
+        this.drawAcidPool(ctx, ap.x, ap.y, ap.radius, ap.ttl / ap.maxTtl, ap.id, ap.variant === 'frost');
       }
 
       // Clear red/spectral ground telegraph lines & Frost Wyrm crystal energy tethers!
@@ -994,12 +994,45 @@ export class GameCanvas {
     radius: number,
     lifeRatio: number,
     id: number,
+    isFrost = false,
   ): void {
     const cx = Math.round(x);
     const cy = Math.round(y);
     const alpha = Math.min(1, lifeRatio * 4.5);
     ctx.save();
     ctx.globalAlpha = alpha;
+
+    if (isFrost) {
+      // Shimmering Frost Wyrm glacial ice trail (deals frostbite + slows movement!)
+      ctx.fillStyle = 'rgba(20, 62, 118, 0.44)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, radius + 2, Math.round((radius + 2) * 0.74), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(72, 186, 245, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, radius, Math.round(radius * 0.74), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(186, 244, 255, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, radius - 2, Math.round((radius - 2) * 0.72), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Twinkling frost crystals
+      ctx.fillStyle = '#e8fbff';
+      for (let b = 0; b < 4; b++) {
+        const phase = (this.visualTime * 2.2 + b * 0.25 + id * 0.17) % 1;
+        const ang = b * 1.65 + id;
+        const dist = radius * 0.55 * (0.35 + (b % 2) * 0.4);
+        const bx = Math.round(cx + Math.cos(ang) * dist);
+        const by = Math.round(cy + Math.sin(ang) * dist * 0.7 - phase * 3);
+        ctx.fillRect(bx, by, 2, 2);
+      }
+      ctx.restore();
+      return;
+    }
 
     // Toxic purple-emerald outline
     ctx.fillStyle = 'rgba(66, 32, 84, 0.55)';
@@ -1113,20 +1146,39 @@ export class GameCanvas {
     const flash = Math.floor(this.visualTime * 18) % 2 === 0;
     ctx.save();
     if (enemy.isBoss) {
-      if (enemy.bossAttackKind === 'charge') {
+      if (enemy.bossAttackKind === 'charge' || enemy.bossAttackKind === 'frost_dive') {
+        const isFrostDive = enemy.bossAttackKind === 'frost_dive';
         const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
-        const dashLen = enemy.bossPhase === 2 ? 185 : 168;
+        const dashLen = isFrostDive
+          ? enemy.bossPhase >= 3
+            ? 235
+            : 205
+          : enemy.bossPhase >= 2
+            ? 185
+            : 168;
         const tx = enemy.x + Math.cos(ang) * dashLen;
         const ty = enemy.y + Math.sin(ang) * dashLen;
-        // Wide danger lane telegraph so player can clearly bait Boss into a stone wall!
-        ctx.strokeStyle = flash ? 'rgba(255, 74, 96, 0.35)' : 'rgba(255, 198, 92, 0.26)';
-        ctx.lineWidth = 16;
+        // Wide danger lane telegraph for Boss charge OR Frost Wyrm gliding wing swoop!
+        ctx.strokeStyle = isFrostDive
+          ? flash
+            ? 'rgba(116, 232, 255, 0.42)'
+            : 'rgba(255, 92, 138, 0.34)'
+          : flash
+            ? 'rgba(255, 74, 96, 0.35)'
+            : 'rgba(255, 198, 92, 0.26)';
+        ctx.lineWidth = isFrostDive ? 20 : 16;
         ctx.beginPath();
         ctx.moveTo(enemy.x, enemy.y);
         ctx.lineTo(tx, ty);
         ctx.stroke();
 
-        ctx.strokeStyle = flash ? '#ff4d63' : '#ffe27a';
+        ctx.strokeStyle = isFrostDive
+          ? flash
+            ? '#c8fbff'
+            : '#ff6e94'
+          : flash
+            ? '#ff4d63'
+            : '#ffe27a';
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
@@ -1138,7 +1190,7 @@ export class GameCanvas {
         // Bold overhead '!' warning alert
         ctx.fillStyle = '#141320';
         ctx.fillRect(Math.round(enemy.x - 3), Math.round(enemy.y - 34), 6, 13);
-        ctx.fillStyle = flash ? '#ff4d63' : '#ffe27a';
+        ctx.fillStyle = isFrostDive ? (flash ? '#9bf2ff' : '#ff6688') : flash ? '#ff4d63' : '#ffe27a';
         ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 32), 2, 6);
         ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 24), 2, 2);
       } else if (enemy.bossAttackKind === 'fan_barrage' || enemy.bossAttackKind === 'frost_breath') {
@@ -1352,18 +1404,18 @@ export class GameCanvas {
     stage: StageConfig,
     localPlayerId: string,
   ): void {
-    const mw = 86;
+    const mw = 74;
     const mh = Math.round((stage.height / stage.width) * mw);
-    const mx = VIEW_W - mw - 7;
-    const my = VIEW_H - mh - 7;
+    const mx = VIEW_W - mw - 6;
+    const my = VIEW_H - mh - 6;
     const sx = mw / stage.width;
     const sy = mh / stage.height;
 
     ctx.save();
-    // Minimap dark retro frame
-    ctx.fillStyle = 'rgba(14, 16, 28, 0.82)';
+    // Semi-transparent retro minimap so bottom-right sightlines stay legible!
+    ctx.fillStyle = 'rgba(14, 16, 28, 0.54)';
     ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
-    ctx.strokeStyle = '#c9a76a';
+    ctx.strokeStyle = 'rgba(201, 167, 106, 0.72)';
     ctx.lineWidth = 1;
     ctx.strokeRect(mx - 1.5, my - 1.5, mw + 3, mh + 3);
 

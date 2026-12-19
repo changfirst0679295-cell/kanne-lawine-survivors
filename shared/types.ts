@@ -305,6 +305,7 @@ export interface EnemyState {
     | 'nova_barrage'
     | 'frost_breath'
     | 'ice_barrage'
+    | 'frost_dive'
     | 'crystal_channel';
   bossPatternIdx: number;
   phaseInvulnTimer: number;
@@ -434,6 +435,7 @@ export interface AcidPoolState {
   tickTimer: number;
   ttl: number;
   maxTtl: number;
+  variant?: 'acid' | 'frost';
 }
 
 export interface CutsceneRuntimeState {

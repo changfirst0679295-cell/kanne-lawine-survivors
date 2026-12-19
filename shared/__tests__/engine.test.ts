@@ -805,13 +805,15 @@ test('Stage 8 Frost Ruins Boss Gate: 30s vanguard -> Frost Wyrm, Crystal Channel
   assert.equal(snap.bossActive, true, 'Frost Wyrm Boss must descend at 30s');
   assert.equal(snap.bossName, '霜鎧古龍');
   assert.equal(snap.objective, 'defeat_boss');
+  assert.equal(STAGES.stage_8_frost_ruins.waterZones.length, 3, 'Stage 8 should have 3 geothermal water vents');
 
-  // Observe Frost Wyrm cycle until it enters crystal_channel (spawning 2 frost_core crystals & freezing 1 geothermal vent!)
+  // Observe Frost Wyrm cycle: frost_dive (+ chilling frost trail), frost_breath, and crystal_channel (spawning 2 frost_core crystals & freezing 1 vent!)
+  let sawFrostDiveTrail = false;
   let sawFrostBreath = false;
   let sawCrystalChannel = false;
   let sawFrozenVent = false;
   let sawTwoFrostCores = false;
-  for (let t = 0; t < 24 * SIM_TICK_RATE; t++) {
+  for (let t = 0; t < 28 * SIM_TICK_RATE; t++) {
     const cur = engine.getSnapshot();
     ip.hp = ip.maxHp;
     const boss = cur.enemies.find((e) => e.isBoss);
@@ -825,6 +827,7 @@ test('Stage 8 Frost Ruins Boss Gate: 30s vanguard -> Frost Wyrm, Crystal Channel
       });
     }
     snap = engine.step();
+    if (snap.acidPools.some((ap) => ap.variant === 'frost')) sawFrostDiveTrail = true;
     if (snap.enemyProjectiles.some((ep) => ep.variant === 'frost')) sawFrostBreath = true;
     const b = snap.enemies.find((e) => e.isBoss);
     if (b && b.channelTimer > 0) {
@@ -841,19 +844,20 @@ test('Stage 8 Frost Ruins Boss Gate: 30s vanguard -> Frost Wyrm, Crystal Channel
     }
   }
 
+  assert.equal(sawFrostDiveTrail, true, 'Frost Wyrm should execute frost_dive leaving chilling frost trails');
   assert.equal(sawFrostBreath, true, 'Frost Wyrm should fire icy frost shards');
   assert.equal(sawCrystalChannel, true, 'Frost Wyrm should enter Crystal Channel phase');
-  assert.equal(sawFrozenVent, true, 'Crystal Channel must freeze one of the 2 geothermal vents');
+  assert.equal(sawFrozenVent, true, 'Crystal Channel must freeze one of the 3 geothermal vents');
   assert.equal(sawTwoFrostCores, true, 'Crystal Channel must spawn 2 destructible Frost Cores');
 
-  // Now shatter both Frost Cores -> Boss MUST immediately interrupt channel, thaw frozen vent, and get stunned 2.6s!
+  // Now shatter both Frost Cores -> Boss MUST immediately interrupt channel, thaw frozen vent, and get brief 1.6s stun (NO free herb!)
   for (const e of internal.enemies) {
     if (e.type === 'frost_core') e.hp = 0;
   }
   const afterBreak = engine.step();
   const bossAfterBreak = afterBreak.enemies.find((e) => e.isBoss)!;
   assert.equal(bossAfterBreak.channelTimer, 0, 'Breaking both Frost Cores must interrupt Boss channel');
-  assert.ok(bossAfterBreak.stunTimer >= 2.4, `Breaking both Frost Cores must stun Boss ~2.6s, got ${bossAfterBreak.stunTimer}`);
+  assert.ok(bossAfterBreak.stunTimer >= 1.4, `Breaking both Frost Cores must stun Boss ~1.6s, got ${bossAfterBreak.stunTimer}`);
   assert.equal(afterBreak.frozenWaterZoneId, null, 'Interrupting Crystal Channel must immediately thaw the frozen vent');
 
   // Defeat Frost Wyrm -> verify 16-crystal +4600 XP Scheme A burst -> VICTORY!

@@ -33,6 +33,7 @@ export class UIController {
   private hudCharName!: HTMLElement;
   private hudWaterBadge!: HTMLElement;
   private hudRushBadge!: HTMLElement;
+  private hudStageBox!: HTMLElement;
   private hudStageName!: HTMLElement;
   private hudTimerCaption!: HTMLElement;
   private hudTimer!: HTMLElement;
@@ -41,7 +42,7 @@ export class UIController {
   private hudBossWrap!: HTMLElement;
   private hudBossName!: HTMLElement;
   private hudBossPhase!: HTMLElement;
-  private hudBossTitle!: HTMLElement;
+  private hudBossTickLow!: HTMLElement;
   private hudBossFill!: HTMLElement;
   private hudBossHpText!: HTMLElement;
   private hudEliteWrap!: HTMLElement;
@@ -50,6 +51,7 @@ export class UIController {
   private hudBannerTitle!: HTMLElement;
   private hudBannerSub!: HTMLElement;
   private hudHint!: HTMLElement;
+  private hudHintToggleBtn!: HTMLButtonElement;
   private hudSkills!: HTMLElement;
   private hudQuickPerks!: HTMLElement;
 
@@ -58,6 +60,7 @@ export class UIController {
   private lastQuickPerkKey = '';
   private lastHudCharId = '';
   private showCoopModal = false;
+  private hintsMode: 'auto' | 'on' | 'off' = 'auto';
 
   constructor(
     root: HTMLElement,
@@ -109,20 +112,19 @@ export class UIController {
         </div>
 
         <div class="hud-center-col">
-          <div class="hud-stage-box pixel-box">
-            <div class="hud-stage-name" id="hud-stage-name">魔法學校・庭院演習場</div>
-            <div class="hud-timer-caption hidden" id="hud-timer-caption">BOSS 降臨倒數</div>
-            <div class="hud-timer" id="hud-timer">01:15</div>
+          <div class="hud-stage-box pixel-box" id="hud-stage-box">
+            <span class="hud-stage-name" id="hud-stage-name">魔法學校・庭院演習場</span>
+            <span class="hud-timer-caption hidden" id="hud-timer-caption">前哨倒數</span>
+            <span class="hud-timer" id="hud-timer">01:15</span>
           </div>
           <div class="hud-boss-wrap pixel-box hidden" id="hud-boss-wrap">
             <div class="hud-boss-head">
               <span class="hud-boss-name" id="hud-boss-name">古代水道巨獸</span>
               <span class="hud-boss-phase" id="hud-boss-phase">第 1 階段</span>
             </div>
-            <div class="hud-boss-title" id="hud-boss-title">水閘守護者・畢業考核 BOSS</div>
             <div class="bar-track boss-track">
               <div class="bar-fill boss-fill" id="hud-boss-fill"></div>
-              <span class="boss-tick" style="left: 30%"></span>
+              <span class="boss-tick" id="hud-boss-tick-low" style="left: 30%"></span>
               <span class="boss-tick" style="left: 65%"></span>
               <span class="bar-label" id="hud-boss-hp-text">14500 / 14500</span>
             </div>
@@ -134,20 +136,23 @@ export class UIController {
               <div class="bar-fill elite-fill" id="hud-elite-fill"></div>
             </div>
           </div>
-          <div class="hud-banner pixel-box hidden" id="hud-banner">
-            <div class="hud-banner-title" id="hud-banner-title"></div>
-            <div class="hud-banner-sub" id="hud-banner-sub"></div>
-          </div>
         </div>
 
         <div class="hud-right-col">
           <div class="hud-skills-box pixel-box" id="hud-skills"></div>
-          <button class="pixel-btn tiny-btn" id="hud-lobby-btn" type="button">返回大廳</button>
+          <div class="hud-right-btns">
+            <button class="pixel-btn tiny-btn" id="hud-hint-toggle" type="button">提示:自動</button>
+            <button class="pixel-btn tiny-btn" id="hud-lobby-btn" type="button">返回大廳</button>
+          </div>
         </div>
       </div>
 
       <div class="hud-bottom">
         <div class="hud-quick-perks hidden" id="hud-quick-perks"></div>
+        <div class="hud-banner pixel-box hidden" id="hud-banner">
+          <span class="hud-banner-title" id="hud-banner-title"></span>
+          <span class="hud-banner-sub" id="hud-banner-sub"></span>
+        </div>
         <div class="hud-hint pixel-box hidden" id="hud-hint"></div>
       </div>
     `;
@@ -163,6 +168,7 @@ export class UIController {
     this.hudSpText = this.hudEl.querySelector('#hud-sp')!;
     this.hudApText = this.hudEl.querySelector('#hud-ap')!;
     this.hudKills = this.hudEl.querySelector('#hud-kills')!;
+    this.hudStageBox = this.hudEl.querySelector('#hud-stage-box')!;
     this.hudStageName = this.hudEl.querySelector('#hud-stage-name')!;
     this.hudTimerCaption = this.hudEl.querySelector('#hud-timer-caption')!;
     this.hudTimer = this.hudEl.querySelector('#hud-timer')!;
@@ -170,7 +176,7 @@ export class UIController {
     this.hudBossWrap = this.hudEl.querySelector('#hud-boss-wrap')!;
     this.hudBossName = this.hudEl.querySelector('#hud-boss-name')!;
     this.hudBossPhase = this.hudEl.querySelector('#hud-boss-phase')!;
-    this.hudBossTitle = this.hudEl.querySelector('#hud-boss-title')!;
+    this.hudBossTickLow = this.hudEl.querySelector('#hud-boss-tick-low')!;
     this.hudBossFill = this.hudEl.querySelector('#hud-boss-fill')!;
     this.hudBossHpText = this.hudEl.querySelector('#hud-boss-hp-text')!;
     this.hudEliteWrap = this.hudEl.querySelector('#hud-elite-wrap')!;
@@ -181,6 +187,11 @@ export class UIController {
     this.hudSkills = this.hudEl.querySelector('#hud-skills')!;
     this.hudQuickPerks = this.hudEl.querySelector('#hud-quick-perks')!;
     this.hudHint = this.hudEl.querySelector('#hud-hint')!;
+    this.hudHintToggleBtn = this.hudEl.querySelector('#hud-hint-toggle')!;
+
+    this.hudHintToggleBtn.addEventListener('click', () => {
+      this.hintsMode = this.hintsMode === 'off' ? 'on' : 'off';
+    });
 
     this.hudEl.querySelector('#hud-lobby-btn')!.addEventListener('click', () => {
       this.sendCmd({ type: 'return_lobby' });
@@ -278,7 +289,7 @@ export class UIController {
         this.hudTimer.classList.add('boss-duel');
       } else {
         this.hudTimerCaption.classList.remove('hidden');
-        this.hudTimerCaption.textContent = 'BOSS 降臨倒數（清場前哨）';
+        this.hudTimerCaption.textContent = '前哨';
         const rem = Math.max(0, Math.ceil(snap.stageDuration - snap.stageElapsed));
         const mins = Math.floor(rem / 60);
         const secs = rem % 60;
@@ -305,21 +316,22 @@ export class UIController {
       this.hudFloodBadge.classList.add('hidden');
     }
 
-    // Dedicated Boss HP Bar (takes priority over Elite bar)
+    // Dedicated Boss HP Bar replaces the stage timer box so top-center never stacks vertically!
     if (snap.bossActive && snap.bossMaxHp > 0) {
       const bossEntity = snap.enemies.find((e) => e.isBoss && e.hp > 0);
       const isFrostWyrm = bossEntity?.type === 'boss_frost_wyrm';
+      this.hudStageBox.classList.add('hidden');
       this.hudBossWrap.classList.remove('hidden');
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
+      this.hudBossTickLow.style.left = isFrostWyrm ? '35%' : '30%';
       this.hudBossName.textContent = snap.bossName ?? '頭目魔物';
-      this.hudBossTitle.textContent = snap.bossTitle ?? '';
       this.hudBossPhase.textContent =
         isFrostWyrm && bossEntity && bossEntity.channelTimer > 0
-          ? `❄ 蓄力詠唱 ${bossEntity.channelTimer.toFixed(1)}s — 擊碎雙冰核！`
+          ? `❄ 詠唱 ${bossEntity.channelTimer.toFixed(1)}s — 擊碎雙冰核！`
           : snap.bossPhase >= 3
             ? isFrostWyrm
-              ? '🔥 第 3 階段・極寒過載'
+              ? '🔥 第 3 階段・極寒暴走！'
               : '🔥 第 3 階段・最終過載'
             : snap.bossPhase === 2
               ? isFrostWyrm
@@ -331,6 +343,7 @@ export class UIController {
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
       this.hudEliteWrap.classList.add('hidden');
     } else {
+      this.hudStageBox.classList.remove('hidden');
       this.hudBossWrap.classList.add('hidden');
       // Elite HP bar for normal stages
       const elite = snap.enemies.find((e) => e.isElite && !e.isBoss && e.hp > 0);
@@ -342,17 +355,22 @@ export class UIController {
       }
     }
 
-    // Wave banner
-    if (snap.activeBanner) {
+    // Bottom translucent ticker banner (never blocks center view; yields to quick perks!)
+    const hasQuickPerks = Boolean(player.pendingQuickPerks);
+    if (snap.activeBanner && !hasQuickPerks) {
       this.hudBanner.classList.remove('hidden');
       this.hudBannerTitle.textContent = snap.activeBanner.title;
-      this.hudBannerSub.textContent = snap.activeBanner.subtitle;
+      this.hudBannerSub.textContent = snap.activeBanner.subtitle ? `— ${snap.activeBanner.subtitle}` : '';
     } else {
       this.hudBanner.classList.add('hidden');
     }
 
-    // Tutorial hint
-    if (snap.activeHint) {
+    // Hint bar: auto shows ONLY on Stage 1 tutorial (Stages 2-8 stay clean unless player clicks toggle!)
+    const stageIdx = stage?.index ?? 1;
+    const hintsActive =
+      this.hintsMode === 'on' || (this.hintsMode === 'auto' && stageIdx === 1);
+    this.hudHintToggleBtn.textContent = hintsActive ? '提示:開' : '提示:關';
+    if (snap.activeHint && hintsActive && !hasQuickPerks && !snap.activeBanner) {
       this.hudHint.classList.remove('hidden');
       this.hudHint.textContent = snap.activeHint;
     } else {

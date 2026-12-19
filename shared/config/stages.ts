@@ -192,20 +192,21 @@ const FORTRESS_BASINS = [
 ];
 
 const FROST_RUINS_OBSTACLES: StageConfig['obstacles'] = [
-  // Four tall crystalline ice pillars providing frost-breath cover in the open glacial arena
-  { id: 'fr_ice_nw', kind: 'ice_pillar', shape: 'rect', x: 350, y: 225, w: 36, h: 42 },
-  { id: 'fr_ice_ne', kind: 'ice_pillar', shape: 'rect', x: 830, y: 225, w: 36, h: 42 },
-  { id: 'fr_ice_sw', kind: 'ice_pillar', shape: 'rect', x: 350, y: 515, w: 36, h: 42 },
-  { id: 'fr_ice_se', kind: 'ice_pillar', shape: 'rect', x: 830, y: 515, w: 36, h: 42 },
-  // Diagonal glacial rock ridges in NE & SW (leaving all 4 cardinal Boss spawn lanes wide open!)
-  { id: 'fr_ridge_sw', kind: 'river_ledge', shape: 'rect', x: 210, y: 525, w: 76, h: 24 },
-  { id: 'fr_ridge_ne', kind: 'river_ledge', shape: 'rect', x: 970, y: 215, w: 76, h: 24 },
+  // Four tall crystalline ice pillars providing frost-breath cover in the tighter 1020x660 glacial arena
+  { id: 'fr_ice_nw', kind: 'ice_pillar', shape: 'rect', x: 315, y: 200, w: 36, h: 42 },
+  { id: 'fr_ice_ne', kind: 'ice_pillar', shape: 'rect', x: 705, y: 200, w: 36, h: 42 },
+  { id: 'fr_ice_sw', kind: 'ice_pillar', shape: 'rect', x: 315, y: 460, w: 36, h: 42 },
+  { id: 'fr_ice_se', kind: 'ice_pillar', shape: 'rect', x: 705, y: 460, w: 36, h: 42 },
+  // Diagonal glacial rock ridges in SW & NE (leaving all 4 cardinal Boss spawn lanes wide open!)
+  { id: 'fr_ridge_sw', kind: 'river_ledge', shape: 'rect', x: 200, y: 505, w: 72, h: 22 },
+  { id: 'fr_ridge_ne', kind: 'river_ledge', shape: 'rect', x: 820, y: 155, w: 72, h: 22 },
 ];
 
-// Only 2 small geothermal meltwater vents; Boss freezes one solid during Crystal Channel!
+// Three balanced geothermal meltwater vents (Boss freezes 1 during Crystal Channel, leaving 2 active!)
 const FROST_RUINS_VENTS = [
-  { id: 'frost_vent_nw', x: 235, y: 195, buffRadius: 36, wetRadius: 29 },
-  { id: 'frost_vent_se', x: 945, y: 545, buffRadius: 36, wetRadius: 29 },
+  { id: 'frost_vent_nw', x: 205, y: 175, buffRadius: 38, wetRadius: 30 },
+  { id: 'frost_vent_se', x: 815, y: 485, buffRadius: 38, wetRadius: 30 },
+  { id: 'frost_vent_s', x: 510, y: 465, buffRadius: 38, wetRadius: 30 },
 ];
 
 export const STAGES: Record<string, StageConfig> = {
@@ -426,7 +427,7 @@ export const STAGES: Record<string, StageConfig> = {
     id: 'stage_5_canyon',
     index: 5,
     name: '五級實戰・乾涸礫石峽谷',
-    subtitle: '第 5 關（五級魔法使歷練）— 邊境高壓重甲魔潮、僅存 3 處岩縫滲水！',
+    subtitle: '第 5 關（五級魔法使歷練）— 邊境高壓重甲甲蟲與俯衝魔鷹潮！',
     objective: 'survive',
     allowTimedSupplyCrates: false,
     theme: 'canyon_day',
@@ -448,7 +449,7 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 54,
         weights: { rock_beetle: 7, canyon_hawk: 5, wood_golem: 5, dash_wolf: 4 },
         bannerTitle: '第 5 關 — 五級邊境清剿・乾涸峽谷',
-        bannerSubtitle: '正式校外實戰！魔物血量與傷害全面躍升，岩殼甲蟲自帶 35% 石甲！',
+        bannerSubtitle: '校外實戰開始！岩殼甲蟲自帶 35% 重甲，小心峽谷魔鷹俯衝！',
         spawnEliteAtSec: 22,
       },
       {
@@ -458,7 +459,7 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 72,
         weights: { rock_beetle: 8, canyon_hawk: 6, dash_wolf: 6, wood_golem: 4 },
         bannerTitle: '峽谷重甲大潮 — 四面壓境！',
-        bannerSubtitle: '全圖僅 3 處小岩縫滲水點，切忌被甲蟲牆圍死！',
+        bannerSubtitle: '保持機動走位，切忌被重甲蟲群圍死！',
         spawnEliteAtSec: 44,
       },
       {
@@ -477,8 +478,7 @@ export const STAGES: Record<string, StageConfig> = {
     clearCutsceneId: 'clear_canyon',
     nextStageId: 'stage_6_dry_riverbed',
     tutorialHints: [
-      { startSec: 0, endSec: 18, text: '【五級實戰】校外魔物血量與傷害大幅提升、且無免費補給箱；小地圖僅 3 處藍點可借水。' },
-      { startSec: 18, endSec: 36, text: '【高危威脅】岩殼甲蟲有 35% 硬甲減傷；峽谷魔鷹會紅線高速俯衝，注意保留閃避路線！' },
+      { startSec: 0, endSec: 16, text: '【五級實戰】岩殼甲蟲具 35% 硬甲；峽谷魔鷹見紅線立刻側閃！' },
     ],
   },
 
@@ -486,7 +486,7 @@ export const STAGES: Record<string, StageConfig> = {
     id: 'stage_6_dry_riverbed',
     index: 6,
     name: '四級晉升試煉・枯涸古河床',
-    subtitle: '第 6 關（四級晉升考核）— 極端高壓毒沼魔潮與僅剩 2 處窄淺灘！',
+    subtitle: '第 6 關（四級晉升考核）— 高壓毒沼封位與雙菁英魔潮！',
     objective: 'survive',
     allowTimedSupplyCrates: false,
     theme: 'dry_riverbed',
@@ -509,7 +509,7 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 62,
         weights: { rock_beetle: 7, swamp_toad: 7, canyon_hawk: 5, wood_golem: 4 },
         bannerTitle: '第 6 關 — 四級晉升試煉・枯涸古河床',
-        bannerSubtitle: '僅剩西北／東南 2 處窄淺灘！沼澤酸液蛙將持續吐毒封鎖地形！',
+        bannerSubtitle: '沼澤酸液蛙將持續吐毒封鎖走位！',
         spawnEliteAtSec: 26,
       },
       {
@@ -519,7 +519,7 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 80,
         weights: { rock_beetle: 8, swamp_toad: 8, canyon_hawk: 6, dash_wolf: 6 },
         bannerTitle: '毒沼重甲大包圍 — 禁止原地站樁！',
-        bannerSubtitle: '酸液腐蝕傷害加劇、雙菁英壓境，善用古河岩壁切斷彈道！',
+        bannerSubtitle: '酸液腐蝕加劇、雙菁英壓境，善用古河岩壁切斷彈道！',
         spawnEliteAtSec: 46,
         spawnEliteCount: 2,
       },
@@ -539,8 +539,7 @@ export const STAGES: Record<string, StageConfig> = {
     clearCutsceneId: 'clear_dry_riverbed',
     nextStageId: 'stage_7_fortress',
     tutorialHints: [
-      { startSec: 0, endSec: 18, text: '【四級試煉】僅西北與東南各殘留一條窄淺灘；魔物血量 3.8x、傷害 1.4x，隨時拉開距離！' },
-      { startSec: 18, endSec: 36, text: '【酸液封位】沼澤酸液蛙會密集噴吐持續毒窪，踩進去扣血極快，見綠圈預警立刻轉移！' },
+      { startSec: 0, endSec: 16, text: '【四級試煉】沼澤酸液蛙噴吐的毒窪扣血極快，見綠圈立刻換位！' },
     ],
   },
 
@@ -548,7 +547,7 @@ export const STAGES: Record<string, StageConfig> = {
     id: 'stage_7_fortress',
     index: 7,
     name: '三級前哨・古堡試煉迴廊',
-    subtitle: '第 7 關（三級認證初試）— 魔導幻眼追蹤球、40% 重甲黑曜魔像與極稀少水盆！',
+    subtitle: '第 7 關（三級認證初試）— 魔導幻眼追蹤球與 40% 重甲黑曜魔像！',
     objective: 'survive',
     allowTimedSupplyCrates: false,
     theme: 'fortress_hall',
@@ -570,7 +569,7 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 66,
         weights: { obsidian_golem: 5, phantom_eye: 7, rock_beetle: 5, canyon_hawk: 5 },
         bannerTitle: '第 7 關 — 三級認證前哨・古堡試煉迴廊',
-        bannerSubtitle: '魔導幻眼會發射慢速微追蹤魔球，善用石柱擋掉！黑曜魔像自帶 40% 重甲！',
+        bannerSubtitle: '魔導幻眼發射微追蹤魔球，善用石柱擋彈！黑曜魔像自帶 40% 重甲！',
         spawnEliteAtSec: 24,
       },
       {
@@ -580,7 +579,7 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 84,
         weights: { obsidian_golem: 6, phantom_eye: 8, swamp_toad: 5, canyon_hawk: 5, dash_wolf: 5 },
         bannerTitle: '古堡陣列啟動 — 幻眼彈幕與雙菁英壓境！',
-        bannerSubtitle: '全場僅對角 2 座極小石盆水井，切斷追蹤球同時小心毒窪與重甲圍堵！',
+        bannerSubtitle: '繞柱甩掉追蹤魔球，小心毒窪與重甲圍堵！',
         spawnEliteAtSec: 44,
         spawnEliteCount: 2,
       },
@@ -600,8 +599,7 @@ export const STAGES: Record<string, StageConfig> = {
     clearCutsceneId: 'clear_fortress',
     nextStageId: 'stage_8_frost_ruins',
     tutorialHints: [
-      { startSec: 0, endSec: 18, text: '【三級初試】全場僅剩西北／東南 2 座極小石盆水井（小地圖藍點）；魔物血量 4.5x、傷害 1.55x！' },
-      { startSec: 18, endSec: 38, text: '【新魔物】魔導幻眼發射紫金微追蹤球，繞過石柱即可撞毀消彈；黑曜魔像有 40% 重甲！' },
+      { startSec: 0, endSec: 16, text: '【三級初試】魔導幻眼追蹤球可繞石柱撞毀；黑曜魔像有 40% 重甲！' },
     ],
   },
 
@@ -621,12 +619,12 @@ export const STAGES: Record<string, StageConfig> = {
     },
     theme: 'frost_ruins',
     durationSec: 30,
-    width: 1180,
-    height: 740,
+    width: 1020,
+    height: 660,
     wallThickness: 36,
     spawns: [
-      { x: 550, y: 370 },
-      { x: 630, y: 370 },
+      { x: 474, y: 330 },
+      { x: 546, y: 330 },
     ],
     obstacles: FROST_RUINS_OBSTACLES,
     waterZones: FROST_RUINS_VENTS,
@@ -634,19 +632,18 @@ export const STAGES: Record<string, StageConfig> = {
       {
         startSec: 0,
         endSec: 30,
-        spawnInterval: 0.48,
-        maxEnemies: 44,
-        weights: { obsidian_golem: 5, phantom_eye: 6, canyon_hawk: 5, rock_beetle: 5 },
+        spawnInterval: 0.44,
+        maxEnemies: 48,
+        weights: { obsidian_golem: 5, phantom_eye: 6, canyon_hawk: 6, rock_beetle: 5 },
         bannerTitle: '三級認證前哨戰 — 30 秒後「霜鎧古龍」降臨！',
-        bannerSubtitle: '利用 4 根古代冰柱遮蔽彈幕！全圖僅 2 處地熱裂冰活水口！',
+        bannerSubtitle: '善用 4 根冰柱遮蔽彈幕，準備迎接極寒古龍與魔物大軍！',
       },
     ],
     introCutsceneId: 'intro_frost_ruins',
     clearCutsceneId: 'clear_frost_ruins',
     nextStageId: null,
     tutorialHints: [
-      { startSec: 0, endSec: 15, text: '【三級 BOSS 關】30 秒前哨清場後「霜鎧古龍」降臨！擊倒牠即可正式晉升三級魔法使！' },
-      { startSec: 15, endSec: 30, text: '【核心破防】古龍蓄力寒潮大招時會召喚 2 顆「魔力冰核」並凍封一處活水——限時打碎雙核即可斷招破防！' },
+      { startSec: 0, endSec: 16, text: '【三級 BOSS 關】古龍蓄力時優先擊碎 2 顆魔力冰核斷招，35% 血後將進入極寒暴走！' },
     ],
   },
 };

@@ -143,34 +143,36 @@ body {
   font-size: 12px;
 }
 
-/* ==================== HUD ==================== */
+/* ==================== HUD (Slim & Translucent Sightlines) ==================== */
 .hud-layer {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 8px 12px;
   pointer-events: none;
 }
 
 .hud-top {
   display: grid;
-  grid-template-columns: 310px 1fr 220px;
+  grid-template-columns: 268px 1fr 196px;
   align-items: start;
-  gap: 12px;
+  gap: 8px;
 }
 
 .hud-player-card {
   display: flex;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 5px 8px;
   align-items: center;
+  background: rgba(14, 17, 30, 0.74);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 2px 0 var(--border-dark);
 }
 
 .hud-portrait {
-  width: 56px;
-  height: 56px;
+  width: 42px;
+  height: 42px;
   border: 2px solid #6b7699;
   background: #1a2033;
   flex-shrink: 0;
@@ -184,30 +186,30 @@ body {
 .hud-name-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 5px;
+  margin-bottom: 3px;
   flex-wrap: wrap;
 }
 
 .hud-char-name {
   font-weight: 800;
-  font-size: 15px;
+  font-size: 13px;
 }
 
 .hud-lv {
   font-family: monospace;
   font-weight: 800;
-  font-size: 12px;
-  padding: 1px 6px;
+  font-size: 11px;
+  padding: 0 5px;
   background: #363d61;
   border: 1px solid var(--border-gold);
   color: var(--accent-arcane);
 }
 
 .hud-water-pill {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 0 5px;
   background: rgba(31, 130, 191, 0.45);
   border: 1px solid #6ce5ff;
   color: #c7f7ff;
@@ -222,9 +224,9 @@ body {
 }
 
 .hud-rush-pill {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 0 5px;
   background: rgba(186, 132, 24, 0.48);
   border: 1px solid #ffe066;
   color: #fff3b0;
@@ -239,16 +241,16 @@ body {
 .bar-track {
   position: relative;
   width: 100%;
-  height: 15px;
-  background: #10121f;
+  height: 12px;
+  background: rgba(12, 14, 24, 0.85);
   border: 1px solid #4d5575;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
   overflow: hidden;
 }
 
 .bar-track.xp-track {
-  height: 7px;
-  margin-bottom: 5px;
+  height: 5px;
+  margin-bottom: 3px;
 }
 
 .bar-fill {
@@ -274,7 +276,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 10px;
   font-family: monospace;
   font-weight: 700;
   text-shadow: 1px 1px 0 #000;
@@ -282,14 +284,14 @@ body {
 
 .hud-points-row {
   display: flex;
-  gap: 8px;
-  font-size: 11px;
+  gap: 5px;
+  font-size: 10px;
 }
 
 .pt-badge {
-  background: rgba(16, 18, 31, 0.8);
+  background: rgba(14, 16, 28, 0.72);
   border: 1px solid #444d6e;
-  padding: 1px 6px;
+  padding: 0 5px;
   color: var(--text-muted);
 }
 
@@ -301,76 +303,79 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .hud-stage-box {
-  padding: 6px 18px;
-  text-align: center;
-  min-width: 210px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 12px;
+  background: rgba(14, 17, 30, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 2px 0 var(--border-dark);
 }
 
 .hud-stage-name {
   font-size: 12px;
-  color: var(--text-muted);
-  letter-spacing: 0.05em;
+  color: #cfd8f2;
+  letter-spacing: 0.03em;
 }
 
 .hud-timer-caption {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  color: #ffb870;
-  letter-spacing: 0.06em;
-  margin-top: 2px;
+  padding: 0 5px;
+  background: rgba(186, 110, 32, 0.4);
+  border: 1px solid #ffb870;
+  color: #ffd39c;
 }
 
 .hud-timer {
   font-family: monospace;
-  font-size: 24px;
+  font-size: 17px;
   font-weight: 800;
   color: #fff6d6;
-  text-shadow: 0 2px 0 #000;
+  text-shadow: 0 1px 0 #000;
 }
 
 .hud-timer.boss-duel {
   font-family: inherit;
-  font-size: 17px;
+  font-size: 13px;
   color: #ff7c8a;
-  letter-spacing: 0.08em;
-  margin-top: 2px;
+  letter-spacing: 0.05em;
   animation: pulseBoss 1.0s infinite ease-in-out;
 }
 
 @keyframes pulseBoss {
-  0%, 100% { color: #ff7c8a; text-shadow: 0 0 8px rgba(255, 76, 98, 0.55), 0 2px 0 #000; }
-  50% { color: #ffe57a; text-shadow: 0 0 12px rgba(255, 214, 92, 0.7), 0 2px 0 #000; }
+  0%, 100% { color: #ff7c8a; text-shadow: 0 0 8px rgba(255, 76, 98, 0.55), 0 1px 0 #000; }
+  50% { color: #ffe57a; text-shadow: 0 0 12px rgba(255, 214, 92, 0.7), 0 1px 0 #000; }
 }
 
 .hud-boss-wrap {
-  width: min(400px, 46vw);
-  padding: 7px 12px 8px;
+  width: min(370px, 44vw);
+  padding: 4px 10px 5px;
   border-color: #ff6b7a;
-  background: rgba(24, 14, 28, 0.94);
+  background: rgba(20, 12, 26, 0.78);
   box-shadow:
-    inset 0 0 0 2px #471d32,
-    0 0 16px rgba(255, 68, 92, 0.25),
-    0 4px 0 var(--border-dark);
+    inset 0 0 0 1px #471d32,
+    0 0 12px rgba(255, 68, 92, 0.22),
+    0 2px 0 var(--border-dark);
 }
 
 .hud-boss-wrap.phase-2 {
   border-color: #ffe066;
   box-shadow:
-    inset 0 0 0 2px #5e1b2d,
-    0 0 22px rgba(255, 78, 102, 0.5),
-    0 4px 0 var(--border-dark);
+    inset 0 0 0 1px #5e1b2d,
+    0 0 16px rgba(255, 78, 102, 0.42),
+    0 2px 0 var(--border-dark);
 }
 
 .hud-boss-wrap.phase-3 {
   border-color: #ff7ae0;
   box-shadow:
-    inset 0 0 0 2px #66174f,
-    0 0 26px rgba(235, 74, 210, 0.6),
-    0 4px 0 var(--border-dark);
+    inset 0 0 0 1px #66174f,
+    0 0 20px rgba(235, 74, 210, 0.55),
+    0 2px 0 var(--border-dark);
 }
 
 .hud-boss-head {
@@ -378,19 +383,20 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 3px;
 }
 
 .hud-boss-name {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
   color: #fff2cc;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 .hud-boss-phase {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 1px 7px;
+  padding: 0 6px;
   background: #3d1c2e;
   border: 1px solid #ff7c8a;
   color: #ffc2c9;
@@ -410,17 +416,11 @@ body {
   animation: pulseWater 0.65s infinite ease-in-out;
 }
 
-.hud-boss-title {
-  font-size: 11px;
-  color: #d6b6c4;
-  margin: 2px 0 5px;
-}
-
 .bar-track.boss-track {
-  height: 17px;
+  height: 13px;
   margin-bottom: 0;
   border-color: #8f3b52;
-  background: #140c18;
+  background: rgba(16, 10, 22, 0.88);
 }
 
 .boss-tick {
@@ -446,43 +446,50 @@ body {
 }
 
 .hud-flood-badge {
-  padding: 4px 12px;
-  font-size: 12px;
+  padding: 2px 10px;
+  font-size: 11px;
   font-weight: 800;
   color: #c7f7ff;
   border-color: #5ee0ff;
-  background: rgba(20, 74, 118, 0.9);
+  background: rgba(20, 74, 118, 0.78);
   animation: pulseWater 1.1s infinite ease-in-out;
 }
 
 .hud-elite-wrap {
-  width: 280px;
-  padding: 5px 10px;
+  width: 220px;
+  padding: 3px 8px;
+  background: rgba(18, 14, 28, 0.75);
 }
 
 .hud-elite-title {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #ff9e85;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   text-align: center;
 }
 
 .hud-banner {
-  padding: 8px 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(680px, 76vw);
+  padding: 4px 12px;
   text-align: center;
-  border-color: #ffe07a;
-  background: rgba(24, 20, 44, 0.94);
+  border-color: rgba(255, 224, 122, 0.8);
+  background: rgba(16, 15, 32, 0.76);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
 }
 
 .hud-banner-title {
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 800;
   color: #ffe484;
+  white-space: nowrap;
 }
 
 .hud-banner-sub {
-  font-size: 12px;
+  font-size: 11px;
   color: #d8e1ff;
 }
 
@@ -490,20 +497,33 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 5px;
+}
+
+.hud-right-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.hud-right-btns .tiny-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  background: rgba(26, 31, 52, 0.78);
 }
 
 .hud-skills-box {
   display: flex;
-  gap: 6px;
-  padding: 6px;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(14, 17, 30, 0.74);
+  box-shadow: 0 2px 0 var(--border-dark);
 }
 
 .hud-skill-slot {
   position: relative;
-  width: 42px;
-  height: 42px;
-  background: #14182a;
+  width: 34px;
+  height: 34px;
+  background: rgba(16, 20, 36, 0.85);
   border: 2px solid #485273;
   display: flex;
   align-items: center;
@@ -516,12 +536,12 @@ body {
 
 .hud-skill-slot.empty {
   color: #545d7a;
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .hud-skill-slot img {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
 }
 
 .slot-lv {
@@ -531,24 +551,25 @@ body {
   background: #10121f;
   border: 1px solid var(--border-gold);
   color: #ffe07a;
-  font-size: 9px;
+  font-size: 8px;
   font-family: monospace;
-  padding: 0 3px;
+  padding: 0 2px;
 }
 
 .hud-bottom {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
 }
 
 .hud-hint {
-  padding: 6px 14px;
-  font-size: 13px;
+  padding: 4px 12px;
+  font-size: 11px;
   color: #e9f2ff;
-  border-color: #6ea9d6;
-  background: rgba(16, 23, 40, 0.88);
+  border-color: rgba(110, 169, 214, 0.75);
+  background: rgba(14, 20, 36, 0.72);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 
 .hud-quick-perks {
@@ -560,17 +581,17 @@ body {
 }
 
 .quick-perk-header {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #ffe680;
-  background: rgba(17, 16, 30, 0.9);
-  padding: 3px 12px;
-  border: 1px solid var(--border-gold);
+  background: rgba(16, 16, 30, 0.78);
+  padding: 2px 10px;
+  border: 1px solid rgba(217, 179, 108, 0.8);
 }
 
 .quick-perk-grid {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .quick-perk-card {
@@ -578,13 +599,14 @@ body {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
+  gap: 6px;
+  padding: 5px 10px;
   color: var(--text-main);
   font-family: inherit;
   text-align: left;
-  min-width: 175px;
-  border-color: #82d9ff;
+  min-width: 155px;
+  border-color: rgba(130, 217, 255, 0.85);
+  background: rgba(16, 22, 40, 0.82);
 }
 
 .quick-perk-card:hover {
