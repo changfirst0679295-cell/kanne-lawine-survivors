@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getKanneWaterEmpowerBonus } from '../config/characters.js';
 import { STAGES } from '../config/stages.js';
 import { GameEngine } from '../engine.js';
 import { FlowField } from '../flowField.js';
@@ -101,10 +102,10 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
   assert.equal(engine.getSnapshot().players[0].sp, spBefore);
   assert.equal(engine.getSnapshot().players[0].skills.some((s) => s.id === 'ice_arrow'), false);
 
-  // Valid learn: Kanne learns spring_puddle
-  engine.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'spring_puddle' });
+  // Valid learn: Kanne learns tidal_orb (Giant Crushing Water Sphere)
+  engine.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'tidal_orb' });
   assert.equal(engine.getSnapshot().players[0].sp, spBefore - 1);
-  assert.equal(engine.getSnapshot().players[0].skills.some((s) => s.id === 'spring_puddle'), true);
+  assert.equal(engine.getSnapshot().players[0].skills.some((s) => s.id === 'tidal_orb'), true);
 
   // Escalating upgrade gate: after Stage 1, player must NOT be able to rush skill past Lv.2!
   for (let i = 0; i < 6; i++) {
@@ -406,4 +407,68 @@ test('Boss frost resistance prevents Lawine from perma-freezing the Boss during 
     bossAttackStarts >= 4,
     `Boss must execute multiple attacks even against Lawine instead of being perma-frozen, got ${bossAttackStarts}`,
   );
+});
+
+test('Kanne canonical water empowerment: scales with level, carries 5s momentum out of water, and casts tidal_orb', () => {
+  // 1. Verify level scaling curve (gentle early, clearly stronger later)
+  const lv1 = getKanneWaterEmpowerBonus(1, true);
+  const lv8 = getKanneWaterEmpowerBonus(8, true);
+  const lv18 = getKanneWaterEmpowerBonus(18, true);
+  assert.equal(lv1.damagePctLabel, 14);
+  assert.ok(lv8.damageMult > lv1.damageMult, 'Higher level must grant stronger water damage bonus');
+  assert.ok(lv18.damageMult > lv8.damageMult && lv18.damagePctLabel <= 50);
+
+  // 2. Verify Kanne draws 5s waterChargeTimer from Stage 4 canal, retains it on dry land, then loses it!
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 6262,
+    storyEnabled: false,
+    initialStageId: 'stage_4_aqueduct',
+  });
+  engine.addPlayer('p1', 'KanneTester', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const ip = (engine as unknown as {
+    players: Map<string, { skills: Array<{ id: string; level: number; cooldown: number }>; hp: number; maxHp: number }>;
+  }).players.get('p1')!;
+  ip.maxHp = 260;
+  ip.hp = 260;
+  ip.skills.push({ id: 'tidal_orb', level: 2, cooldown: 0.1 });
+
+  let sawOrbStrike = false;
+  let sawEmpoweredOrb = false;
+  // Walk into central vertical canal (x=560, y=150) for 2s to charge water momentum
+  for (let t = 0; t < 2.5 * SIM_TICK_RATE; t++) {
+    const p = engine.getSnapshot().players[0];
+    engine.handleCommand('p1', { type: 'input', dx: 560 - p.x, dy: 150 - p.y });
+    const s = engine.step();
+    if (s.waterOrbs.length > 0) sawOrbStrike = true;
+    if (s.waterOrbs.some((o) => o.empowered)) sawEmpoweredOrb = true;
+  }
+  let snap = engine.getSnapshot();
+  assert.equal(snap.players[0].inWaterSource, true, 'Should be inside vertical canal');
+  assert.ok(snap.players[0].waterChargeTimer >= 3.9, 'Should fill 4.0s drawn-water charge in natural water');
+
+  // Step out to dry land at (430, 150) for 1.8s: inWaterSource=false, but waterChargeTimer still active!
+  for (let t = 0; t < 1.8 * SIM_TICK_RATE; t++) {
+    const p = engine.getSnapshot().players[0];
+    engine.handleCommand('p1', { type: 'input', dx: 430 - p.x, dy: 150 - p.y });
+    const s = engine.step();
+    if (s.waterOrbs.length > 0) sawOrbStrike = true;
+    if (s.waterOrbs.some((o) => o.empowered)) sawEmpoweredOrb = true;
+  }
+  snap = engine.getSnapshot();
+  assert.equal(snap.players[0].inWaterSource, false, 'Should be out on dry land');
+  assert.ok(snap.players[0].waterChargeTimer > 1.0, 'Should retain drawn-water momentum on dry land');
+
+  // Wait 4.5 more seconds on dry land: waterChargeTimer must decay to 0 (cannot self-conjure water!)
+  for (let t = 0; t < 4.5 * SIM_TICK_RATE; t++) {
+    const p = engine.getSnapshot().players[0];
+    ip.hp = ip.maxHp;
+    engine.handleCommand('p1', { type: 'input', dx: 430 - p.x, dy: 150 - p.y });
+    engine.step();
+  }
+  snap = engine.getSnapshot();
+  assert.equal(snap.players[0].waterChargeTimer, 0, 'Drawn-water momentum must expire on dry land without self-conjuring');
+  assert.equal(sawOrbStrike, true, 'Kanne should cast crashing Giant Water Spheres (tidal_orb)');
+  assert.equal(sawEmpoweredOrb, true, 'Water-charged Kanne should cast empowered Giant Water Spheres');
 });

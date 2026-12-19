@@ -1,4 +1,4 @@
-import { CHARACTER_LIST, CHARACTERS } from '@shared/config/characters.js';
+import { CHARACTER_LIST, CHARACTERS, getKanneWaterEmpowerBonus } from '@shared/config/characters.js';
 import { CUTSCENES } from '@shared/config/cutscenes.js';
 import { SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from '@shared/config/skills.js';
 import { STAGES } from '@shared/config/stages.js';
@@ -249,8 +249,19 @@ export class UIController {
     this.hudApText.textContent = `${player.ap}`;
     this.hudKills.textContent = `${player.kills}`;
 
-    const showWaterBuff = player.characterId === 'kanne' && player.inWaterSource;
-    this.hudWaterBadge.classList.toggle('hidden', !showWaterBuff);
+    const kanneEmpowered =
+      player.characterId === 'kanne' && (player.inWaterSource || player.waterChargeTimer > 0);
+    if (kanneEmpowered) {
+      const bonus = getKanneWaterEmpowerBonus(player.level, true);
+      this.hudWaterBadge.classList.remove('hidden');
+      this.hudWaterBadge.classList.toggle('carrying', !player.inWaterSource);
+      this.hudWaterBadge.textContent = player.inWaterSource
+        ? `💧 水源注魔 +${bonus.damagePctLabel}%`
+        : `💧 水勢 ${Math.ceil(player.waterChargeTimer)}s (+${bonus.damagePctLabel}%)`;
+    } else {
+      this.hudWaterBadge.classList.add('hidden');
+      this.hudWaterBadge.classList.remove('carrying');
+    }
     this.hudRushBadge.classList.toggle('hidden', player.rushTimer <= 0);
 
     const stage = STAGES[snap.stageId];
@@ -526,7 +537,7 @@ export class UIController {
         </div>
         <div class="modal-body">
           <p class="modal-lead">
-            底層模擬核心 <code>shared/</code> 與房間狀態機已原生支援<strong>雙人同步（強制 1 人康涅 ＋ 1 人拉比涅）</strong>與跨玩家「水窪 × 冰箭凍結碎冰」連攜。
+            底層模擬核心 <code>shared/</code> 與房間狀態機已原生支援<strong>雙人同步（強制 1 人康涅 ＋ 1 人拉比涅）</strong>與跨玩家「奔流巨球 × 冰箭凍結碎冰」連攜。
           </p>
           <div class="coop-spec-grid">
             <div class="coop-spec-item">

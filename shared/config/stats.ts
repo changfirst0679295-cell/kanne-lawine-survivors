@@ -28,7 +28,7 @@ export const STATS: Record<StatId, StatConfig> = {
   area: {
     id: 'area',
     name: '術式範圍',
-    shortDesc: '擴大水窪、冰環與爆炸半徑',
+    shortDesc: '擴大奔流巨球、冰環與爆炸半徑',
     perRankLabel: '範圍 +6%',
     maxRank: 15,
   },

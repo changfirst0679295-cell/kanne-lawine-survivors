@@ -17,7 +17,7 @@ export type RoomPhase =
 
 export type SkillId =
   | 'water_bolt'
-  | 'spring_puddle'
+  | 'tidal_orb'
   | 'aqua_orbit'
   | 'ice_arrow'
   | 'frost_nova'
@@ -240,6 +240,7 @@ export interface PlayerState {
   sp: number;
   ap: number;
   inWaterSource: boolean;
+  waterChargeTimer: number; // Seconds of drawn natural water momentum retained after stepping out of water
   rushTimer: number; // Temporary speed + haste surge from supply crates
   invulnTicks: number;
   hurtFlashTicks: number;
@@ -321,16 +322,16 @@ export interface EnemyProjectileState {
   variant: 'crimson' | 'wisp';
 }
 
-export interface PuddleState {
+export interface WaterOrbStrikeState {
   id: number;
   ownerId: string;
   x: number;
   y: number;
   radius: number;
-  damagePerTick: number;
-  tickTimer: number;
-  ttl: number;
-  maxTtl: number;
+  damage: number;
+  empowered: boolean;
+  delay: number;
+  maxDelay: number;
 }
 
 export interface IcicleStrikeState {
@@ -451,7 +452,7 @@ export interface RoomSnapshot {
   enemies: EnemyState[];
   projectiles: ProjectileState[];
   enemyProjectiles: EnemyProjectileState[];
-  puddles: PuddleState[];
+  waterOrbs: WaterOrbStrikeState[];
   icicles: IcicleStrikeState[];
   orbitOrbs: OrbitOrbState[];
   beams: BeamEffectState[];

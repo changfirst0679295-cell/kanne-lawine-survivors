@@ -1,4 +1,9 @@
-import { CHARACTERS } from './config/characters.js';
+import {
+  CHARACTERS,
+  KANNE_WATER_CHARGE_DURATION,
+  getKanneWaterEmpowerBonus,
+  type WaterEmpowerBonus,
+} from './config/characters.js';
 import { CUTSCENES } from './config/cutscenes.js';
 import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from './config/skills.js';
 import { INITIAL_STAGE_ID, STAGES } from './config/stages.js';
@@ -24,7 +29,6 @@ import {
   type PickupState,
   type PlayerState,
   type ProjectileState,
-  type PuddleState,
   type QuickPerkOption,
   type RiverPathDef,
   type RoomMode,
@@ -34,6 +38,7 @@ import {
   type SkillId,
   type StageConfig,
   type SupplyCrateState,
+  type WaterOrbStrikeState,
 } from './types.js';
 
 interface EnemyTemplate {
@@ -173,7 +178,7 @@ export class GameEngine {
   private enemies: EnemyState[] = [];
   private projectiles: ProjectileState[] = [];
   private enemyProjectiles: EnemyProjectileState[] = [];
-  private puddles: PuddleState[] = [];
+  private waterOrbs: WaterOrbStrikeState[] = [];
   private icicles: IcicleStrikeState[] = [];
   private orbitOrbs: OrbitOrbState[] = [];
   private beams: BeamEffectState[] = [];
@@ -257,6 +262,7 @@ export class GameEngine {
       sp: 0,
       ap: 0,
       inWaterSource: false,
+      waterChargeTimer: 0,
       rushTimer: 0,
       invulnTicks: 0,
       hurtFlashTicks: 0,
@@ -623,7 +629,7 @@ export class GameEngine {
     this.enemies = [];
     this.projectiles = [];
     this.enemyProjectiles = [];
-    this.puddles = [];
+    this.waterOrbs = [];
     this.icicles = [];
     this.orbitOrbs = [];
     this.beams = [];
@@ -641,6 +647,7 @@ export class GameEngine {
       p.y = sp.y;
       p.vx = 0;
       p.vy = 0;
+      p.waterChargeTimer = 0;
       p.facing = idx % 2 === 0 ? 1 : -1;
       idx++;
     }
@@ -678,11 +685,11 @@ export class GameEngine {
     // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
     this.updatePlayers(stage);
 
-    // 3. Update projectiles, enemy projectiles, hazards, puddles, icicles, orbits, beams
+    // 3. Update projectiles, enemy projectiles, hazards, water orbs, icicles, orbits, beams
     this.updateProjectiles(stage);
     this.updateEnemyProjectiles(stage);
     this.updateHazardZones();
-    this.updatePuddles();
+    this.updateWaterOrbs();
     this.updateIcicles();
     this.updateOrbitOrbs();
     this.updateBeams();
@@ -1014,22 +1021,33 @@ export class GameEngine {
     });
   }
 
-  private getPlayerPowerMult(player: PlayerState): number {
-    return 1 + player.stats.power * 0.06 + player.stageBonuses.powerPct;
+  private getPlayerWaterEmpower(player: PlayerState): WaterEmpowerBonus {
+    const active =
+      player.characterId === 'kanne' &&
+      (player.inWaterSource || player.waterChargeTimer > 0);
+    return getKanneWaterEmpowerBonus(player.level, active);
+  }
+
+  private getPlayerPowerMult(player: PlayerState, element?: ElementType): number {
+    let mult = 1 + player.stats.power * 0.06 + player.stageBonuses.powerPct;
+    if (element === 'water') {
+      mult *= this.getPlayerWaterEmpower(player).damageMult;
+    }
+    return mult;
   }
 
   private getPlayerAreaMult(player: PlayerState, element: ElementType): number {
     let mult = 1 + player.stats.area * 0.06 + player.stageBonuses.areaPct;
-    if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
-      mult *= 1.14;
+    if (element === 'water') {
+      mult *= this.getPlayerWaterEmpower(player).areaMult;
     }
     return mult;
   }
 
   private getPlayerCooldownMult(player: PlayerState, element: ElementType): number {
     let mult = Math.max(0.42, 1 - player.stats.haste * 0.04 - player.stageBonuses.hastePct);
-    if (player.characterId === 'kanne' && element === 'water' && player.inWaterSource) {
-      mult *= 0.86;
+    if (element === 'water') {
+      mult *= this.getPlayerWaterEmpower(player).cooldownMult;
     }
     if (player.rushTimer > 0) {
       mult *= 0.82;
@@ -1100,7 +1118,8 @@ export class GameEngine {
 
       this.resolveActorCollisions(player, playerRadius, stage);
 
-      // Check aqueduct flood surge, natural water source zones, flowing creeks, or friendly puddles
+      // Check ONLY real environmental water sources (flood surge, fountains, flowing creeks, aqueduct canals).
+      // Kanne cannot conjure water out of thin air; stepping into natural water infuses 5s of drawn-water momentum!
       let nearWater = this.floodActive;
       if (!nearWater) {
         for (const wz of stage.waterZones) {
@@ -1118,15 +1137,16 @@ export class GameEngine {
           }
         }
       }
-      if (!nearWater) {
-        for (const pd of this.puddles) {
-          if (Math.hypot(player.x - pd.x, player.y - pd.y) <= pd.radius + 10) {
-            nearWater = true;
-            break;
-          }
-        }
-      }
       player.inWaterSource = nearWater;
+      if (player.characterId === 'kanne') {
+        if (nearWater) {
+          player.waterChargeTimer = KANNE_WATER_CHARGE_DURATION;
+        } else if (player.waterChargeTimer > 0) {
+          player.waterChargeTimer = Math.max(0, player.waterChargeTimer - SIM_DT);
+        }
+      } else {
+        player.waterChargeTimer = 0;
+      }
 
       // Update skills & defense barrier
       for (const slot of player.skills) {
@@ -1173,18 +1193,22 @@ export class GameEngine {
   private castSkill(player: PlayerState, skillId: SkillId, level: number): boolean {
     const cfg = SKILLS[skillId];
     const lv = cfg.levels[level - 1];
-    const powerMult = this.getPlayerPowerMult(player);
+    const powerMult = this.getPlayerPowerMult(player, cfg.element);
     const areaMult = this.getPlayerAreaMult(player, cfg.element);
     const damage = Math.round(lv.damage * powerMult);
+    const waterEmp = this.getPlayerWaterEmpower(player);
 
     switch (skillId) {
       case 'water_bolt': {
-        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 320);
+        // Empowered Kanne gains +1 pierce at Lv.3+ and draws +1 extra water orb in late-game Lv.6+!
+        const shotCount = waterEmp.active && level >= 6 ? lv.count + 1 : lv.count;
+        const bonusPierce = waterEmp.active && level >= 3 ? 1 : 0;
+        const targets = this.findNearestEnemies(player.x, player.y, shotCount, 335);
         if (targets.length === 0) return false;
-        for (let i = 0; i < lv.count; i++) {
+        for (let i = 0; i < shotCount; i++) {
           const target = targets[i % targets.length];
           const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
-          const spread = lv.count > 1 ? (i - (lv.count - 1) / 2) * 0.14 : 0;
+          const spread = shotCount > 1 ? (i - (shotCount - 1) / 2) * 0.13 : 0;
           const angle = baseAngle + spread;
           this.projectiles.push({
             id: this.nextEntityId++,
@@ -1195,9 +1219,9 @@ export class GameEngine {
             y: player.y,
             vx: Math.cos(angle) * lv.speed,
             vy: Math.sin(angle) * lv.speed,
-            radius: Math.round(6 * Math.min(1.4, areaMult)),
+            radius: Math.round(6 * Math.min(1.45, areaMult)),
             damage,
-            pierceLeft: lv.pierce,
+            pierceLeft: lv.pierce + bonusPierce,
             hitEnemyIds: [],
             ttl: 1.5,
           });
@@ -1206,35 +1230,25 @@ export class GameEngine {
         return true;
       }
 
-      case 'spring_puddle': {
+      case 'tidal_orb': {
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 330);
+        if (targets.length === 0) return false;
         const stage = this.getStage();
+        const pad = stage.wallThickness + 20;
         for (let i = 0; i < lv.count; i++) {
-          const nearest = this.findNearestEnemies(player.x, player.y, lv.count, 210)[i];
-          let px: number;
-          let py: number;
-          if (nearest) {
-            px = nearest.x + this.rng.range(-12, 12);
-            py = nearest.y + this.rng.range(-12, 12);
-          } else {
-            const ang = this.rng.range(0, Math.PI * 2);
-            const dist = this.rng.range(36, 90);
-            px = player.x + Math.cos(ang) * dist;
-            py = player.y + Math.sin(ang) * dist;
-          }
-          const pad = stage.wallThickness + 24;
-          px = Math.max(pad, Math.min(stage.width - pad, px));
-          py = Math.max(pad, Math.min(stage.height - pad, py));
-
-          this.puddles.push({
+          const target = targets[i % targets.length];
+          const ox = Math.max(pad, Math.min(stage.width - pad, target.x + this.rng.range(-10, 10)));
+          const oy = Math.max(pad, Math.min(stage.height - pad, target.y + this.rng.range(-10, 10)));
+          this.waterOrbs.push({
             id: this.nextEntityId++,
             ownerId: player.id,
-            x: px,
-            y: py,
+            x: ox,
+            y: oy,
             radius: Math.round(lv.radius * areaMult),
-            damagePerTick: damage,
-            tickTimer: 0.1,
-            ttl: lv.duration,
-            maxTtl: lv.duration,
+            damage,
+            empowered: waterEmp.active,
+            delay: 0.46,
+            maxDelay: 0.46,
           });
         }
         this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
@@ -1556,32 +1570,45 @@ export class GameEngine {
     }
   }
 
-  private updatePuddles(): void {
-    const alive: PuddleState[] = [];
-    for (const pd of this.puddles) {
-      pd.ttl -= SIM_DT;
-      if (pd.ttl <= 0) continue;
-
-      pd.tickTimer -= SIM_DT;
-      const shouldDamage = pd.tickTimer <= 0;
-      if (shouldDamage) {
-        pd.tickTimer = 0.55;
+  private updateWaterOrbs(): void {
+    const pending: WaterOrbStrikeState[] = [];
+    for (const orb of this.waterOrbs) {
+      orb.delay -= SIM_DT;
+      if (orb.delay > 0) {
+        pending.push(orb);
+        continue;
       }
 
-      const owner = this.players.get(pd.ownerId);
-      for (const enemy of this.enemies) {
-        if (enemy.hp <= 0) continue;
-        if (Math.hypot(enemy.x - pd.x, enemy.y - pd.y) <= pd.radius + enemy.radius * 0.5) {
-          enemy.wetTimer = Math.max(enemy.wetTimer, 4.2);
-          enemy.slowTimer = Math.max(enemy.slowTimer, 0.8);
-          if (shouldDamage && owner) {
-            this.damageEnemy(enemy, owner, pd.damagePerTick, 'water', 0);
+      const owner = this.players.get(orb.ownerId);
+      this.tickEvents.push({
+        type: 'skill_cast',
+        playerId: orb.ownerId,
+        skillId: 'tidal_orb',
+        x: orb.x,
+        y: orb.y,
+        radius: orb.radius,
+      });
+
+      if (owner) {
+        for (const enemy of this.enemies) {
+          if (enemy.hp <= 0) continue;
+          const dist = Math.hypot(enemy.x - orb.x, enemy.y - orb.y);
+          if (dist <= orb.radius + enemy.radius) {
+            this.damageEnemy(enemy, owner, orb.damage, 'water', 0);
+            enemy.wetTimer = Math.max(enemy.wetTimer, 5.0);
+            enemy.slowTimer = Math.max(enemy.slowTimer, 1.5);
+            // Physical water mass knockback pushes regular mobs outward from impact!
+            if (!enemy.isBoss && enemy.hp > 0) {
+              const ang = dist > 0.5 ? Math.atan2(enemy.y - orb.y, enemy.x - orb.x) : 0;
+              const kb = enemy.isElite ? 6 : orb.empowered ? 18 : 11;
+              enemy.x += Math.cos(ang) * kb;
+              enemy.y += Math.sin(ang) * kb;
+            }
           }
         }
       }
-      alive.push(pd);
     }
-    this.puddles = alive;
+    this.waterOrbs = pending;
   }
 
   private updateIcicles(): void {
@@ -1632,7 +1659,7 @@ export class GameEngine {
 
       const lv = SKILLS.aqua_orbit.levels[slot.level - 1];
       const orbitDist = lv.radius * this.getPlayerAreaMult(player, 'water');
-      const damage = Math.round(lv.damage * this.getPlayerPowerMult(player));
+      const damage = Math.round(lv.damage * this.getPlayerPowerMult(player, 'water'));
       const speedRatio = lv.speed / 3.4;
 
       for (let i = 0; i < lv.count; i++) {
@@ -1686,14 +1713,19 @@ export class GameEngine {
     let isFreeze = false;
 
     // Wall-slam stun shatters Boss water-pressure armor and deals +50% guard-break crit!
-    // Otherwise Phase 2/3 water-pressure armor reduces chip damage until stunned!
+    // Otherwise Phase 2/3 water-pressure armor reduces chip damage — EXCEPT empowered Kanne's
+    // high-mass physical water strikes punch through 60% of armor reduction (canon Frieren physics!).
+    const waterEmp = element === 'water' ? this.getPlayerWaterEmpower(attacker) : null;
     if (enemy.stunTimer > 0) {
       finalDamage = Math.round(finalDamage * 1.5);
       isCrit = true;
-    } else if (enemy.isBoss && enemy.bossPhase === 2) {
-      finalDamage = Math.max(1, Math.round(finalDamage * 0.8));
-    } else if (enemy.isBoss && enemy.bossPhase === 3) {
-      finalDamage = Math.max(1, Math.round(finalDamage * 0.75));
+    } else if (enemy.isBoss && enemy.bossPhase >= 2) {
+      const rawArmor = enemy.bossPhase === 2 ? 0.2 : 0.25;
+      const effectiveArmor = rawArmor * (1 - (waterEmp?.active ? waterEmp.armorPierceFrac : 0));
+      finalDamage = Math.max(1, Math.round(finalDamage * (1 - effectiveArmor)));
+      if (waterEmp?.active) {
+        isCrit = true;
+      }
     }
 
     if (element === 'water') {
@@ -2661,7 +2693,7 @@ export class GameEngine {
       enemies: this.enemies.map((e) => ({ ...e })),
       projectiles: this.projectiles.map((p) => ({ ...p, hitEnemyIds: [...p.hitEnemyIds] })),
       enemyProjectiles: this.enemyProjectiles.map((ep) => ({ ...ep })),
-      puddles: this.puddles.map((p) => ({ ...p })),
+      waterOrbs: this.waterOrbs.map((wo) => ({ ...wo })),
       icicles: this.icicles.map((ic) => ({ ...ic })),
       orbitOrbs: this.orbitOrbs.map((o) => ({ ...o })),
       beams: this.beams.map((b) => ({ ...b })),

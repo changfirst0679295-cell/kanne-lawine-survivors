@@ -1,5 +1,46 @@
 import type { CharacterConfig, CharacterId } from '../types.js';
 
+export interface WaterEmpowerBonus {
+  active: boolean;
+  damageMult: number;     // e.g. 1.14 at LV1 -> up to 1.50 late game
+  cooldownMult: number;   // e.g. 0.88 at LV1 -> down to 0.76 late game
+  areaMult: number;       // e.g. 1.14 at LV1 -> up to 1.30 late game
+  armorPierceFrac: number; // Physical water mass ignores 60% of enemy armor reduction
+  damagePctLabel: number; // Rounded integer % for HUD display
+}
+
+export const KANNE_WATER_CHARGE_DURATION = 4.0;
+
+/**
+ * Canonical Kanne water-manipulation empowerment:
+ * Requires real environmental water (fountain, creek, canal, flood, rain);
+ * retained briefly via drawn-water momentum and scales clearly with player level!
+ */
+export function getKanneWaterEmpowerBonus(level: number, empowered: boolean): WaterEmpowerBonus {
+  if (!empowered) {
+    return {
+      active: false,
+      damageMult: 1,
+      cooldownMult: 1,
+      areaMult: 1,
+      armorPierceFrac: 0,
+      damagePctLabel: 0,
+    };
+  }
+  const lvAbove = Math.max(0, level - 1);
+  const dmgBonus = Math.min(0.5, 0.14 + lvAbove * 0.02);
+  const cdReduction = Math.min(0.24, 0.12 + lvAbove * 0.008);
+  const areaBonus = Math.min(0.3, 0.14 + lvAbove * 0.01);
+  return {
+    active: true,
+    damageMult: 1 + dmgBonus,
+    cooldownMult: 1 - cdReduction,
+    areaMult: 1 + areaBonus,
+    armorPierceFrac: 0.6,
+    damagePctLabel: Math.round(dmgBonus * 100),
+  };
+}
+
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   kanne: {
     id: 'kanne',
@@ -8,8 +49,8 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     title: '魔法學校・操水學徒',
     element: 'water',
     startingSkill: 'water_bolt',
-    passiveName: '水源感應',
-    passiveDesc: '靠近噴水池或站在水窪上時，水系冷卻 -14%、範圍 +14%',
+    passiveName: '水源注魔',
+    passiveDesc: '無法憑空造水；踏入天然水源或漲潮可汲取水勢並維持 4 秒，依等級提升水傷（+14%～+50%）、攻速、範圍並附帶實體質量破甲',
     baseHp: 100,
     baseSpeed: 100,
     accentColor: '#4ed4ff',

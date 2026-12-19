@@ -134,6 +134,25 @@ export class GameCanvas {
             maxTtl: 0.34,
           });
           this.burstParticles(ev.x, ev.y, 12, '#d9f8ff', 80, 0.36);
+        } else if (ev.skillId === 'tidal_orb' && ev.radius) {
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: ev.radius,
+            color: '#4cd8ff',
+            ttl: 0.34,
+            maxTtl: 0.34,
+          });
+          this.rings.push({
+            x: ev.x,
+            y: ev.y,
+            maxRadius: Math.round(ev.radius * 0.65),
+            color: '#c2f6ff',
+            ttl: 0.24,
+            maxTtl: 0.24,
+          });
+          this.burstParticles(ev.x, ev.y, 16, '#6ae0ff', 100, 0.42);
+          this.triggerShake(0.11, 1.9);
         } else if (ev.skillId === 'icicle_drop' && ev.radius) {
           this.rings.push({
             x: ev.x,
@@ -437,10 +456,10 @@ export class GameCanvas {
       this.drawFloodSurgeFloor(ctx, stage);
     }
 
-    // 4. Water puddles, icicle warnings, enemy telegraphs, pickups & supply crates
+    // 4. Giant water orb targets, icicle warnings, enemy telegraphs, pickups & supply crates
     if (snapshot) {
-      for (const pd of snapshot.puddles) {
-        this.drawPuddle(ctx, pd.x, pd.y, pd.radius, pd.ttl / pd.maxTtl);
+      for (const wo of snapshot.waterOrbs) {
+        this.drawWaterOrbWarning(ctx, wo.x, wo.y, wo.radius, 1 - wo.delay / wo.maxDelay, wo.empowered);
       }
 
       for (const ic of snapshot.icicles) {
@@ -511,12 +530,13 @@ export class GameCanvas {
       item.draw();
     }
 
-    // 6. Combat projectiles, enemy rune orbs, orbits, Zoltraak beams, falling icicles
+    // 6. Combat projectiles, enemy rune orbs, orbits, Zoltraak beams, crashing water orbs & falling icicles
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawBeams(ctx, snapshot);
       this.drawOrbitOrbs(ctx, snapshot);
       this.drawProjectiles(ctx, snapshot);
       this.drawEnemyProjectiles(ctx, snapshot);
+      this.drawFallingWaterOrbs(ctx, snapshot);
       this.drawFallingIcicles(ctx, snapshot);
     }
 
@@ -1090,43 +1110,79 @@ export class GameCanvas {
     ctx.restore();
   }
 
-  private drawPuddle(
+  private drawWaterOrbWarning(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
     radius: number,
-    lifeRatio: number,
+    progress: number,
+    empowered: boolean,
   ): void {
-    const alpha = Math.min(1, lifeRatio * 3) * 0.58;
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    const p = Math.max(0, Math.min(1, progress));
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = PALETTE.waterDeep;
+    ctx.strokeStyle = empowered ? 'rgba(92, 232, 255, 0.92)' : 'rgba(64, 184, 240, 0.78)';
+    ctx.lineWidth = empowered ? 1.5 : 1;
     ctx.beginPath();
-    ctx.ellipse(Math.round(x), Math.round(y), radius, Math.round(radius * 0.78), 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = PALETTE.waterMid;
-    ctx.beginPath();
-    ctx.ellipse(
-      Math.round(x),
-      Math.round(y),
-      Math.max(4, radius - 4),
-      Math.max(3, Math.round((radius - 4) * 0.76)),
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-
-    // Animated ripple ring
-    const ripplePhase = (this.visualTime * 1.4 + x * 0.03) % 1;
-    const rr = Math.max(4, Math.round(radius * ripplePhase));
-    ctx.strokeStyle = PALETTE.waterBright;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(Math.round(x), Math.round(y), rr, Math.round(rr * 0.76), 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, radius, Math.round(radius * 0.72), 0, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Growing dark-aqua shadow beneath the incoming giant water sphere
+    const inner = Math.max(4, Math.round(radius * (0.25 + p * 0.75)));
+    ctx.fillStyle = empowered ? 'rgba(42, 188, 255, 0.28)' : 'rgba(30, 134, 214, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, inner, Math.round(inner * 0.72), 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
+  }
+
+  private drawFallingWaterOrbs(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+    for (const wo of snapshot.waterOrbs) {
+      const progress = Math.max(0, Math.min(1, 1 - wo.delay / wo.maxDelay));
+      // Swells overhead and accelerates downward to crush the target zone!
+      const dropY = wo.y - Math.pow(1 - progress, 1.45) * 76 - 10;
+      const baseR = wo.empowered
+        ? Math.min(20, Math.max(12, Math.round(wo.radius * 0.34)))
+        : Math.min(15, Math.max(9, Math.round(wo.radius * 0.28)));
+      const orbR = Math.max(5, Math.round(baseR * (0.55 + progress * 0.55)));
+      const cx = Math.round(wo.x);
+      const cy = Math.round(dropY);
+
+      ctx.save();
+      // Empowered swirling aqua corona!
+      if (wo.empowered) {
+        ctx.strokeStyle = 'rgba(150, 244, 255, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, orbR + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Crisp 16-bit layered giant water sphere
+      ctx.fillStyle = PALETTE.outline;
+      ctx.beginPath();
+      ctx.arc(cx, cy, orbR + 1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.waterDeep;
+      ctx.beginPath();
+      ctx.arc(cx, cy, orbR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.waterMid;
+      ctx.beginPath();
+      ctx.arc(cx - 1, cy - 1, Math.max(3, orbR - 2), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.waterBright;
+      ctx.beginPath();
+      ctx.arc(cx - Math.round(orbR * 0.28), cy - Math.round(orbR * 0.28), Math.max(2, Math.round(orbR * 0.36)), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - Math.round(orbR * 0.38), cy - Math.round(orbR * 0.38), 2, 2);
+      ctx.restore();
+    }
   }
 
   private drawIcicleWarning(
@@ -1177,14 +1233,22 @@ export class GameCanvas {
     const px = Math.round(player.x);
     const py = Math.round(player.y);
 
-    // Kanne's active water-source aura at feet
-    if (player.characterId === 'kanne' && player.inWaterSource && !player.downed) {
-      const pulse = 12 + Math.sin(this.visualTime * 6) * 1.5;
-      ctx.strokeStyle = 'rgba(72, 218, 255, 0.85)';
-      ctx.lineWidth = 1;
+    // Kanne's active natural water-source aura OR carried 5s drawn-water momentum aura at feet!
+    if (player.characterId === 'kanne' && !player.downed && (player.inWaterSource || player.waterChargeTimer > 0)) {
+      const inWater = player.inWaterSource;
+      const pulse = (inWater ? 13 : 11) + Math.sin(this.visualTime * 6) * 1.5;
+      ctx.save();
+      ctx.strokeStyle = inWater ? 'rgba(72, 224, 255, 0.92)' : 'rgba(110, 214, 255, 0.72)';
+      ctx.lineWidth = inWater ? 1.5 : 1;
+      if (!inWater) {
+        ctx.setLineDash([4, 3]);
+        ctx.lineDashOffset = -Math.floor(this.visualTime * 14);
+      }
       ctx.beginPath();
       ctx.ellipse(px, py + 7, pulse, Math.round(pulse * 0.52), 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Golden speed-rush aura from supply crate!
