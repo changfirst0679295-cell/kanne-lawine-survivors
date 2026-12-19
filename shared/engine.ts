@@ -1231,14 +1231,15 @@ export class GameEngine {
       }
 
       case 'tidal_orb': {
-        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 330);
+        // Mid-close range heavy water smash (no full-screen sniping!)
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 210);
         if (targets.length === 0) return false;
         const stage = this.getStage();
         const pad = stage.wallThickness + 20;
         for (let i = 0; i < lv.count; i++) {
           const target = targets[i % targets.length];
-          const ox = Math.max(pad, Math.min(stage.width - pad, target.x + this.rng.range(-10, 10)));
-          const oy = Math.max(pad, Math.min(stage.height - pad, target.y + this.rng.range(-10, 10)));
+          const ox = Math.max(pad, Math.min(stage.width - pad, target.x + this.rng.range(-12, 12)));
+          const oy = Math.max(pad, Math.min(stage.height - pad, target.y + this.rng.range(-12, 12)));
           this.waterOrbs.push({
             id: this.nextEntityId++,
             ownerId: player.id,
@@ -1247,8 +1248,8 @@ export class GameEngine {
             radius: Math.round(lv.radius * areaMult),
             damage,
             empowered: waterEmp.active,
-            delay: 0.46,
-            maxDelay: 0.46,
+            delay: 0.62,
+            maxDelay: 0.62,
           });
         }
         this.tickEvents.push({ type: 'skill_cast', playerId: player.id, skillId, x: player.x, y: player.y });
@@ -1597,10 +1598,10 @@ export class GameEngine {
             this.damageEnemy(enemy, owner, orb.damage, 'water', 0);
             enemy.wetTimer = Math.max(enemy.wetTimer, 5.0);
             enemy.slowTimer = Math.max(enemy.slowTimer, 1.5);
-            // Physical water mass knockback pushes regular mobs outward from impact!
+            // Gentle stagger outward (not screen-wide knockback invincibility)
             if (!enemy.isBoss && enemy.hp > 0) {
               const ang = dist > 0.5 ? Math.atan2(enemy.y - orb.y, enemy.x - orb.x) : 0;
-              const kb = enemy.isElite ? 6 : orb.empowered ? 18 : 11;
+              const kb = enemy.isElite ? 3 : orb.empowered ? 8 : 4;
               enemy.x += Math.cos(ang) * kb;
               enemy.y += Math.sin(ang) * kb;
             }
@@ -1712,12 +1713,12 @@ export class GameEngine {
     let isShatter = false;
     let isFreeze = false;
 
-    // Wall-slam stun shatters Boss water-pressure armor and deals +50% guard-break crit!
+    // Wall-slam stun shatters Boss water-pressure armor and deals +45% guard-break crit!
     // Otherwise Phase 2/3 water-pressure armor reduces chip damage — EXCEPT empowered Kanne's
     // high-mass physical water strikes punch through 60% of armor reduction (canon Frieren physics!).
     const waterEmp = element === 'water' ? this.getPlayerWaterEmpower(attacker) : null;
     if (enemy.stunTimer > 0) {
-      finalDamage = Math.round(finalDamage * 1.5);
+      finalDamage = Math.round(finalDamage * 1.45);
       isCrit = true;
     } else if (enemy.isBoss && enemy.bossPhase >= 2) {
       const rawArmor = enemy.bossPhase === 2 ? 0.2 : 0.25;
@@ -1953,19 +1954,18 @@ export class GameEngine {
       }
 
       // Boss 3-Phase Escalation (65% HP -> Phase 2 Water Armor, 30% HP -> Phase 3 Final Overload!)
+      // No free full-map floods: enraging makes the Boss MORE dangerous rather than handing players global buffs!
       if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
         e.bossPhase = 2;
         e.phaseInvulnTimer = 1.2;
         e.bossAttackKind = 'none';
         e.attackCooldown = 0.8;
-        this.floodActive = true;
-        this.floodRemaining = Math.max(this.floodRemaining, 10);
         this.spawnEnemy(stage, 'aqueduct_wisp');
         this.spawnEnemy(stage, 'aqueduct_wisp');
         this.activeBanner = {
           title: '⚡ 古代水道巨獸・第 2 階段！展開水壓護膜！',
-          subtitle: '減傷 20% 並引發 10 秒漲潮 — 引導撞牆可擊碎護膜打出 +50% 破防傷！',
-          ttl: 3.6,
+          subtitle: '減傷 20% 並召喚水道幽靈 — 引導衝鋒撞牆可擊碎護膜！',
+          ttl: 3.4,
         };
         this.tickEvents.push({
           type: 'wave_banner',
@@ -1980,14 +1980,12 @@ export class GameEngine {
         e.phaseInvulnTimer = 1.2;
         e.bossAttackKind = 'none';
         e.attackCooldown = 0.7;
-        this.floodActive = true;
-        this.floodRemaining = Math.max(this.floodRemaining, 12);
         this.spawnEnemy(stage, 'aqueduct_wisp');
         this.spawnEnemy(stage, 'aqueduct_wisp');
         this.activeBanner = {
           title: '🔥 最終過載・第 3 階段！全周水壓彈幕解鎖！',
-          subtitle: '水壓護膜強化至 25% 並引發 12 秒大漲潮 — 抓準撞牆破防做最後一擊！',
-          ttl: 3.8,
+          subtitle: '水壓護膜強化至 25% 且攻擊全面加速 — 抓準破防做最後一擊！',
+          ttl: 3.6,
         };
         this.tickEvents.push({
           type: 'wave_banner',
@@ -2021,22 +2019,27 @@ export class GameEngine {
         if (e.isBoss) {
           const hitWall = this.resolveActorCollisions(e, e.radius, stage, false, false);
           if (hitWall) {
-            // Skillful counterplay: Boss slammed into a stone wall -> Stun + Guard Break + Local Surge + Earned Supply!
+            // Skillful counterplay: Boss slammed into a stone wall -> Stun + Armor Shatter (+ small healing herb, NO free flood/rush buffs!)
             e.dashTimer = 0;
             e.bossAttackKind = 'none';
-            e.stunTimer = 2.0;
+            e.stunTimer = 1.8;
             e.attackCooldown = e.bossPhase >= 3 ? 1.15 : e.bossPhase === 2 ? 1.3 : 1.75;
-            this.floodActive = true;
-            this.floodRemaining = Math.max(this.floodRemaining, 6);
             this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
             this.activeBanner = {
-              title: '★ 巨獸撞牆碎甲！暈眩 2.0 秒！',
-              subtitle: '水壓護膜破碎！承受 +50% 破防傷害並震出水流！',
-              ttl: 2.4,
+              title: '★ 巨獸撞牆碎甲！暈眩 1.8 秒！',
+              subtitle: '水壓護膜破碎！把握短暫破防窗口輸出 +45% 傷害！',
+              ttl: 2.2,
             };
-            if (this.bossStunRewardCooldown <= 0 && this.supplyCrates.length < 1) {
-              this.bossStunRewardCooldown = 22;
-              this.spawnSupplyCrateNear(stage, e.x, e.y);
+            if (this.bossStunRewardCooldown <= 0) {
+              this.bossStunRewardCooldown = 26;
+              this.pickups.push({
+                id: this.nextEntityId++,
+                kind: 'herb',
+                x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
+                y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 18)),
+                value: 20,
+                magnetTargetId: null,
+              });
             }
           }
           // Skip default collision at bottom of loop since Boss already resolved above
@@ -2373,38 +2376,6 @@ export class GameEngine {
     }
 
     this.pickups = remaining;
-  }
-
-  private spawnSupplyCrateNear(stage: StageConfig, originX: number, originY: number): void {
-    const pad = stage.wallThickness + 44;
-    let sx = Math.max(pad, Math.min(stage.width - pad, originX + 36));
-    let sy = Math.max(pad, Math.min(stage.height - pad, originY + 36));
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const ang = (attempt / 10) * Math.PI * 2;
-      const cx = Math.max(pad, Math.min(stage.width - pad, originX + Math.cos(ang) * 56));
-      const cy = Math.max(pad, Math.min(stage.height - pad, originY + Math.sin(ang) * 56));
-      let ok = true;
-      for (const obs of stage.obstacles) {
-        const minR = (obs.r ?? Math.max(obs.w ?? 30, obs.h ?? 30) * 0.55) + 20;
-        if (Math.hypot(cx - obs.x, cy - obs.y) < minR) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) {
-        sx = cx;
-        sy = cy;
-        break;
-      }
-    }
-    this.supplyCrates.push({
-      id: this.nextEntityId++,
-      x: sx,
-      y: sy,
-      ttl: 16,
-      maxTtl: 16,
-    });
-    this.tickEvents.push({ type: 'supply_spawn', x: sx, y: sy });
   }
 
   private updateSupplyCrates(stage: StageConfig): void {

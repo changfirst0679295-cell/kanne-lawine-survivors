@@ -294,12 +294,13 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
   assert.equal(bossSnap.bossActive, true, 'Boss must spawn at 30s');
   assert.equal(bossSnap.bossName, '古代水道巨獸');
 
-  // Verify Boss executes fan_barrage, slam_ring (hazardZones), and wall-slam charge stun!
+  // Verify Boss executes fan_barrage, slam_ring (hazardZones), and wall-slam charge stun WITHOUT handing out free floods or supply crates!
   let sawHazardZones = false;
   let sawBossCharge = false;
   let sawBossWallStun = false;
-  let sawEarnedStunFlood = false;
-  let sawEarnedStunCrate = false;
+  let sawUnexpectedFlood = false;
+  let sawUnexpectedCrate = false;
+  let sawStunHerbReward = false;
 
   // Position player right next to the top stone wall aligned with Boss so Boss charge slams cleanly into wall!
   for (let t = 0; t < 26 * SIM_TICK_RATE; t++) {
@@ -316,13 +317,14 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
       engine.handleCommand('p1', { type: 'input', dx: baitX - p.x, dy: baitY - p.y });
     }
     const snap = engine.step();
+    if (snap.floodActive) sawUnexpectedFlood = true;
+    if (snap.supplyCrates.length > 0) sawUnexpectedCrate = true;
     if (snap.hazardZones.length > 0) sawHazardZones = true;
     const b = snap.enemies.find((e) => e.isBoss);
     if (b?.bossAttackKind === 'charge' || (b && b.dashTimer > 0)) sawBossCharge = true;
     if (snap.events.some((ev) => ev.type === 'boss_stun') || (b && b.stunTimer > 0)) {
       sawBossWallStun = true;
-      if (snap.floodActive) sawEarnedStunFlood = true;
-      if (snap.supplyCrates.length > 0) sawEarnedStunCrate = true;
+      if (snap.pickups.some((pk) => pk.kind === 'herb')) sawStunHerbReward = true;
     }
     if (sawHazardZones && sawBossWallStun) break;
   }
@@ -330,8 +332,9 @@ test('Stage 4 Aqueduct Boss Gate: tightened buffs, aqueduct_wisp, 30s vanguard -
   assert.equal(sawHazardZones, true, 'Boss should create telegraphed ground hazard rings (slam_ring)');
   assert.equal(sawBossCharge, true, 'Boss should execute telegraphed charge attack');
   assert.equal(sawBossWallStun, true, 'Baiting Boss charge into a stone wall should trigger guard-break stun');
-  assert.equal(sawEarnedStunFlood, true, 'Boss wall-slam stun should trigger conditional flood surge');
-  assert.equal(sawEarnedStunCrate, true, 'Boss wall-slam stun should reward an earned Supply Crate');
+  assert.equal(sawStunHerbReward, true, 'Boss wall-slam stun should drop a modest healing herb');
+  assert.equal(sawUnexpectedFlood, false, 'Stage 4 Boss fight must NOT grant free global flood buffs');
+  assert.equal(sawUnexpectedCrate, false, 'Stage 4 Boss fight must NOT grant free supply crate rush buffs');
 
   // Finally verify defeating the Boss clears Stage 4 into VICTORY!
   const internalEngine = engine as unknown as {
@@ -409,7 +412,7 @@ test('Boss frost resistance prevents Lawine from perma-freezing the Boss during 
   );
 });
 
-test('Kanne canonical water empowerment: scales with level, carries 5s momentum out of water, and casts tidal_orb', () => {
+test('Kanne canonical water empowerment: scales with level, carries 3s momentum out of water, and casts mid-range tidal_orb', () => {
   // 1. Verify level scaling curve (gentle early, clearly stronger later)
   const lv1 = getKanneWaterEmpowerBonus(1, true);
   const lv8 = getKanneWaterEmpowerBonus(8, true);
@@ -418,7 +421,7 @@ test('Kanne canonical water empowerment: scales with level, carries 5s momentum 
   assert.ok(lv8.damageMult > lv1.damageMult, 'Higher level must grant stronger water damage bonus');
   assert.ok(lv18.damageMult > lv8.damageMult && lv18.damagePctLabel <= 50);
 
-  // 2. Verify Kanne draws 5s waterChargeTimer from Stage 4 canal, retains it on dry land, then loses it!
+  // 2. Verify Kanne draws 3s waterChargeTimer from Stage 4 canal, retains it on dry land, then loses it!
   const engine = new GameEngine({
     mode: 'solo',
     seed: 6262,
@@ -436,9 +439,10 @@ test('Kanne canonical water empowerment: scales with level, carries 5s momentum 
 
   let sawOrbStrike = false;
   let sawEmpoweredOrb = false;
-  // Walk into central vertical canal (x=560, y=150) for 2s to charge water momentum
-  for (let t = 0; t < 2.5 * SIM_TICK_RATE; t++) {
+  // Hold central vertical canal (x=560, y=150) for 6s so perimeter mobs enter mid-range (<=210px)
+  for (let t = 0; t < 6 * SIM_TICK_RATE; t++) {
     const p = engine.getSnapshot().players[0];
+    ip.hp = ip.maxHp;
     engine.handleCommand('p1', { type: 'input', dx: 560 - p.x, dy: 150 - p.y });
     const s = engine.step();
     if (s.waterOrbs.length > 0) sawOrbStrike = true;
@@ -446,10 +450,10 @@ test('Kanne canonical water empowerment: scales with level, carries 5s momentum 
   }
   let snap = engine.getSnapshot();
   assert.equal(snap.players[0].inWaterSource, true, 'Should be inside vertical canal');
-  assert.ok(snap.players[0].waterChargeTimer >= 3.9, 'Should fill 4.0s drawn-water charge in natural water');
+  assert.ok(snap.players[0].waterChargeTimer >= 2.9, 'Should fill 3.0s drawn-water charge in natural water');
 
-  // Step out to dry land at (430, 150) for 1.8s: inWaterSource=false, but waterChargeTimer still active!
-  for (let t = 0; t < 1.8 * SIM_TICK_RATE; t++) {
+  // Step out to dry land at (430, 150) for 1.5s: inWaterSource=false, but waterChargeTimer still active!
+  for (let t = 0; t < 1.5 * SIM_TICK_RATE; t++) {
     const p = engine.getSnapshot().players[0];
     engine.handleCommand('p1', { type: 'input', dx: 430 - p.x, dy: 150 - p.y });
     const s = engine.step();
@@ -458,10 +462,10 @@ test('Kanne canonical water empowerment: scales with level, carries 5s momentum 
   }
   snap = engine.getSnapshot();
   assert.equal(snap.players[0].inWaterSource, false, 'Should be out on dry land');
-  assert.ok(snap.players[0].waterChargeTimer > 1.0, 'Should retain drawn-water momentum on dry land');
+  assert.ok(snap.players[0].waterChargeTimer > 0.6, 'Should retain drawn-water momentum on dry land');
 
-  // Wait 4.5 more seconds on dry land: waterChargeTimer must decay to 0 (cannot self-conjure water!)
-  for (let t = 0; t < 4.5 * SIM_TICK_RATE; t++) {
+  // Wait 3.5 more seconds on dry land: waterChargeTimer must decay to 0 (cannot self-conjure water!)
+  for (let t = 0; t < 3.5 * SIM_TICK_RATE; t++) {
     const p = engine.getSnapshot().players[0];
     ip.hp = ip.maxHp;
     engine.handleCommand('p1', { type: 'input', dx: 430 - p.x, dy: 150 - p.y });

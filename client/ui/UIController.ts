@@ -842,7 +842,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功擊倒「古代水道巨獸」，通過魔法學校畢業考核全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終第 10 關「結界破碎」的終點邁進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 2.0 秒破防暈眩、+50% 傷害與補給箱！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用水域增幅、地形掩體與小地圖補給箱再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}成功擊倒「古代水道巨獸」，通過魔法學校畢業考核全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終第 10 關「結界破碎」的終點邁進。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用水域增幅、地形掩體與小地圖補給箱再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">
