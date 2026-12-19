@@ -963,26 +963,28 @@ test('Stage 8 Frost Core 1/2 partial break: auto-aim prioritizes nearby core, 1s
 
   // Shatter ONLY the 1st Frost Core (leave 2nd core alive!) via player attack
   targetCore.hp = 1;
-  let sawFirstCoreThaw = false;
-  let sawShatterBlast = false;
+  let sawFirstCoreBroken = false;
+  let sawShatterRecoil = false;
   for (let t = 0; t < 4 * SIM_TICK_RATE; t++) {
     ip.hp = ip.maxHp;
     engine.handleCommand('p1', { type: 'input', dx: targetCore.x - ip.x, dy: targetCore.y - ip.y });
     const s = engine.step();
-    if (s.events.some((ev) => ev.type === 'shatter' && ev.radius >= 100)) sawShatterBlast = true;
-    if (s.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length === 1 && s.frozenWaterZoneId === null) {
-      sawFirstCoreThaw = true;
+    if (s.events.some((ev) => ev.type === 'shatter' && ev.radius >= 60)) sawShatterRecoil = true;
+    if (s.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length === 1) {
+      sawFirstCoreBroken = true;
+      // Vent stays frozen until both cores break (keeps overall difficulty sharp!)
+      assert.notEqual(s.frozenWaterZoneId, null, '1st core break must NOT thaw vent early');
       break;
     }
   }
-  assert.equal(sawShatterBlast, true, 'Breaking 1st Frost Core should emit a mob-clearing icy shockwave');
-  assert.equal(sawFirstCoreThaw, true, 'Breaking 1st Frost Core must immediately thaw the frozen geothermal vent');
+  assert.equal(sawShatterRecoil, true, 'Breaking 1st Frost Core should emit a small recoil shatter pulse');
+  assert.equal(sawFirstCoreBroken, true, 'Kanne should reliably shatter 1st Frost Core via auto-aim priority');
 
-  // Now let remaining channel timer expire with 1/2 core broken -> half-power cataclysm AND 1.1s Boss stagger opening!
+  // Now let remaining channel timer expire with 1/2 core broken -> weakened (still dangerous!) cataclysm + 0.85s Boss stagger opening!
   const bossRef = internal.enemies.find((e) => e.isBoss)!;
   bossRef.channelTimer = 0.02;
   const expiredSnap = engine.step();
   const bossAfterExpire = expiredSnap.enemies.find((e) => e.isBoss)!;
-  assert.ok(bossAfterExpire.stunTimer >= 0.9, `Partial 1/2 core break must still stagger Boss ~1.1s on channel end, got ${bossAfterExpire.stunTimer}`);
-  assert.ok(expiredSnap.hazardZones.length <= 3, `Partial 1/2 core break must halve cataclysm blasts (<=3), got ${expiredSnap.hazardZones.length}`);
+  assert.ok(bossAfterExpire.stunTimer >= 0.7, `Partial 1/2 core break must still stagger Boss ~0.85s on channel end, got ${bossAfterExpire.stunTimer}`);
+  assert.ok(expiredSnap.hazardZones.length <= 4, `Partial 1/2 core break must reduce cataclysm blasts (<=4), got ${expiredSnap.hazardZones.length}`);
 });
