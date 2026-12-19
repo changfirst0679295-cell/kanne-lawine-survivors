@@ -1084,8 +1084,8 @@ export class GameCanvas {
       ctx.ellipse(
         Math.round(enemy.telegraphTargetX),
         Math.round(enemy.telegraphTargetY),
-        34,
-        25,
+        38,
+        28,
         0,
         0,
         Math.PI * 2,

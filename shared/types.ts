@@ -152,6 +152,7 @@ export interface WaveSegmentDef {
   bannerTitle?: string;
   bannerSubtitle?: string;
   spawnEliteAtSec?: number;
+  spawnEliteCount?: number;
 }
 
 export interface FloodCycleDef {

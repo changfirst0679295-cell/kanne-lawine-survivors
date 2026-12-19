@@ -465,9 +465,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業 → 荒野委託（第 1～6 關實裝 / 全 10 關規劃）</div>
+          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業 → 五級實戰 → 四級晉升（第 1～6 關實裝 / 全 10 關規劃）</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">庭院演習 → 溪畔林地 → 畢業 BOSS → 乾涸峽谷 → 枯涸古河床，邁向三級認證與結界破碎終戰</p>
+          <p class="game-subtitle">學校演習與畢業 BOSS → 五級乾涸峽谷 → 四級古河床試煉，穩步邁向三級認證與結界破碎終戰</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -847,7 +847,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功通過畢業 BOSS「古代水道巨獸」與校外荒野委託「乾涸礫石峽谷 → 枯涸古河床」全部 6 關！接下來將迎接古堡試煉與第 8 關「三級魔法使認證」BOSS 戰。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體、水源轉點與走位拉扯再挑戰一次吧！`}
+          ${victory ? `${charCfg.name}成功從魔法學校畢業，歷經五級邊境清剿「乾涸礫石峽谷」並通過「枯涸古河床」四級晉升試煉（全 6 關通關）！接下來將準備挑戰古堡前哨與第 8 關「三級魔法使認證」BOSS 戰。` : snap.objective === 'defeat_boss' ? `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒。對戰古代水道巨獸時，記得把牠的直線衝鋒引導去撞擊石牆，擊碎水壓護膜並觸發 1.8 秒破防暈眩、+45% 傷害與回復草藥！` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用地形掩體、水源轉點與走位拉扯再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">

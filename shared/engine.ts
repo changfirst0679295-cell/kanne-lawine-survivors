@@ -923,14 +923,17 @@ export class GameEngine {
       }
     }
 
-    // Check elite spawn
+    // Check elite spawn (supports multi-elite pushes in tougher out-of-school stages!)
     if (
       wave.spawnEliteAtSec !== undefined &&
       this.stageElapsed >= wave.spawnEliteAtSec &&
       !this.eliteSpawnedWaves.has(waveIdx)
     ) {
       this.eliteSpawnedWaves.add(waveIdx);
-      this.spawnEnemy(stage, 'elite_golem');
+      const count = wave.spawnEliteCount ?? 1;
+      for (let k = 0; k < count; k++) {
+        this.spawnEnemy(stage, 'elite_golem');
+      }
     }
 
     // Scale spawn cadence slightly in 2P co-op
@@ -994,7 +997,7 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Meaningful HP scaling across stages (Stage 1: 1.0x, 2: 1.35x, 3: 1.65x, 4: 1.95x, 5: 2.4x, 6+: 2.8x)
+    // Meaningful HP & damage scaling across stages (school drills 1-4 -> real out-of-school threats 5-6+!)
     const stageScale =
       stage.index === 1
         ? 1.0
@@ -1005,10 +1008,12 @@ export class GameEngine {
             : stage.index === 4
               ? 1.95
               : stage.index === 5
-                ? 2.4
-                : 2.8;
+                ? 3.1
+                : 3.8;
+    const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : 1.4;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
+    const contactDamage = Math.round(tpl.contactDamage * dmgScale);
     // Anti-XP-farm: support mobs spawned AFTER the Boss arrives drop 0 XP so stalling Boss cannot farm infinite levels!
     const isBossSupportMob = stage.objective === 'defeat_boss' && this.bossSpawned && !tpl.isBoss;
 
@@ -1023,7 +1028,7 @@ export class GameEngine {
       hp: maxHp,
       maxHp,
       speed: tpl.speed,
-      contactDamage: tpl.contactDamage,
+      contactDamage,
       xpValue: isBossSupportMob ? 0 : tpl.xpValue,
       armorPct: tpl.armorPct,
       isElite: tpl.isElite,
@@ -2304,19 +2309,20 @@ export class GameEngine {
             e.facing = e.dashVx >= 0 ? 1 : -1;
           } else if (e.type === 'swamp_toad') {
             // Spits a persistent bubbling toxic acid pool to deny standing still / water camping!
-            if (this.acidPools.length < 10) {
+            if (this.acidPools.length < 14) {
               const pad = stage.wallThickness + 28;
               const px = Math.max(pad, Math.min(stage.width - pad, e.telegraphTargetX));
               const py = Math.max(pad, Math.min(stage.height - pad, e.telegraphTargetY));
+              const acidDmg = stage.index >= 6 ? 11 : 9;
               this.acidPools.push({
                 id: this.nextEntityId++,
                 x: px,
                 y: py,
-                radius: 34,
-                damagePerTick: 8,
-                tickTimer: 0.25,
-                ttl: 4.8,
-                maxTtl: 4.8,
+                radius: 38,
+                damagePerTick: acidDmg,
+                tickTimer: 0.22,
+                ttl: 5.5,
+                maxTtl: 5.5,
               });
             }
           } else if (e.type === 'aqueduct_wisp') {
@@ -2333,8 +2339,9 @@ export class GameEngine {
               variant: 'wisp',
             });
           } else {
-            // Elite Golem crimson rune orb
+            // Elite Golem crimson rune orb (scales damage cleanly in out-of-school stages!)
             const orbSpeed = 110;
+            const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : 1.4;
             this.enemyProjectiles.push({
               id: this.nextEntityId++,
               x: e.x,
@@ -2342,7 +2349,7 @@ export class GameEngine {
               vx: Math.cos(ang) * orbSpeed,
               vy: Math.sin(ang) * orbSpeed,
               radius: 5,
-              damage: 12,
+              damage: Math.round(12 * dmgScale),
               ttl: 3.2,
               variant: 'crimson',
             });
@@ -2432,10 +2439,10 @@ export class GameEngine {
             }
           } else if (e.type === 'swamp_toad') {
             e.attackCooldown -= SIM_DT;
-            if (e.attackCooldown <= 0 && dist <= 225 && dist >= 45) {
-              e.attackCooldown = 4.0;
-              e.telegraphTimer = 0.55;
-              e.telegraphMax = 0.55;
+            if (e.attackCooldown <= 0 && dist <= 235 && dist >= 45) {
+              e.attackCooldown = 3.3;
+              e.telegraphTimer = 0.52;
+              e.telegraphMax = 0.52;
               e.telegraphTargetX = target.x;
               e.telegraphTargetY = target.y;
             }

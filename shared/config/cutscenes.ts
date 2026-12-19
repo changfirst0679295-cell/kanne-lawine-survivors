@@ -265,17 +265,17 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '討伐這隻守關巨獸後吸收的魔力結晶，讓我們整個人都成長了一大截。從今天起，我們就是正式畢業的魔法使了。',
+        text: '討伐這隻守關巨獸後吸收的龐大魔力，讓我們整個人都成長了一大截。總算能抬頭挺胸走出魔法學校的大門了。',
         nextNodeId: 'g3',
       },
       g3: {
         id: 'g3',
-        speaker: 'kanne',
-        speakerName: '康涅',
-        leftMood: 'flustered',
+        speaker: 'narrator',
+        speakerName: '旁白',
+        leftMood: 'smile',
         rightMood: 'smile',
-        activeSide: 'left',
-        text: '欸、魔導協會馬上就派來第一件校外委託——地點是「乾涸礫石峽谷」！？先回整備室把剛剛連升拿到的點數全配好再出發吧！',
+        activeSide: 'none',
+        text: '—— 數個月後。兩人歷經多次城鎮防務與魔物清剿，已考取「五級魔法使」資格，並接下北境荒原的高風險委託。',
         nextNodeId: null,
       },
     },
@@ -283,7 +283,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_canyon: {
     id: 'intro_canyon',
-    title: '第五章序幕：校外初委託・乾涸礫石峽谷',
+    title: '第五章序幕：五級實戰・乾涸礫石峽谷',
     startNodeId: 'cn1',
     nodes: {
       cn1: {
@@ -293,7 +293,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '好乾……走出學校才知道外面這麼嚴酷！整片峽谷竟然只有三處小小的岩縫滲水點，而且沒有老師的空投補給箱了！',
+        text: '都當上五級魔法使好幾個月了，還是好不習慣這種乾燥荒原……整片峽谷竟然只找得到三處小小的岩縫滲水點！',
         nextNodeId: 'cn2',
       },
       cn2: {
@@ -303,7 +303,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '別抱怨了，校外魔物比演習場兇得多——前面那群「岩殼甲蟲」石甲極厚，天上還有會高速俯衝的「峽谷魔鷹」。',
+        text: '既然敢接高報酬的邊境清剿就別抱怨。這裡的「岩殼甲蟲」外殼厚到一般魔法都難打穿，天上還有會高速俯衝的「峽谷魔鷹」。',
         nextNodeId: 'cn3',
       },
       cn3: {
@@ -313,7 +313,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '明白！在三處滲水點之間拉扯轉點、抓準水勢就能靠實體水壓擊穿石甲——這是我們走出校門的第一戰，上吧！',
+        text: '沒問題！這幾個月也不是白練的——在三處滲水點間轉點抓水勢、靠水壓硬砸穿石甲，把這群荒原魔物清乾淨！',
         nextNodeId: null,
       },
     },
@@ -321,7 +321,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_canyon: {
     id: 'clear_canyon',
-    title: '幕間 5：首件校外委託達成！',
+    title: '幕間 5：邊境清剿立功・四級晉升通知',
     startNodeId: 'cc1',
     nodes: {
       cc1: {
@@ -331,7 +331,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '呼……在這麼缺水的峽谷裡硬是頂住重甲魔潮和魔鷹俯衝，我們兩個真的變強了耶！',
+        text: '呼……連雙菁英魔偶加整片甲蟲潮都頂下來了，協會的評定官應該不會再把我們當菜鳥了吧！',
         nextNodeId: 'cc2',
       },
       cc2: {
@@ -341,7 +341,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '這只是第一份校外委託而已。協會剛派下更深入的「枯涸古河床」清剿任務——回整備室調整點數，繼續往前推進吧。',
+        text: '剛收到魔導協會的晉升考核函——只要再歷練一陣、通過「枯涸古河床」的四級試煉，我們就能晉升四級魔法使。先去整備吧。',
         nextNodeId: null,
       },
     },
@@ -349,37 +349,37 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   intro_dry_riverbed: {
     id: 'intro_dry_riverbed',
-    title: '第六章序幕：荒野深處・枯涸古河床',
+    title: '第六章序幕：四級晉升試煉・枯涸古河床',
     startNodeId: 'dr1',
     nodes: {
       dr1: {
         id: 'dr1',
+        speaker: 'narrator',
+        speakerName: '旁白',
+        leftMood: 'neutral',
+        rightMood: 'neutral',
+        activeSide: 'none',
+        text: '—— 又歷經數次北境遠征後，兩人迎來了大陸魔法協會核發的「四級魔法使晉升試煉」：獨自撐過枯涸古河床的魔潮。',
+        nextNodeId: 'dr2',
+      },
+      dr2: {
+        id: 'dr2',
         speaker: 'kanne',
         speakerName: '康涅',
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '整條古河竟然幾乎乾到底了……只剩西北角和東南角各一截窄窄的殘留淺灘，離得這麼遠，跑點時水勢很容易斷掉耶！',
-        nextNodeId: 'dr2',
+        text: '比上次的峽谷還嚴苛……整條古河床只剩西北角和東南角各一截窄淺灘，而且泥灘裡全是會噴腐蝕毒窪的「沼澤酸液蛙」！',
+        nextNodeId: 'dr3',
       },
-      dr2: {
-        id: 'dr2',
+      dr3: {
+        id: 'dr3',
         speaker: 'lawine',
         speakerName: '拉比涅',
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '更麻煩的是泥灘裡藏著會噴酸液的「沼澤酸液蛙」——牠們專門往你腳下吐腐蝕毒窪，把僅剩的水邊和通道全封死。',
-        nextNodeId: 'dr3',
-      },
-      dr3: {
-        id: 'dr3',
-        speaker: 'kanne',
-        speakerName: '康涅',
-        leftMood: 'smile',
-        rightMood: 'smile',
-        activeSide: 'left',
-        text: '知道了！絕不原地死守淺灘，邊閃毒窪邊在兩條殘水間拉扯——把這波荒野魔潮全清乾淨吧！',
+        text: '四級試煉本來就不是給軟弱的人過的。見綠圈預警立刻換位、絕不在淺灘原地硬扛——拿下四級資格，離三級認證就只差一步了！',
         nextNodeId: null,
       },
     },
@@ -387,7 +387,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
 
   clear_dry_riverbed: {
     id: 'clear_dry_riverbed',
-    title: '幕間 6：古河床委託達成・邁向古堡試煉',
+    title: '幕間 6：晉升四級魔法使・邁向三級認證',
     startNodeId: 'dc1',
     nodes: {
       dc1: {
@@ -397,7 +397,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'left',
-        text: '酸液蛙加岩殼甲蟲一起圍上來真的差點喘不過氣……但我們撐過來了！',
+        text: '通過四級試煉了！！酸液毒窪配雙菁英一起湧上來時心臟都快停了，但我們真的硬生生撐下來了耶！',
         nextNodeId: 'dc2',
       },
       dc2: {
@@ -407,7 +407,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '嗯，魔導協會已經認可我們的外派實績了。接下來就準備迎接三級魔法使認證前的最後試煉吧！',
+        text: '嗯，從今天起我們就是正式的四級魔法使了。再積累一段實戰歷練，就能挑戰「古堡試煉」與「三級魔法使認證」的大關了！',
         nextNodeId: null,
       },
     },
