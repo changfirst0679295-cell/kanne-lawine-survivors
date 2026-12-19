@@ -174,3 +174,44 @@ test('2P co-op mode enforces 1 Kanne + 1 Lawine and supports cross-player water-
   }
   assert.equal(sawFreezeOrShatter, true, 'Kanne water + Lawine ice should trigger freeze/shatter combo');
 });
+
+test('Stage 4 Aqueduct Ruins: Crystal Mage ranged bolts and periodic water-gate flood surge', () => {
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 4040,
+    storyEnabled: false,
+    initialStageId: 'stage_4_aqueduct',
+  });
+  engine.addPlayer('p1', 'GradTester', 'lawine');
+  engine.handleCommand('p1', { type: 'start_game' });
+
+  // Move Lawine into the NW stone chamber (away from the cross canals) to test flood surge!
+  let sawCrystalBolt = false;
+  let sawFloodActive = false;
+  let sawFloodWetEnemy = false;
+
+  for (let t = 0; t < 28 * SIM_TICK_RATE; t++) {
+    const cur = engine.getSnapshot();
+    const p = cur.players[0];
+    // Walk to NW stone chamber around (260, 140)
+    const dx = 260 - p.x;
+    const dy = 140 - p.y;
+    engine.handleCommand('p1', { type: 'input', dx, dy });
+    const snap = engine.step();
+
+    if (snap.enemyProjectiles.some((ep) => ep.variant === 'crystal')) {
+      sawCrystalBolt = true;
+    }
+    if (snap.floodActive) {
+      sawFloodActive = true;
+      assert.equal(snap.players[0].inWaterSource, true, 'Flood surge must grant inWaterSource everywhere');
+      if (snap.enemies.some((e) => e.wetTimer > 0)) {
+        sawFloodWetEnemy = true;
+      }
+    }
+  }
+
+  assert.equal(sawCrystalBolt, true, 'Crystal Mage should cast violet crystal bolts in Stage 4');
+  assert.equal(sawFloodActive, true, 'Aqueduct flood surge should activate at firstAtSec=22s');
+  assert.equal(sawFloodWetEnemy, true, 'Flood surge should apply Wet status to enemies across chambers');
+});

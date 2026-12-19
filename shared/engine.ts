@@ -76,6 +76,14 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     xpValue: 11,
     isElite: false,
   },
+  crystal_mage: {
+    radius: 9,
+    maxHp: 30,
+    speed: 35,
+    contactDamage: 9,
+    xpValue: 13,
+    isElite: false,
+  },
   elite_golem: {
     radius: 15,
     maxHp: 210,
@@ -117,6 +125,7 @@ export interface GameEngineOptions {
   mode: RoomMode;
   seed?: number;
   storyEnabled?: boolean;
+  initialStageId?: string;
 }
 
 interface PlayerInput {
@@ -132,6 +141,7 @@ export class GameEngine {
   private readonly mode: RoomMode;
   private rng: SeededRng;
   private readonly initialSeed: number;
+  private readonly startStageId: string;
 
   private tick = 0;
   private phase: RoomPhase = 'LOBBY';
@@ -156,6 +166,9 @@ export class GameEngine {
   private nextEntityId = 1;
   private spawnTimer = 0;
   private supplySpawnTimer = 22;
+  private floodActive = false;
+  private floodRemaining = 0;
+  private nextFloodAtSec = Infinity;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
@@ -165,6 +178,10 @@ export class GameEngine {
   constructor(options: GameEngineOptions) {
     this.mode = options.mode;
     this.initialSeed = options.seed ?? 20261213;
+    this.startStageId = options.initialStageId && STAGES[options.initialStageId]
+      ? options.initialStageId
+      : INITIAL_STAGE_ID;
+    this.stageId = this.startStageId;
     this.rng = new SeededRng(this.initialSeed);
     this.storyEnabled = options.storyEnabled ?? true;
   }
@@ -247,6 +264,12 @@ export class GameEngine {
 
   public getStage(): StageConfig {
     return STAGES[this.stageId] ?? STAGES[INITIAL_STAGE_ID];
+  }
+
+  /** Used only by tests or local dev preview to inspect a specific stage directly. */
+  public jumpToStageForDebug(stageId: string): void {
+    if (!STAGES[stageId]) return;
+    this.enterStage(stageId);
   }
 
   public handleCommand(playerId: string, cmd: ClientCommand): void {
@@ -447,7 +470,7 @@ export class GameEngine {
   private beginNewRun(): void {
     this.rng = new SeededRng(this.initialSeed);
     this.tick = 0;
-    this.stageId = INITIAL_STAGE_ID;
+    this.stageId = this.startStageId;
     this.clearBattleEntities();
     for (const p of this.players.values()) {
       this.resetPlayerCharacter(p, p.characterId);
@@ -516,6 +539,9 @@ export class GameEngine {
     this.stageElapsed = 0;
     this.spawnTimer = 0.35;
     this.supplySpawnTimer = 22;
+    this.floodActive = false;
+    this.floodRemaining = 0;
+    this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
     this.currentWaveIndex = -1;
     this.eliteSpawnedWaves.clear();
     this.activeBanner = null;
@@ -613,7 +639,8 @@ export class GameEngine {
       }
     }
 
-    // 1. Update waves & spawning
+    // 1. Update periodic aqueduct flood cycle, waves & spawning
+    this.updateFloodCycle(stage);
     this.updateWavesAndSpawning(stage);
 
     // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
@@ -653,6 +680,40 @@ export class GameEngine {
       } else {
         this.transitionAfterCutscene(nextTarget);
       }
+    }
+  }
+
+  private updateFloodCycle(stage: StageConfig): void {
+    const fc = stage.floodCycle;
+    if (!fc) {
+      this.floodActive = false;
+      this.floodRemaining = 0;
+      return;
+    }
+
+    if (this.floodActive) {
+      this.floodRemaining -= SIM_DT;
+      if (this.floodRemaining <= 0) {
+        this.floodActive = false;
+        this.floodRemaining = 0;
+      }
+      return;
+    }
+
+    if (this.stageElapsed >= this.nextFloodAtSec) {
+      this.floodActive = true;
+      this.floodRemaining = fc.durationSec;
+      this.nextFloodAtSec += fc.intervalSec;
+      this.activeBanner = {
+        title: '🌊 古老水閘開啟・水渠漲潮！',
+        subtitle: `全遺跡漫水 ${fc.durationSec} 秒 — 水系強化＆敵人全面潮濕！`,
+        ttl: 3.0,
+      };
+      this.tickEvents.push({
+        type: 'wave_banner',
+        title: this.activeBanner.title,
+        subtitle: this.activeBanner.subtitle,
+      });
     }
   }
 
@@ -753,8 +814,9 @@ export class GameEngine {
       if (safe) break;
     }
 
-    // Meaningful HP scaling across stages (Stage 1: 1.0x, Stage 2: 1.35x, Stage 3: 1.65x)
-    const stageScale = stage.index === 1 ? 1.0 : stage.index === 2 ? 1.35 : 1.65;
+    // Meaningful HP scaling across stages (Stage 1: 1.0x, Stage 2: 1.35x, Stage 3: 1.65x, Stage 4: 1.95x)
+    const stageScale =
+      stage.index === 1 ? 1.0 : stage.index === 2 ? 1.35 : stage.index === 3 ? 1.65 : 1.95;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
 
@@ -778,7 +840,13 @@ export class GameEngine {
       freezeTimer: 0,
       slowTimer: 0,
       hitFlashTicks: 0,
-      attackCooldown: tpl.isElite ? 2.0 : type === 'dash_wolf' ? this.rng.range(1.8, 3.0) : 3.4,
+      attackCooldown: tpl.isElite
+        ? 2.0
+        : type === 'dash_wolf'
+          ? this.rng.range(1.8, 3.0)
+          : type === 'crystal_mage'
+            ? this.rng.range(1.4, 2.5)
+            : 3.4,
       telegraphTimer: 0,
       telegraphMax: 0,
       telegraphTargetX: x,
@@ -875,12 +943,14 @@ export class GameEngine {
 
       this.resolveActorCollisions(player, playerRadius, stage);
 
-      // Check natural water source zones, flowing river creeks, or friendly water puddles
-      let nearWater = false;
-      for (const wz of stage.waterZones) {
-        if (Math.hypot(player.x - wz.x, player.y - wz.y) <= wz.buffRadius) {
-          nearWater = true;
-          break;
+      // Check aqueduct flood surge, natural water source zones, flowing creeks, or friendly puddles
+      let nearWater = this.floodActive;
+      if (!nearWater) {
+        for (const wz of stage.waterZones) {
+          if (Math.hypot(player.x - wz.x, player.y - wz.y) <= wz.buffRadius) {
+            nearWater = true;
+            break;
+          }
         }
       }
       if (!nearWater && stage.riverPaths) {
@@ -1528,7 +1598,10 @@ export class GameEngine {
       if (e.wetTimer > 0) e.wetTimer = Math.max(0, e.wetTimer - SIM_DT);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - SIM_DT);
 
-      // Splash wet onto enemies walking near the central fountain rim or wading in creek!
+      // Splash wet onto enemies during flood surge, near fountain rim, or wading in creek/canal!
+      if (this.floodActive) {
+        e.wetTimer = Math.max(e.wetTimer, 2.2);
+      }
       for (const wz of stage.waterZones) {
         if (Math.hypot(e.x - wz.x, e.y - wz.y) <= wz.wetRadius) {
           e.wetTimer = Math.max(e.wetTimer, 2.8);
@@ -1584,6 +1657,20 @@ export class GameEngine {
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
             e.facing = e.dashVx >= 0 ? 1 : -1;
+          } else if (e.type === 'crystal_mage') {
+            // Ranged Crystal Mage fires a bright violet crystal bolt (blocked by ruin walls!)
+            const orbSpeed = 104;
+            this.enemyProjectiles.push({
+              id: this.nextEntityId++,
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang) * orbSpeed,
+              vy: Math.sin(ang) * orbSpeed,
+              radius: 4.5,
+              damage: 10,
+              ttl: 3.0,
+              variant: 'crystal',
+            });
           } else {
             // Elite Golem fires glowing dodgeable crimson rune orb after red telegraph!
             const orbSpeed = 110;
@@ -1596,6 +1683,7 @@ export class GameEngine {
               radius: 5,
               damage: 12,
               ttl: 3.2,
+              variant: 'crimson',
             });
           }
         }
@@ -1604,47 +1692,75 @@ export class GameEngine {
         const dy = target.y - e.y;
         const dist = Math.max(0.001, Math.hypot(dx, dy));
         const speedMult = e.slowTimer > 0 ? 0.62 : 1.0;
-        e.vx = (dx / dist) * e.speed * speedMult;
-        e.vy = (dy / dist) * e.speed * speedMult;
-        e.x += e.vx * SIM_DT;
-        e.y += e.vy * SIM_DT;
-        if (Math.abs(e.vx) > 1) {
-          e.facing = e.vx >= 0 ? 1 : -1;
-        }
 
-        if (e.type === 'dash_wolf') {
+        if (e.type === 'crystal_mage') {
+          // Hold comfortable medium range (140..190px) to zone players across rooms!
+          if (dist > 175) {
+            e.vx = (dx / dist) * e.speed * speedMult;
+            e.vy = (dy / dist) * e.speed * speedMult;
+          } else if (dist < 110) {
+            e.vx = -(dx / dist) * e.speed * 0.65 * speedMult;
+            e.vy = -(dy / dist) * e.speed * 0.65 * speedMult;
+          } else {
+            e.vx = 0;
+            e.vy = 0;
+          }
+          e.x += e.vx * SIM_DT;
+          e.y += e.vy * SIM_DT;
+          e.facing = dx >= 0 ? 1 : -1;
+
           e.attackCooldown -= SIM_DT;
-          if (e.attackCooldown <= 0 && dist <= 195 && dist >= 55) {
-            e.attackCooldown = 3.5;
-            e.telegraphTimer = 0.55;
-            e.telegraphMax = 0.55;
+          if (e.attackCooldown <= 0 && dist <= 240) {
+            e.attackCooldown = 3.1;
+            e.telegraphTimer = 0.6;
+            e.telegraphMax = 0.6;
             e.telegraphTargetX = target.x;
             e.telegraphTargetY = target.y;
           }
-        } else if (e.isElite) {
-          e.attackCooldown -= SIM_DT;
-          if (e.attackCooldown <= 0 && dist <= 280 && dist >= 46) {
-            e.attackCooldown = 2.7;
-            e.telegraphTimer = 0.45;
-            e.telegraphMax = 0.45;
-            e.telegraphTargetX = target.x;
-            e.telegraphTargetY = target.y;
+        } else {
+          e.vx = (dx / dist) * e.speed * speedMult;
+          e.vy = (dy / dist) * e.speed * speedMult;
+          e.x += e.vx * SIM_DT;
+          e.y += e.vy * SIM_DT;
+          if (Math.abs(e.vx) > 1) {
+            e.facing = e.vx >= 0 ? 1 : -1;
           }
-        } else if (stage.index > 1 && e.type === 'mana_bird') {
-          e.attackCooldown -= SIM_DT;
-          if (e.attackCooldown <= 0 && dist <= 240 && dist >= 54) {
-            e.attackCooldown = 4.6;
-            const ang = Math.atan2(dy, dx);
-            this.enemyProjectiles.push({
-              id: this.nextEntityId++,
-              x: e.x,
-              y: e.y,
-              vx: Math.cos(ang) * 96,
-              vy: Math.sin(ang) * 96,
-              radius: 4,
-              damage: 8,
-              ttl: 3.0,
-            });
+
+          if (e.type === 'dash_wolf') {
+            e.attackCooldown -= SIM_DT;
+            if (e.attackCooldown <= 0 && dist <= 195 && dist >= 55) {
+              e.attackCooldown = 3.5;
+              e.telegraphTimer = 0.55;
+              e.telegraphMax = 0.55;
+              e.telegraphTargetX = target.x;
+              e.telegraphTargetY = target.y;
+            }
+          } else if (e.isElite) {
+            e.attackCooldown -= SIM_DT;
+            if (e.attackCooldown <= 0 && dist <= 280 && dist >= 46) {
+              e.attackCooldown = 2.7;
+              e.telegraphTimer = 0.45;
+              e.telegraphMax = 0.45;
+              e.telegraphTargetX = target.x;
+              e.telegraphTargetY = target.y;
+            }
+          } else if (stage.index > 1 && e.type === 'mana_bird') {
+            e.attackCooldown -= SIM_DT;
+            if (e.attackCooldown <= 0 && dist <= 240 && dist >= 54) {
+              e.attackCooldown = 4.6;
+              const ang = Math.atan2(dy, dx);
+              this.enemyProjectiles.push({
+                id: this.nextEntityId++,
+                x: e.x,
+                y: e.y,
+                vx: Math.cos(ang) * 96,
+                vy: Math.sin(ang) * 96,
+                radius: 4,
+                damage: 8,
+                ttl: 3.0,
+                variant: 'crimson',
+              });
+            }
           }
         }
       }
@@ -2016,6 +2132,8 @@ export class GameEngine {
       stageId: this.stageId,
       stageElapsed: this.stageElapsed,
       stageDuration: stage.durationSec,
+      floodActive: this.floodActive,
+      floodRemaining: this.floodRemaining,
       storyEnabled: this.storyEnabled,
       cutscene: this.cutscene
         ? {

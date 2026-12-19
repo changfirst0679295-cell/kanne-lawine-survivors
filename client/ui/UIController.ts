@@ -35,6 +35,7 @@ export class UIController {
   private hudRushBadge!: HTMLElement;
   private hudStageName!: HTMLElement;
   private hudTimer!: HTMLElement;
+  private hudFloodBadge!: HTMLElement;
   private hudKills!: HTMLElement;
   private hudEliteWrap!: HTMLElement;
   private hudEliteFill!: HTMLElement;
@@ -105,6 +106,7 @@ export class UIController {
             <div class="hud-stage-name" id="hud-stage-name">魔法學校・庭院演習場</div>
             <div class="hud-timer" id="hud-timer">01:15</div>
           </div>
+          <div class="hud-flood-badge pixel-box hidden" id="hud-flood-badge">🌊 水閘漲潮中</div>
           <div class="hud-elite-wrap pixel-box hidden" id="hud-elite-wrap">
             <div class="hud-elite-title">⚠ 演習菁英魔偶</div>
             <div class="bar-track elite-track">
@@ -142,6 +144,7 @@ export class UIController {
     this.hudKills = this.hudEl.querySelector('#hud-kills')!;
     this.hudStageName = this.hudEl.querySelector('#hud-stage-name')!;
     this.hudTimer = this.hudEl.querySelector('#hud-timer')!;
+    this.hudFloodBadge = this.hudEl.querySelector('#hud-flood-badge')!;
     this.hudEliteWrap = this.hudEl.querySelector('#hud-elite-wrap')!;
     this.hudEliteFill = this.hudEl.querySelector('#hud-elite-fill')!;
     this.hudBanner = this.hudEl.querySelector('#hud-banner')!;
@@ -228,6 +231,13 @@ export class UIController {
     const mins = Math.floor(rem / 60);
     const secs = rem % 60;
     this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    if (snap.floodActive) {
+      this.hudFloodBadge.classList.remove('hidden');
+      this.hudFloodBadge.textContent = `🌊 水閘漲潮・全圖滿水 ${Math.ceil(snap.floodRemaining)}s`;
+    } else {
+      this.hudFloodBadge.classList.add('hidden');
+    }
 
     // Elite HP bar
     const elite = snap.enemies.find((e) => e.isElite && e.hp > 0);
@@ -373,9 +383,9 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校＆後山實習篇</div>
+          <div class="title-kicker">RETRO PIXEL SURVIVORS — 魔法學校畢業篇章（4 關）</div>
           <h1 class="game-title">康涅 × 拉比涅：魔導試煉</h1>
-          <p class="game-subtitle">從魔法學校庭院踏入後山溪畔林地，一步步鍛鍊邁向「一級魔法使測驗」終點 ｜ 單人免伺服器運行</p>
+          <p class="game-subtitle">庭院演習 → 後山溪畔林地 → 古老地下水道畢業考核，一步步邁向「一級魔法使測驗」終點</p>
         </div>
 
         <div class="char-grid">${cardsHtml}</div>
@@ -754,7 +764,7 @@ export class UIController {
         <div class="end-kicker">${victory ? 'TRIAL COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? '演習試煉通關！' : '魔力耗盡・演習中止'}</h2>
         <p class="end-sub">
-          ${victory ? `${charCfg.name}成功通過「庭院基礎課 → 後山溪畔林地 → 黃昏野外總測驗」！離畢業考核、正式魔法使資格與最終的一級魔法使測驗又近了一大步。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用溪流／噴水池、小地圖補給箱與閃避預警線再試一次吧！`}
+          ${victory ? `${charCfg.name}成功通過「庭院演習 → 後山溪畔 → 黃昏總測驗 → 畢業考核・古老地下水道」全部 4 關！接下來將走出校門考取正式魔法使資格，朝最終的一級魔法使測驗前進。` : `在「${stage?.name ?? ''}」堅持了 ${Math.floor(snap.stageElapsed)} 秒，善用石牆掩體、水域漲潮與小地圖補給箱再挑戰一次吧！`}
         </p>
 
         <div class="end-stats-grid">

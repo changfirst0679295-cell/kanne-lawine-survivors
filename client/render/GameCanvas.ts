@@ -184,9 +184,11 @@ export class GameCanvas {
             ? PALETTE.slimeMid
             : ev.enemyType === 'mana_bird'
               ? PALETTE.birdLight
-              : ev.isElite
-                ? PALETTE.eliteGold
-                : PALETTE.golemLight;
+              : ev.enemyType === 'crystal_mage'
+                ? '#d678ff'
+                : ev.isElite
+                  ? PALETTE.eliteGold
+                  : PALETTE.golemLight;
         this.burstParticles(ev.x, ev.y, count, color, ev.isElite ? 95 : 55, ev.isElite ? 0.55 : 0.32);
         if (ev.isElite) {
           this.rings.push({
@@ -372,7 +374,7 @@ export class GameCanvas {
     // 2. Shimmering Academy Exam Magic Barrier along inner perimeter
     this.drawMagicBarrierPerimeter(ctx, stage.width, stage.height, stage.wallThickness);
 
-    // 3. Fountain water source pulse ring & animated river creek sparkles
+    // 3. Fountain water source pulse ring, animated river/canal sparkles & aqueduct flood surge!
     for (const wz of stage.waterZones) {
       this.drawWaterZonePulse(ctx, wz.x, wz.y, wz.buffRadius, wz.wetRadius);
     }
@@ -380,6 +382,9 @@ export class GameCanvas {
       for (const rv of stage.riverPaths) {
         this.drawRiverFlowFx(ctx, rv);
       }
+    }
+    if (snapshot?.floodActive) {
+      this.drawFloodSurgeFloor(ctx, stage);
     }
 
     // 4. Water puddles, icicle warnings, enemy telegraphs, pickups & supply crates
@@ -588,12 +593,104 @@ export class GameCanvas {
       return;
     }
 
+    if (obs.kind === 'ruin_wall' && obs.w && obs.h) {
+      this.drawRuinWall(ctx, obs.x, obs.y, obs.w, obs.h);
+      return;
+    }
+
+    if (obs.kind === 'brazier') {
+      const frame = Math.floor(this.visualTime * 6 + obs.x) % 2;
+      const sprite = baked.brazierFrames[frame];
+      // Warm amber dungeon torchlight halo
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 168, 72, 0.14)';
+      ctx.beginPath();
+      ctx.arc(Math.round(obs.x), Math.round(obs.y), 38 + Math.sin(this.visualTime * 7 + obs.y) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.drawImage(
+        sprite,
+        Math.round(obs.x - sprite.width / 2),
+        Math.round(obs.y - sprite.height + 10),
+      );
+      return;
+    }
+
     const sprite = baked.crateSprite;
     ctx.drawImage(
       sprite,
       Math.round(obs.x - sprite.width / 2),
       Math.round(obs.y - sprite.height / 2 - 2),
     );
+  }
+
+  private drawRuinWall(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+  ): void {
+    const left = Math.round(cx - w / 2);
+    const top = Math.round(cy - h / 2 - 8); // Raised top face for crisp 3/4 RPG depth
+    const totalH = h + 8;
+
+    // Floor shadow
+    ctx.fillStyle = 'rgba(8, 10, 18, 0.45)';
+    ctx.fillRect(left + 2, top + totalH - 4, w, 8);
+
+    // Outer dark masonry outline
+    ctx.fillStyle = '#131622';
+    ctx.fillRect(left, top, w, totalH);
+
+    // Front stone wall face
+    ctx.fillStyle = '#313b4f';
+    ctx.fillRect(left + 2, top + totalH - 12, w - 4, 10);
+
+    // Top stone masonry surface
+    ctx.fillStyle = '#4e5b75';
+    ctx.fillRect(left + 2, top + 2, w - 4, totalH - 14);
+
+    // Top rim highlight
+    ctx.fillStyle = '#7384a6';
+    ctx.fillRect(left + 2, top + 2, w - 4, 2);
+
+    // Brick seams & occasional moss pixels
+    ctx.fillStyle = '#252d3d';
+    if (w >= h) {
+      for (let bx = left + 16; bx < left + w - 8; bx += 18) {
+        ctx.fillRect(bx, top + 2, 1, totalH - 4);
+      }
+      ctx.fillStyle = '#3c6e56';
+      ctx.fillRect(left + 12, top + 4, 8, 3);
+      ctx.fillRect(left + w - 26, top + totalH - 10, 9, 3);
+    } else {
+      for (let by = top + 14; by < top + totalH - 8; by += 16) {
+        ctx.fillRect(left + 2, by, w - 4, 1);
+      }
+      ctx.fillStyle = '#3c6e56';
+      ctx.fillRect(left + 4, top + 16, 4, 7);
+      ctx.fillRect(left + w - 9, top + totalH - 22, 4, 7);
+    }
+  }
+
+  private drawFloodSurgeFloor(ctx: CanvasRenderingContext2D, stage: StageConfig): void {
+    const w = stage.wallThickness;
+    const pulse = 0.16 + Math.sin(this.visualTime * 4) * 0.04;
+    ctx.save();
+    ctx.fillStyle = `rgba(48, 186, 245, ${pulse.toFixed(2)})`;
+    ctx.fillRect(w, w, stage.width - w * 2, stage.height - w * 2);
+
+    // Animated drifting water shimmer bars across flooded chambers
+    ctx.fillStyle = 'rgba(175, 242, 255, 0.34)';
+    const offset = Math.floor(this.visualTime * 28) % 64;
+    for (let y = w + 16; y < stage.height - w - 12; y += 44) {
+      for (let x = w + ((offset + y) % 64); x < stage.width - w - 16; x += 64) {
+        ctx.fillRect(x, y, 10, 1);
+        ctx.fillRect(x + 3, y + 2, 5, 1);
+      }
+    }
+    ctx.restore();
   }
 
   private drawRiverFlowFx(ctx: CanvasRenderingContext2D, river: RiverPathDef): void {
@@ -638,6 +735,14 @@ export class GameCanvas {
       ctx.fillStyle = '#ff4d63';
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 18), 2, 5);
       ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 12), 2, 2);
+    } else if (enemy.type === 'crystal_mage') {
+      // Contracting violet arcane rune circle on Crystal Mage before firing violet bolt!
+      const r = Math.max(7, Math.round(24 * (1 - progress * 0.58)));
+      ctx.strokeStyle = flash ? '#df75ff' : '#ffe082';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
+      ctx.stroke();
     } else {
       // Contracting crimson rune ring on Elite Golem before firing orb
       const r = Math.max(8, Math.round(30 * (1 - progress * 0.6)));
@@ -776,10 +881,22 @@ export class GameCanvas {
       }
     }
 
-    // Obstacles
-    ctx.fillStyle = 'rgba(155, 168, 190, 0.55)';
+    // Flood active tint on minimap!
+    if (snapshot.floodActive) {
+      ctx.fillStyle = 'rgba(56, 186, 245, 0.28)';
+      ctx.fillRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
+    }
+
+    // Obstacles (draw ruin_wall rectangles accurately so chamber labyrinth is legible!)
+    ctx.fillStyle = 'rgba(155, 168, 190, 0.72)';
     for (const obs of stage.obstacles) {
-      ctx.fillRect(Math.round(mx + obs.x * sx - 1), Math.round(my + obs.y * sy - 1), 2, 2);
+      if (obs.kind === 'ruin_wall' && obs.w && obs.h) {
+        const rw = Math.max(2, Math.round(obs.w * sx));
+        const rh = Math.max(2, Math.round(obs.h * sy));
+        ctx.fillRect(Math.round(mx + (obs.x - obs.w / 2) * sx), Math.round(my + (obs.y - obs.h / 2) * sy), rw, rh);
+      } else {
+        ctx.fillRect(Math.round(mx + obs.x * sx - 1), Math.round(my + obs.y * sy - 1), 2, 2);
+      }
     }
 
     // Enemies
@@ -788,7 +905,12 @@ export class GameCanvas {
         ctx.fillStyle = '#ff4a62';
         ctx.fillRect(Math.round(mx + e.x * sx - 2), Math.round(my + e.y * sy - 2), 4, 4);
       } else {
-        ctx.fillStyle = e.type === 'dash_wolf' ? '#ff9c59' : 'rgba(255, 118, 128, 0.85)';
+        ctx.fillStyle =
+          e.type === 'crystal_mage'
+            ? '#d978ff'
+            : e.type === 'dash_wolf'
+              ? '#ff9c59'
+              : 'rgba(255, 118, 128, 0.85)';
         ctx.fillRect(Math.round(mx + e.x * sx), Math.round(my + e.y * sy), 1, 1);
       }
     }
@@ -1117,12 +1239,21 @@ export class GameCanvas {
       ctx.fillStyle = PALETTE.outline;
       ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
       ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
-      ctx.fillStyle = '#d92b48';
-      ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
-      ctx.fillStyle = '#ff9157';
-      ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
-      ctx.fillStyle = '#fff5c2';
-      ctx.fillRect(x - 1, y - 1, 2, 2);
+      if (ep.variant === 'crystal') {
+        ctx.fillStyle = '#992bd9';
+        ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
+        ctx.fillStyle = '#e58cff';
+        ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+      } else {
+        ctx.fillStyle = '#d92b48';
+        ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
+        ctx.fillStyle = '#ff9157';
+        ctx.fillRect(x - r + 2, y - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
+        ctx.fillStyle = '#fff5c2';
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+      }
     }
   }
 

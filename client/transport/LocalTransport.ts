@@ -71,6 +71,14 @@ export class LocalTransport implements GameTransport {
     return snap;
   }
 
+  public debugJumpStage(stageId: string): RoomSnapshot {
+    this.engine.jumpToStageForDebug(stageId);
+    const snap = this.engine.getSnapshot();
+    this.latestSnapshot = snap;
+    this.emit(snap);
+    return snap;
+  }
+
   private loop = (nowMs: number): void => {
     const dtSec = Math.min(0.1, Math.max(0, (nowMs - this.lastTimeMs) / 1000));
     this.lastTimeMs = nowMs;

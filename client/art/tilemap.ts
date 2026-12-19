@@ -8,6 +8,7 @@ export interface BakedStageMap {
   crateSprite: HTMLCanvasElement;
   treeSprite: HTMLCanvasElement;
   boulderSprite: HTMLCanvasElement;
+  brazierFrames: [HTMLCanvasElement, HTMLCanvasElement];
   fountainFrames: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
 }
 
@@ -267,6 +268,179 @@ function bakeMossyBoulder(theme: ForestThemeColors): HTMLCanvasElement {
   drawBlob(20, 9, 3, 2, theme.canopyLight);
 
   return c;
+}
+
+function bakeBrazierFrame(frame: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 30;
+  c.height = 38;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(8, 10, 18, 0.48)';
+  ctx.fillRect(5, 30, 20, 7);
+
+  // Stone plinth & dark-iron bowl
+  ctx.fillStyle = '#141521';
+  ctx.fillRect(6, 17, 18, 17);
+  ctx.fillStyle = '#475369';
+  ctx.fillRect(8, 25, 14, 7);
+  ctx.fillStyle = '#687691';
+  ctx.fillRect(9, 25, 12, 2);
+  // Iron basin
+  ctx.fillStyle = '#2d3242';
+  ctx.fillRect(7, 18, 16, 7);
+  ctx.fillStyle = '#808aa3';
+  ctx.fillRect(7, 18, 16, 2);
+
+  // Flickering warm magic fire!
+  const sway = frame === 0 ? 0 : 1;
+  ctx.fillStyle = '#d94d26';
+  ctx.fillRect(9 + sway, 10, 11, 9);
+  ctx.fillRect(11 - sway, 6, 7, 5);
+  ctx.fillStyle = '#ff9d3b';
+  ctx.fillRect(10 + sway, 11, 9, 7);
+  ctx.fillRect(12, 7 + sway, 5, 6);
+  ctx.fillStyle = '#fff199';
+  ctx.fillRect(12 + sway, 13, 5, 4);
+  ctx.fillRect(13, 10, 3, 4);
+  // Floating ember spark
+  ctx.fillStyle = '#ffd966';
+  ctx.fillRect(10 + frame * 7, 3 + frame * 2, 2, 2);
+
+  return c;
+}
+
+function bakeAqueductFloor(stage: StageConfig): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const rng = new SeededRng(stage.index * 5381 + 313);
+  const tile = 16;
+
+  // 1. Subterranean ancient dungeon stone tiles with damp moss stains
+  for (let ty = 0; ty < stage.height; ty += tile) {
+    for (let tx = 0; tx < stage.width; tx += tile) {
+      const r = rng.next();
+      ctx.fillStyle = r < 0.45 ? '#262f3d' : r < 0.8 ? '#2d3747' : '#202836';
+      ctx.fillRect(tx, ty, tile, tile);
+
+      ctx.fillStyle = '#181e29';
+      ctx.fillRect(tx, ty, tile, 1);
+      ctx.fillRect(tx, ty, 1, tile);
+
+      ctx.fillStyle = 'rgba(130, 175, 210, 0.04)';
+      ctx.fillRect(tx + 1, ty + 1, tile - 2, 1);
+
+      if (rng.next() < 0.14) {
+        ctx.fillStyle = '#335c4b';
+        ctx.fillRect(tx + rng.int(2, 10), ty + rng.int(2, 10), rng.int(2, 5), 2);
+      } else if (rng.next() < 0.16) {
+        ctx.fillStyle = '#1b222e';
+        ctx.fillRect(tx + rng.int(3, 11), ty + rng.int(4, 11), 3, 1);
+      }
+    }
+  }
+
+  // 2. Cross-shaped ancient stone aqueduct canals & stone arch crossings
+  if (stage.riverPaths) {
+    for (const rv of stage.riverPaths) {
+      // Damp stone aura showing water-source range
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      drawRiverBand(ctx, rv, (rv.halfWidth + rv.buffMargin) * 2, '#3c96cc');
+      ctx.restore();
+
+      // Carved stone canal coping border
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 + 12, '#49556b');
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 + 4, '#152030');
+      // Subterranean glowing teal-blue water
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 - 2, '#4ab6e6');
+      drawRiverBand(ctx, rv, rv.halfWidth * 2 - 10, '#1c77b0');
+      drawRiverBand(ctx, rv, Math.max(8, rv.halfWidth - 6), '#114d7a');
+    }
+
+    // Draw stone bridges over both canals after water so crossroads stay crisp
+    for (const rv of stage.riverPaths) {
+      for (const br of rv.bridges) {
+        ctx.save();
+        ctx.translate(br.x, br.y);
+        ctx.rotate(br.angle);
+        const hl = br.length / 2;
+        const hw = br.width / 2;
+        ctx.fillStyle = 'rgba(8, 12, 20, 0.45)';
+        ctx.fillRect(-hl + 2, -hw + 3, br.length, br.width);
+        ctx.fillStyle = '#151824';
+        ctx.fillRect(-hl, -hw, br.length, br.width);
+        ctx.fillStyle = '#4e5b73';
+        ctx.fillRect(-hl + 2, -hw + 2, br.length - 4, br.width - 4);
+        for (let px = -hl + 4; px < hl - 4; px += 8) {
+          ctx.fillStyle = '#65738f';
+          ctx.fillRect(px, -hw + 4, 6, br.width - 8);
+          ctx.fillStyle = '#2d3547';
+          ctx.fillRect(px + 6, -hw + 4, 2, br.width - 8);
+        }
+        // Stone bridge parapets
+        ctx.fillStyle = '#7e8eab';
+        ctx.fillRect(-hl + 1, -hw + 1, br.length - 2, 3);
+        ctx.fillRect(-hl + 1, hw - 4, br.length - 2, 3);
+        ctx.restore();
+      }
+    }
+  }
+
+  // 3. Heavy dungeon masonry perimeter walls & iron canal water-gates
+  const w = stage.wallThickness;
+  ctx.fillStyle = '#1b202e';
+  ctx.fillRect(0, 0, stage.width, w);
+  ctx.fillRect(0, stage.height - w, stage.width, w);
+  ctx.fillRect(0, 0, w, stage.height);
+  ctx.fillRect(stage.width - w, 0, w, stage.height);
+
+  ctx.fillStyle = '#3b4459';
+  ctx.fillRect(0, 0, stage.width, w - 8);
+  ctx.fillRect(0, stage.height - w + 4, stage.width, w - 4);
+  ctx.fillRect(0, 0, w - 4, stage.height);
+  ctx.fillRect(stage.width - w + 4, 0, w - 4, stage.height);
+
+  ctx.fillStyle = '#586480';
+  for (let x = 0; x < stage.width; x += 28) {
+    ctx.fillRect(x + 2, 5, 22, 7);
+    ctx.fillRect(x + 2, stage.height - w + 9, 22, 7);
+  }
+  for (let y = w; y < stage.height - w; y += 28) {
+    ctx.fillRect(5, y + 2, 18, 22);
+    ctx.fillRect(stage.width - w + 9, y + 2, 18, 22);
+  }
+
+  // Iron water-gate grates at the 4 canal entrances (N, S, W, E)
+  const drawGate = (gx: number, gy: number, gw: number, gh: number, verticalBars: boolean) => {
+    ctx.fillStyle = '#0e1726';
+    ctx.fillRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#6c7a96';
+    if (verticalBars) {
+      for (let x = gx + 3; x < gx + gw - 2; x += 6) ctx.fillRect(x, gy, 2, gh);
+    } else {
+      for (let y = gy + 3; y < gy + gh - 2; y += 6) ctx.fillRect(gx, y, gw, 2);
+    }
+    ctx.strokeStyle = '#9aa8c4';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(gx, gy, gw, gh);
+  };
+  drawGate(560 - 24, 6, 48, w - 6, true);
+  drawGate(560 - 24, stage.height - w, 48, w - 6, true);
+  drawGate(6, 360 - 24, w - 6, 48, false);
+  drawGate(stage.width - w, 360 - 24, w - 6, 48, false);
+
+  ctx.strokeStyle = '#121521';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w - 1, w - 1, stage.width - w * 2 + 2, stage.height - w * 2 + 2);
+
+  return canvas;
 }
 
 function bakeFountainFrame(frameIndex: number, theme: CourtyardThemeColors): HTMLCanvasElement {
@@ -564,6 +738,7 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
   if (existing) return existing;
 
   const isForest = stage.theme === 'creek_woods_day' || stage.theme === 'creek_woods_dusk';
+  const isAqueduct = stage.theme === 'aqueduct_ruins';
   const courtyardTheme =
     stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
   const forestTheme =
@@ -571,13 +746,16 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
 
   const baked: BakedStageMap = {
     stageId: stage.id,
-    floorCanvas: isForest
-      ? bakeForestFloor(stage, forestTheme)
-      : bakeCourtyardFloor(stage, courtyardTheme),
+    floorCanvas: isAqueduct
+      ? bakeAqueductFloor(stage)
+      : isForest
+        ? bakeForestFloor(stage, forestTheme)
+        : bakeCourtyardFloor(stage, courtyardTheme),
     pillarSprite: bakePillar(courtyardTheme),
     crateSprite: bakeCrate(),
     treeSprite: bakeForestTree(forestTheme),
     boulderSprite: bakeMossyBoulder(forestTheme),
+    brazierFrames: [bakeBrazierFrame(0), bakeBrazierFrame(1)],
     fountainFrames: [
       bakeFountainFrame(0, courtyardTheme),
       bakeFountainFrame(1, courtyardTheme),

@@ -38,6 +38,7 @@ export type EnemyType =
   | 'wood_golem'
   | 'mana_bird'
   | 'dash_wolf'
+  | 'crystal_mage'
   | 'elite_golem';
 
 export type PortraitMood = 'neutral' | 'angry' | 'flustered' | 'smile';
@@ -96,7 +97,7 @@ export interface QuickPerkOption {
 
 export interface ObstacleDef {
   id: string;
-  kind: 'fountain' | 'pillar' | 'crate' | 'tree' | 'boulder';
+  kind: 'fountain' | 'pillar' | 'crate' | 'tree' | 'boulder' | 'ruin_wall' | 'brazier';
   shape: 'circle' | 'rect';
   x: number;
   y: number;
@@ -140,12 +141,23 @@ export interface WaveSegmentDef {
   spawnEliteAtSec?: number;
 }
 
+export interface FloodCycleDef {
+  firstAtSec: number;
+  intervalSec: number;
+  durationSec: number;
+}
+
 export interface StageConfig {
   id: string;
   index: number;
   name: string;
   subtitle: string;
-  theme: 'courtyard_day' | 'courtyard_dusk' | 'creek_woods_day' | 'creek_woods_dusk';
+  theme:
+    | 'courtyard_day'
+    | 'courtyard_dusk'
+    | 'creek_woods_day'
+    | 'creek_woods_dusk'
+    | 'aqueduct_ruins';
   durationSec: number;
   width: number;
   height: number;
@@ -154,6 +166,7 @@ export interface StageConfig {
   obstacles: ObstacleDef[];
   waterZones: WaterZoneDef[];
   riverPaths?: RiverPathDef[];
+  floodCycle?: FloodCycleDef;
   waves: WaveSegmentDef[];
   introCutsceneId?: string;
   clearCutsceneId?: string;
@@ -287,6 +300,7 @@ export interface EnemyProjectileState {
   radius: number;
   damage: number;
   ttl: number;
+  variant: 'crimson' | 'crystal';
 }
 
 export interface PuddleState {
@@ -392,6 +406,8 @@ export interface RoomSnapshot {
   stageId: string;
   stageElapsed: number;
   stageDuration: number;
+  floodActive: boolean;
+  floodRemaining: number;
   storyEnabled: boolean;
   cutscene: CutsceneRuntimeState | null;
   players: PlayerState[];

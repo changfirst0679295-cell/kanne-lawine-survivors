@@ -56,6 +56,54 @@ const CREEK_WOODS_OBSTACLES: StageConfig['obstacles'] = [
   { id: 'boulder_s', kind: 'boulder', shape: 'circle', x: 635, y: 585, r: 15 },
 ];
 
+// Stage 4: Ancient Subterranean Aqueduct Ruins (1120x720) — 4 stone chambers, cross-shaped canals & magic braziers
+const AQUEDUCT_RIVERS: RiverPathDef[] = [
+  {
+    id: 'aqueduct_horizontal',
+    points: [
+      { x: 36, y: 360 },
+      { x: 1084, y: 360 },
+    ],
+    halfWidth: 21,
+    buffMargin: 34,
+    bridges: [
+      { x: 280, y: 360, angle: Math.PI / 2, length: 58, width: 32 },
+      { x: 840, y: 360, angle: Math.PI / 2, length: 58, width: 32 },
+    ],
+  },
+  {
+    id: 'aqueduct_vertical',
+    points: [
+      { x: 560, y: 36 },
+      { x: 560, y: 684 },
+    ],
+    halfWidth: 21,
+    buffMargin: 34,
+    bridges: [
+      { x: 560, y: 175, angle: 0, length: 58, width: 32 },
+      { x: 560, y: 545, angle: 0, length: 58, width: 32 },
+    ],
+  },
+];
+
+const AQUEDUCT_OBSTACLES: StageConfig['obstacles'] = [
+  // Horizontal chamber partition walls (leaving wide outer gates & central aqueduct entrances)
+  { id: 'wall_nw_h', kind: 'ruin_wall', shape: 'rect', x: 280, y: 232, w: 176, h: 28 },
+  { id: 'wall_ne_h', kind: 'ruin_wall', shape: 'rect', x: 840, y: 232, w: 176, h: 28 },
+  { id: 'wall_sw_h', kind: 'ruin_wall', shape: 'rect', x: 280, y: 488, w: 176, h: 28 },
+  { id: 'wall_se_h', kind: 'ruin_wall', shape: 'rect', x: 840, y: 488, w: 176, h: 28 },
+  // Vertical chamber partition walls framing the north & south corridors
+  { id: 'wall_n_l', kind: 'ruin_wall', shape: 'rect', x: 432, y: 152, w: 28, h: 96 },
+  { id: 'wall_n_r', kind: 'ruin_wall', shape: 'rect', x: 688, y: 152, w: 28, h: 96 },
+  { id: 'wall_s_l', kind: 'ruin_wall', shape: 'rect', x: 432, y: 568, w: 28, h: 96 },
+  { id: 'wall_s_r', kind: 'ruin_wall', shape: 'rect', x: 688, y: 568, w: 28, h: 96 },
+  // Four glowing ancient magic braziers marking the central aqueduct crossroads
+  { id: 'brazier_nw', kind: 'brazier', shape: 'circle', x: 484, y: 294, r: 13 },
+  { id: 'brazier_ne', kind: 'brazier', shape: 'circle', x: 636, y: 294, r: 13 },
+  { id: 'brazier_sw', kind: 'brazier', shape: 'circle', x: 484, y: 426, r: 13 },
+  { id: 'brazier_se', kind: 'brazier', shape: 'circle', x: 636, y: 426, r: 13 },
+];
+
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -219,8 +267,70 @@ export const STAGES: Record<string, StageConfig> = {
         spawnEliteAtSec: 63,
       },
     ],
-    clearCutsceneId: 'clear_woods_final',
+    clearCutsceneId: 'clear_woods_to_grad',
+    nextStageId: 'stage_4_aqueduct',
+  },
+
+  stage_4_aqueduct: {
+    id: 'stage_4_aqueduct',
+    index: 4,
+    name: '畢業考核・古老地下水道',
+    subtitle: '第 4 關（石室遺跡）— 十字水渠、結晶法師與水閘漲潮',
+    theme: 'aqueduct_ruins',
+    durationSec: 120,
+    width: 1120,
+    height: 720,
+    wallThickness: 36,
+    spawns: [
+      { x: 520, y: 360 },
+      { x: 600, y: 360 },
+    ],
+    obstacles: AQUEDUCT_OBSTACLES,
+    waterZones: [],
+    riverPaths: AQUEDUCT_RIVERS,
+    floodCycle: {
+      firstAtSec: 22,
+      intervalSec: 34,
+      durationSec: 10,
+    },
+    waves: [
+      {
+        startSec: 0,
+        endSec: 38,
+        spawnInterval: 0.78,
+        maxEnemies: 50,
+        weights: { wood_golem: 4, dash_wolf: 4, crystal_mage: 4 },
+        bannerTitle: '畢業考核 WAVE 1 — 遺跡結晶法師現身！',
+        bannerSubtitle: '利用石牆轉角擋下紫晶魔彈，善用門道集中收割',
+      },
+      {
+        startSec: 38,
+        endSec: 82,
+        spawnInterval: 0.56,
+        maxEnemies: 68,
+        weights: { wood_golem: 4, mana_bird: 4, dash_wolf: 5, crystal_mage: 5 },
+        bannerTitle: 'WAVE 2 — 四室包夾與水閘漲潮',
+        bannerSubtitle: '趁水閘漲潮 10 秒全圖滿水反攻魔物潮！',
+        spawnEliteAtSec: 46,
+      },
+      {
+        startSec: 82,
+        endSec: 120,
+        spawnInterval: 0.44,
+        maxEnemies: 84,
+        weights: { wood_golem: 4, mana_bird: 5, dash_wolf: 6, crystal_mage: 6 },
+        bannerTitle: 'FINAL WAVE — 畢業考核最終試煉！',
+        bannerSubtitle: '撐過最後 38 秒即可通過魔法學校畢業考核！',
+        spawnEliteAtSec: 88,
+      },
+    ],
+    introCutsceneId: 'intro_aqueduct',
+    clearCutsceneId: 'clear_aqueduct',
     nextStageId: null,
+    tutorialHints: [
+      { startSec: 0, endSec: 18, text: '【新地圖】四室石牆可擋住結晶法師的紫晶魔彈，門道最適合貫穿與水窪封路！' },
+      { startSec: 18, endSec: 36, text: '【新機關】古老水閘每隔一段時間會漲潮 10 秒：全遺跡滿水，水×冰威力全面解放！' },
+    ],
   },
 };
 
