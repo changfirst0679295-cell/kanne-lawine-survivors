@@ -9,6 +9,7 @@
     "preview": "vite preview --port 5179 --host 127.0.0.1",
     "typecheck": "tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "tsx --test shared/__tests__/engine.test.ts client/__tests__/i18n.test.ts server/__tests__/coop.test.ts",
+    "verify:ci": "npm test && npm run build && touch dist/.nojekyll && node scripts/verify-ci.mjs",
     "server:dev": "tsx server/index.ts"
   },
   "dependencies": {

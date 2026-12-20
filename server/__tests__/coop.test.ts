@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WebSocket } from 'ws';
 import type { RoomSnapshot } from '../../shared/types.js';
+import { loadServerConfig } from '../config.js';
 import { createCoopServer } from '../index.js';
 
 interface ServerMsg {
@@ -49,6 +50,16 @@ function waitForSnapshot(
     ws.on('message', onMsg);
   });
 }
+
+test('production mode refuses to start without explicit COOP_PASSCODES', () => {
+  assert.throws(
+    () => loadServerConfig({ NODE_ENV: 'production' }),
+    /COOP_PASSCODES must be set explicitly/,
+  );
+  const prodOk = loadServerConfig({ NODE_ENV: 'production', COOP_PASSCODES: 'REAL-SECRET-CODE' });
+  assert.equal(prodOk.authPasscodes.has('REAL-SECRET-CODE'), true);
+  assert.equal(prodOk.authPasscodes.has('FRIEREN-2P-DEV'), false);
+});
 
 test('coop server enforces passcode auth, rate limiting, origin allowlist, and pre-upgrade WS token check', async () => {
   const coop = createCoopServer({

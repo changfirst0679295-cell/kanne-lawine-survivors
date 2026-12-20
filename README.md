@@ -25,10 +25,10 @@ npm run build       # 型別檢查並打包靜態前端 (dist/)
 
 ## 部署：GitHub Pages（靜態前端・免費）
 
-專案已內建 [deploy-pages.yml](.github/workflows/deploy-pages.yml) 與相對路徑設定（`vite.config.ts` `base: './'`）：
-1. 建立 GitHub Repository 並推送 `main` 分支。
+專案採三分支策略（`main` 穩定基準、`dev` 日常開發、`release` 正式上線），並內建 [deploy-pages.yml](.github/workflows/deploy-pages.yml) 與相對路徑設定（`vite.config.ts` `base: './'`）：
+1. 建立 GitHub Repository，設定本專案獨立 SSH Deploy Key，並將 `release` 分支推送上線。
 2. 到 GitHub Repo 的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。
-3. 推送後會自動執行 `npm test`、`npm run build` 並發布到 `https://<你的帳號>.github.io/<repo名>/`。
+3. 推送 `release` 後會自動執行 `npm test`、`npm run build`、`node scripts/verify-ci.mjs` 並發布到 `https://<你的帳號>.github.io/<repo名>/`。
 4. **安全建議**：不需把後端網址寫死在公開頁面（留空 `VITE_COOP_WS_URL` 即可）；揪朋友雙人時，於雙人房間按「複製邀請連結」（帶 `?coop=<你的後端網址>&room=<房號>`）私下傳給朋友即可自動帶入。
 
 ## 部署：GCP Cloud Run（雙人後端・安全省錢）

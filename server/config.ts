@@ -20,13 +20,20 @@ export interface ServerConfig {
 }
 
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const rawCodes = env.COOP_PASSCODES ?? 'FRIEREN-2P-DEV';
+  const isProd = env.NODE_ENV === 'production';
+  const rawCodes = env.COOP_PASSCODES ?? (isProd ? '' : 'FRIEREN-2P-DEV');
   const authPasscodes = new Set(
     rawCodes
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
   );
+
+  if (isProd && authPasscodes.size === 0) {
+    throw new Error(
+      'COOP_PASSCODES must be set explicitly when NODE_ENV=production (refusing to use dev default).',
+    );
+  }
 
   const rawOrigins = (env.ALLOWED_ORIGINS ?? '')
     .split(',')
