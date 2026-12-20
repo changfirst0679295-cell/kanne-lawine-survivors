@@ -49,3 +49,10 @@ gcloud run deploy kanne-lawine-coop \
 ```
 
 > 建議同時在 GCP Billing → **預算與快訊（Budgets & alerts）** 設定每月提醒；長期不約戰時，也可在 Cloud Run 暫切為 *Require authentication* 直接在邊緣封鎖所有外部請求。
+
+## 著作權與同人免責聲明（License & Disclaimer）
+
+- **原創程式碼著作權**：`Copyright (c) 2026 changfirst0679295-cell. All Rights Reserved.` 本專案原創程式碼（模擬核心、前端渲染、雙語介面與雙人後端）保留所有權利，僅供個人非營利瀏覽與遊玩；未經作者書面同意不得重製、改作、再散布或作任何商業用途。詳見 [LICENSE](LICENSE)。
+- **免責聲明**：本軟體依「現況（AS IS）」提供，不附帶任何明示或默示保證。
+- **非營利同人二創聲明**：本作品為受《葬送的芙莉蓮》啟發之非營利個人練習與同人創作，與原作者、出版社及動畫製作委員會無關；原作角色名稱、設定與參考頭像之版權皆歸原著作權人所有，未包含於作者主張之著作權範圍內。
+
