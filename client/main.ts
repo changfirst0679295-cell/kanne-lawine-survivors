@@ -1,9 +1,11 @@
 import './styles.css';
+import type { GameTransport } from '@shared/transport.js';
 import type { RoomSnapshot } from '@shared/types.js';
 import { AudioBus } from './audio/AudioBus.js';
-import { applyDocumentLocale, getLocale, setLocale, toggleLocale } from './i18n.js';
+import { applyDocumentLocale, getLocale, getUiStrings, setLocale, toggleLocale } from './i18n.js';
 import { GameCanvas } from './render/GameCanvas.js';
 import { LocalTransport } from './transport/LocalTransport.js';
+import { WsTransport, type WsConnectOptions } from './transport/WsTransport.js';
 import { UIController } from './ui/UIController.js';
 
 function loadStoryPreference(): boolean {
@@ -15,46 +17,185 @@ function loadStoryPreference(): boolean {
   }
 }
 
+function resolveInitialCoopSettings(): {
+  serverUrl: string;
+  roomCode: string;
+  openModal: boolean;
+} {
+  const params = new URLSearchParams(window.location.search);
+  const queryCoop = params.get('coop')?.trim() ?? '';
+  const queryRoom = (params.get('room')?.trim() ?? '').toUpperCase();
+
+  let savedUrl = '';
+  try {
+    if (queryCoop) {
+      localStorage.setItem('kl_coop_url', queryCoop);
+      savedUrl = queryCoop;
+    } else {
+      savedUrl = localStorage.getItem('kl_coop_url') ?? '';
+    }
+  } catch {
+    savedUrl = queryCoop;
+  }
+
+  const envUrl = (import.meta.env.VITE_COOP_WS_URL as string | undefined)?.trim() ?? '';
+  const isLocalHost =
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  const fallbackLocal = isLocalHost ? 'http://127.0.0.1:5189' : '';
+
+  return {
+    serverUrl: queryCoop || savedUrl || envUrl || fallbackLocal,
+    roomCode: queryRoom,
+    openModal: Boolean(queryRoom),
+  };
+}
+
+function isTypingInInput(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
 async function bootstrap(): Promise<void> {
   applyDocumentLocale();
   const canvasEl = document.getElementById('game-canvas') as HTMLCanvasElement;
   const uiRoot = document.getElementById('ui-root') as HTMLElement;
 
-  const transport = new LocalTransport(loadStoryPreference());
+  const initialCoop = resolveInitialCoopSettings();
   const audio = new AudioBus();
   const renderer = new GameCanvas(canvasEl);
-  const ui = new UIController(uiRoot, transport.localPlayerId, (cmd) => transport.send(cmd));
 
+  let activeTransport: GameTransport = new LocalTransport(loadStoryPreference());
+  let unsubSnapshot: (() => void) | null = null;
+  let unsubDisconnect: (() => void) | null = null;
   let latestSnapshot: RoomSnapshot | null = null;
 
-  transport.onSnapshot((snap) => {
+  const pressedKeys = new Set<string>();
+  let lastSentDx = 0;
+  let lastSentDy = 0;
+
+  const resetMovementState = () => {
+    pressedKeys.clear();
+    lastSentDx = 0;
+    lastSentDy = 0;
+  };
+
+  let ui!: UIController;
+
+  const attachTransport = (
+    nextTransport: GameTransport,
+    serverUrl?: string,
+    notice: string | null = null,
+  ) => {
+    unsubSnapshot?.();
+    unsubDisconnect?.();
+    activeTransport.disconnect();
+
+    activeTransport = nextTransport;
+    resetMovementState();
+
+    ui.setSessionContext({
+      localPlayerId: nextTransport.localPlayerId,
+      roomCode: nextTransport.roomCode ?? null,
+      serverUrl,
+      notice,
+    });
+
+    unsubSnapshot = nextTransport.onSnapshot((snap) => {
+      latestSnapshot = snap;
+      renderer.ingestSnapshot(snap);
+      audio.handleEvents(snap.events);
+      ui.update(snap);
+    });
+
+    if (nextTransport.onDisconnect) {
+      unsubDisconnect = nextTransport.onDisconnect(() => {
+        void switchToSolo(getUiStrings().coopDisconnectedNotice);
+      });
+    } else {
+      unsubDisconnect = null;
+    }
+
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__KL_DEV__ = {
+        get transport() {
+          return activeTransport;
+        },
+        getLocale,
+        setLocale,
+        toggleLocale,
+        fastForwardTicks: (ticks: number) => {
+          if (activeTransport instanceof LocalTransport) {
+            for (let i = 0; i < ticks; i++) {
+              activeTransport.debugStepOnce();
+            }
+          }
+        },
+      };
+    }
+  };
+
+  const switchToSolo = async (notice: string | null = null): Promise<void> => {
+    const local = new LocalTransport(loadStoryPreference());
+    attachTransport(local, undefined, notice);
+    await local.connect();
+  };
+
+  const connectCoop = async (options: WsConnectOptions): Promise<void> => {
+    const ws = new WsTransport(options);
+    await ws.connect();
+    attachTransport(ws, options.serverUrl, null);
+    const firstSnap = ws.getLatestSnapshot();
+    if (firstSnap) {
+      latestSnapshot = firstSnap;
+      renderer.ingestSnapshot(firstSnap);
+      ui.update(firstSnap);
+    }
+  };
+
+  ui = new UIController(
+    uiRoot,
+    activeTransport.localPlayerId,
+    (cmd) => activeTransport.send(cmd),
+    {
+      connectCoop,
+      leaveCoop: () => {
+        void switchToSolo(null);
+      },
+      defaultServerUrl: initialCoop.serverUrl,
+      initialRoomCode: initialCoop.roomCode,
+      openCoopOnBoot: initialCoop.openModal,
+    },
+  );
+
+  // Connect initial offline solo transport
+  unsubSnapshot = activeTransport.onSnapshot((snap) => {
     latestSnapshot = snap;
     renderer.ingestSnapshot(snap);
     audio.handleEvents(snap.events);
     ui.update(snap);
   });
-
-  await transport.connect();
+  await activeTransport.connect();
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__KL_DEV__ = {
-      transport,
+      get transport() {
+        return activeTransport;
+      },
       getLocale,
       setLocale,
       toggleLocale,
       fastForwardTicks: (ticks: number) => {
-        for (let i = 0; i < ticks; i++) {
-          transport.debugStepOnce();
+        if (activeTransport instanceof LocalTransport) {
+          for (let i = 0; i < ticks; i++) {
+            activeTransport.debugStepOnce();
+          }
         }
       },
     };
   }
 
   // Keyboard input controller (WASD / Arrow movement + 1/2/3 non-pausing perks + Cutscene Space/Esc)
-  const pressedKeys = new Set<string>();
-  let lastSentDx = 0;
-  let lastSentDy = 0;
-
   const syncMovementInput = () => {
     let dx = 0;
     let dy = 0;
@@ -66,37 +207,39 @@ async function bootstrap(): Promise<void> {
     if (dx !== lastSentDx || dy !== lastSentDy) {
       lastSentDx = dx;
       lastSentDy = dy;
-      transport.send({ type: 'input', dx, dy });
+      activeTransport.send({ type: 'input', dx, dy });
     }
   };
 
   window.addEventListener('keydown', (e) => {
+    if (isTypingInInput(e.target)) return;
+
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
 
     if (latestSnapshot?.phase === 'PLAYING') {
       if (e.code === 'Digit1' || e.code === 'Numpad1') {
-        transport.send({ type: 'pick_quick_perk', index: 0 });
+        activeTransport.send({ type: 'pick_quick_perk', index: 0 });
         return;
       }
       if (e.code === 'Digit2' || e.code === 'Numpad2') {
-        transport.send({ type: 'pick_quick_perk', index: 1 });
+        activeTransport.send({ type: 'pick_quick_perk', index: 1 });
         return;
       }
       if (e.code === 'Digit3' || e.code === 'Numpad3') {
-        transport.send({ type: 'pick_quick_perk', index: 2 });
+        activeTransport.send({ type: 'pick_quick_perk', index: 2 });
         return;
       }
     }
 
     if (latestSnapshot?.phase === 'CUTSCENE') {
       if (e.code === 'Space' || e.code === 'Enter') {
-        transport.send({ type: 'cutscene_advance' });
+        activeTransport.send({ type: 'cutscene_advance' });
         return;
       }
       if (e.code === 'Escape') {
-        transport.send({ type: 'cutscene_skip' });
+        activeTransport.send({ type: 'cutscene_skip' });
         return;
       }
     }
@@ -106,6 +249,7 @@ async function bootstrap(): Promise<void> {
   });
 
   window.addEventListener('keyup', (e) => {
+    if (isTypingInInput(e.target)) return;
     pressedKeys.delete(e.code);
     syncMovementInput();
   });
@@ -120,7 +264,7 @@ async function bootstrap(): Promise<void> {
   const renderLoop = (nowMs: number) => {
     const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
-    renderer.render(latestSnapshot, transport.localPlayerId, dtSec);
+    renderer.render(latestSnapshot, activeTransport.localPlayerId, dtSec);
     requestAnimationFrame(renderLoop);
   };
   requestAnimationFrame(renderLoop);

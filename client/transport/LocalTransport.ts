@@ -9,6 +9,7 @@ import { SIM_DT, type ClientCommand, type RoomSnapshot } from '@shared/types.js'
 export class LocalTransport implements GameTransport {
   public readonly mode = 'solo' as const;
   public readonly localPlayerId = 'local_p1';
+  public readonly roomCode = null;
 
   private engine: GameEngine;
   private listeners = new Set<SnapshotListener>();

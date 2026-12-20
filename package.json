@@ -8,12 +8,15 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --port 5179 --host 127.0.0.1",
     "typecheck": "tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "test": "tsx --test shared/__tests__/engine.test.ts client/__tests__/i18n.test.ts",
+    "test": "tsx --test shared/__tests__/engine.test.ts client/__tests__/i18n.test.ts server/__tests__/coop.test.ts",
     "server:dev": "tsx server/index.ts"
   },
-  "dependencies": {},
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.6"

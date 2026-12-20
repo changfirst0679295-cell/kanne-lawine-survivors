@@ -27,12 +27,41 @@ import {
   renderLangToggleButton,
   toggleLocale,
 } from '../i18n.js';
+import { CoopConnectError, type WsConnectOptions } from '../transport/WsTransport.js';
+
+export interface CoopUiActions {
+  connectCoop: (options: WsConnectOptions) => Promise<void>;
+  leaveCoop: () => void;
+  defaultServerUrl: string;
+  initialRoomCode?: string;
+  openCoopOnBoot?: boolean;
+}
+
+export interface SessionContext {
+  localPlayerId: string;
+  roomCode: string | null;
+  serverUrl?: string;
+  notice?: string | null;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export class UIController {
   private readonly root: HTMLElement;
   private readonly sendCmd: (cmd: ClientCommand) => void;
-  private readonly localPlayerId: string;
+  private readonly coopActions: CoopUiActions;
   private readonly atlas = getSpriteAtlas();
+
+  private localPlayerId: string;
+  private roomCode: string | null = null;
+  private activeServerUrl: string;
+  private lobbyNotice: string | null = null;
 
   private overlayEl: HTMLElement;
   private hudEl: HTMLElement;
@@ -50,6 +79,13 @@ export class UIController {
   private hudCharName!: HTMLElement;
   private hudWaterBadge!: HTMLElement;
   private hudRushBadge!: HTMLElement;
+  private hudPartnerCard!: HTMLElement;
+  private hudPartnerPortrait!: HTMLImageElement;
+  private hudPartnerName!: HTMLElement;
+  private hudPartnerLv!: HTMLElement;
+  private hudPartnerHpFill!: HTMLElement;
+  private hudPartnerHpText!: HTMLElement;
+  private hudPartnerState!: HTMLElement;
   private hudStageBox!: HTMLElement;
   private hudStageName!: HTMLElement;
   private hudTimerCaption!: HTMLElement;
@@ -80,17 +116,43 @@ export class UIController {
   private lastHudSkillsKey = '';
   private lastQuickPerkKey = '';
   private lastHudCharId = '';
+  private lastPartnerCharId = '';
   private showCoopModal = false;
+  private coopBusy = false;
+  private coopError: { code: string; retryAfterSec?: number } | null = null;
+  private coopFormState: {
+    serverUrl: string;
+    playerName: string;
+    passcode: string;
+    roomCode: string;
+  };
   private hintsMode: 'auto' | 'on' | 'off' = 'auto';
 
   constructor(
     root: HTMLElement,
     localPlayerId: string,
     sendCmd: (cmd: ClientCommand) => void,
+    coopActions: CoopUiActions,
   ) {
     this.root = root;
     this.localPlayerId = localPlayerId;
     this.sendCmd = sendCmd;
+    this.coopActions = coopActions;
+    this.activeServerUrl = coopActions.defaultServerUrl;
+
+    let savedName = '';
+    try {
+      savedName = localStorage.getItem('kl_player_name') ?? '';
+    } catch {
+      savedName = '';
+    }
+
+    this.coopFormState = {
+      serverUrl: coopActions.defaultServerUrl,
+      playerName: savedName,
+      passcode: '',
+      roomCode: (coopActions.initialRoomCode ?? '').toUpperCase(),
+    };
 
     this.root.innerHTML = `
       <div class="hud-layer hidden" id="hud-layer"></div>
@@ -110,6 +172,7 @@ export class UIController {
       this.lastHudSkillsKey = '';
       this.lastQuickPerkKey = '';
       this.lastHudCharId = '';
+      this.lastPartnerCharId = '';
       if (this.showCoopModal) {
         this.renderCoopModal();
       }
@@ -117,32 +180,74 @@ export class UIController {
         this.update(this.lastSnapshot);
       }
     });
+
+    if (coopActions.openCoopOnBoot) {
+      this.showCoopModal = true;
+      this.renderCoopModal();
+    }
+  }
+
+  public setSessionContext(ctx: SessionContext): void {
+    this.localPlayerId = ctx.localPlayerId;
+    this.roomCode = ctx.roomCode;
+    if (ctx.serverUrl !== undefined) {
+      this.activeServerUrl = ctx.serverUrl;
+      this.coopFormState.serverUrl = ctx.serverUrl;
+    }
+    if (ctx.notice !== undefined) {
+      this.lobbyNotice = ctx.notice;
+    }
+    this.lastOverlayKey = '';
+    this.lastHudSkillsKey = '';
+    this.lastQuickPerkKey = '';
+    this.lastHudCharId = '';
+    this.lastPartnerCharId = '';
+    if (this.lastSnapshot) {
+      this.update(this.lastSnapshot);
+    }
   }
 
   private mountHudSkeleton(): void {
     const ui = getUiStrings();
     this.hudEl.innerHTML = `
       <div class="hud-top">
-        <div class="hud-player-card pixel-box">
-          <img class="hud-portrait anime-portrait" id="hud-portrait" alt="portrait" />
-          <div class="hud-player-meta">
-            <div class="hud-name-row">
-              <span class="hud-char-name" id="hud-char-name"></span>
-              <span class="hud-lv" id="hud-lv">LV 1</span>
-              <span class="hud-water-pill hidden" id="hud-water-badge"></span>
-              <span class="hud-rush-pill hidden" id="hud-rush-badge">${ui.hudRushBadge}</span>
+        <div class="hud-left-col">
+          <div class="hud-player-card pixel-box">
+            <img class="hud-portrait anime-portrait" id="hud-portrait" alt="portrait" />
+            <div class="hud-player-meta">
+              <div class="hud-name-row">
+                <span class="hud-char-name" id="hud-char-name"></span>
+                <span class="hud-lv" id="hud-lv">LV 1</span>
+                <span class="hud-water-pill hidden" id="hud-water-badge"></span>
+                <span class="hud-rush-pill hidden" id="hud-rush-badge">${ui.hudRushBadge}</span>
+              </div>
+              <div class="bar-track hp-track">
+                <div class="bar-fill hp-fill" id="hud-hp-fill"></div>
+                <span class="bar-label" id="hud-hp-text">100 / 100</span>
+              </div>
+              <div class="bar-track xp-track">
+                <div class="bar-fill xp-fill" id="hud-xp-fill"></div>
+              </div>
+              <div class="hud-points-row">
+                <span class="pt-badge sp">SP <strong id="hud-sp">0</strong></span>
+                <span class="pt-badge ap">AP <strong id="hud-ap">0</strong></span>
+                <span class="pt-badge kills"><span id="hud-kills-label">${ui.hudKillsLabel}</span> <strong id="hud-kills">0</strong></span>
+              </div>
             </div>
-            <div class="bar-track hp-track">
-              <div class="bar-fill hp-fill" id="hud-hp-fill"></div>
-              <span class="bar-label" id="hud-hp-text">100 / 100</span>
-            </div>
-            <div class="bar-track xp-track">
-              <div class="bar-fill xp-fill" id="hud-xp-fill"></div>
-            </div>
-            <div class="hud-points-row">
-              <span class="pt-badge sp">SP <strong id="hud-sp">0</strong></span>
-              <span class="pt-badge ap">AP <strong id="hud-ap">0</strong></span>
-              <span class="pt-badge kills"><span id="hud-kills-label">${ui.hudKillsLabel}</span> <strong id="hud-kills">0</strong></span>
+          </div>
+
+          <div class="hud-partner-card pixel-box hidden" id="hud-partner-card">
+            <img class="hud-partner-portrait anime-portrait" id="hud-partner-portrait" alt="partner" />
+            <div class="hud-partner-meta">
+              <div class="hud-partner-row">
+                <span class="hud-partner-name" id="hud-partner-name"></span>
+                <span class="hud-lv" id="hud-partner-lv">LV 1</span>
+                <span class="hud-partner-state hidden" id="hud-partner-state"></span>
+              </div>
+              <div class="bar-track partner-hp-track">
+                <div class="bar-fill hp-fill" id="hud-partner-hp-fill"></div>
+                <span class="bar-label" id="hud-partner-hp-text">100 / 100</span>
+              </div>
             </div>
           </div>
         </div>
@@ -206,6 +311,13 @@ export class UIController {
     this.hudApText = this.hudEl.querySelector('#hud-ap')!;
     this.hudKillsLabel = this.hudEl.querySelector('#hud-kills-label')!;
     this.hudKills = this.hudEl.querySelector('#hud-kills')!;
+    this.hudPartnerCard = this.hudEl.querySelector('#hud-partner-card')!;
+    this.hudPartnerPortrait = this.hudEl.querySelector('#hud-partner-portrait')!;
+    this.hudPartnerName = this.hudEl.querySelector('#hud-partner-name')!;
+    this.hudPartnerLv = this.hudEl.querySelector('#hud-partner-lv')!;
+    this.hudPartnerHpFill = this.hudEl.querySelector('#hud-partner-hp-fill')!;
+    this.hudPartnerHpText = this.hudEl.querySelector('#hud-partner-hp-text')!;
+    this.hudPartnerState = this.hudEl.querySelector('#hud-partner-state')!;
     this.hudStageBox = this.hudEl.querySelector('#hud-stage-box')!;
     this.hudStageName = this.hudEl.querySelector('#hud-stage-name')!;
     this.hudTimerCaption = this.hudEl.querySelector('#hud-timer-caption')!;
@@ -282,21 +394,26 @@ export class UIController {
   }
 
   private computeOverlayKey(snap: RoomSnapshot, p: PlayerState): string {
+    const rosterKey = snap.players
+      .map((pl) => `${pl.id}:${pl.name}:${pl.characterId}:${pl.ready ? 1 : 0}:${pl.level}:${pl.kills}`)
+      .join(';');
     return [
       getLocale(),
+      snap.mode,
+      this.roomCode ?? '',
+      this.lobbyNotice ?? '',
       snap.phase,
       snap.stageId,
       snap.storyEnabled,
-      snap.cutscene ? `${snap.cutscene.scriptId}:${snap.cutscene.nodeId}:${snap.cutscene.votesAdvance.length}` : '',
-      p.characterId,
+      snap.cutscene
+        ? `${snap.cutscene.scriptId}:${snap.cutscene.nodeId}:${snap.cutscene.votesAdvance.length}:${snap.cutscene.votesSkip.length}`
+        : '',
+      rosterKey,
       p.sp,
       p.ap,
       p.hp,
       p.maxHp,
-      p.level,
-      p.kills,
       p.damageDealt,
-      p.ready,
       p.skills.map((s) => `${s.id}:${s.level}`).join(','),
       Object.values(p.stats).join(','),
     ].join('|');
@@ -338,6 +455,36 @@ export class UIController {
       this.hudWaterBadge.classList.remove('carrying');
     }
     this.hudRushBadge.classList.toggle('hidden', player.rushTimer <= 0);
+
+    // Compact Partner HUD card in 2P co-op
+    const partner = snap.players.find((p) => p.id !== player.id) ?? null;
+    if (partner) {
+      const pCharTxt = getCharacterText(partner.characterId, locale);
+      this.hudPartnerCard.classList.remove('hidden');
+      this.hudPartnerCard.classList.toggle('downed', partner.downed);
+      const partnerKey = `${partner.characterId}:${partner.name}:${locale}`;
+      if (this.lastPartnerCharId !== partnerKey) {
+        this.lastPartnerCharId = partnerKey;
+        this.hudPartnerPortrait.src = this.atlas.characters[partner.characterId].portraitUrls.neutral;
+        this.hudPartnerName.textContent = `${partner.name} (${pCharTxt.name})`;
+      }
+      this.hudPartnerLv.textContent = `LV ${partner.level}`;
+      const pHpPct = Math.max(0, Math.min(100, (partner.hp / partner.maxHp) * 100));
+      this.hudPartnerHpFill.style.width = `${pHpPct.toFixed(1)}%`;
+      this.hudPartnerHpText.textContent = `${Math.ceil(partner.hp)} / ${partner.maxHp}`;
+      if (partner.downed) {
+        this.hudPartnerState.classList.remove('hidden');
+        this.hudPartnerState.classList.toggle('reviving', partner.reviveProgress > 0);
+        this.hudPartnerState.textContent =
+          partner.reviveProgress > 0
+            ? ui.coopHudReviving(Math.round(partner.reviveProgress * 100))
+            : ui.coopHudDowned;
+      } else {
+        this.hudPartnerState.classList.add('hidden');
+      }
+    } else {
+      this.hudPartnerCard.classList.add('hidden');
+    }
 
     const stage = STAGES[snap.stageId];
     this.hudStageName.textContent = getStageName(snap.stageId, locale);
@@ -414,7 +561,6 @@ export class UIController {
     } else {
       this.hudStageBox.classList.remove('hidden');
       this.hudBossWrap.classList.add('hidden');
-      // Elite HP bar for normal stages
       const elite = snap.enemies.find((e) => e.isElite && !e.isBoss && e.hp > 0);
       if (elite) {
         this.hudEliteWrap.classList.remove('hidden');
@@ -425,7 +571,6 @@ export class UIController {
       }
     }
 
-    // Bottom translucent ticker banner (never blocks center view; yields to quick perks!)
     const hasQuickPerks = Boolean(player.pendingQuickPerks);
     if (snap.activeBanner && !hasQuickPerks) {
       const locBanner = localizeBanner(
@@ -441,7 +586,6 @@ export class UIController {
       this.hudBanner.classList.add('hidden');
     }
 
-    // Hint bar: auto shows ONLY on Stage 1 tutorial (Stages 2-8 stay clean unless player clicks toggle!)
     const stageIdx = stage?.index ?? 1;
     const hintsActive =
       this.hintsMode === 'on' || (this.hintsMode === 'auto' && stageIdx === 1);
@@ -453,7 +597,6 @@ export class UIController {
       this.hudHint.classList.add('hidden');
     }
 
-    // Equipped skills strip (renders only learned skills so top-right HUD stays ultra-clean!)
     const skillsKey = `${locale}|` + player.skills.map((s) => `${s.id}:${s.level}`).join(',');
     if (skillsKey !== this.lastHudSkillsKey) {
       this.lastHudSkillsKey = skillsKey;
@@ -471,7 +614,6 @@ export class UIController {
         .join('');
     }
 
-    // Non-pausing 1 / 2 / 3 quick tactical perks on level up!
     const perkKey = player.pendingQuickPerks
       ? `${locale}|` + player.pendingQuickPerks.map((q) => q.id).join(',')
       : '';
@@ -535,14 +677,33 @@ export class UIController {
   private renderLobby(snap: RoomSnapshot, player: PlayerState): void {
     const locale = getLocale();
     const ui = getUiStrings(locale);
+    const isCoop = snap.mode === 'coop';
+    const readyCount = snap.players.filter((p) => p.ready).length;
 
     const cardsHtml = CHARACTER_LIST.map((ch) => {
-      const selected = player.characterId === ch.id;
+      const holder = isCoop
+        ? snap.players.find((p) => p.characterId === ch.id) ?? null
+        : player.characterId === ch.id
+          ? player
+          : null;
+      const isMine = holder?.id === player.id;
+      const selected = isCoop ? Boolean(holder) : isMine;
       const charTxt = getCharacterText(ch.id, locale);
       const startSkillTxt = getSkillText(ch.startingSkill, locale);
       const spriteSet = this.atlas.characters[ch.id];
+
+      const holderBadgeHtml = isCoop
+        ? holder
+          ? `<div class="coop-holder-row">
+               <span class="coop-holder-pill ${isMine ? 'mine' : 'partner'}">${isMine ? ui.coopYouTag : ui.coopPartnerTag} · ${escapeHtml(holder.name)}</span>
+               ${holder.ready ? `<span class="coop-ready-pill">READY ✓</span>` : ''}
+             </div>`
+          : `<div class="coop-holder-row"><span class="coop-holder-pill open">${ui.coopSlotOpen}</span></div>`
+        : '';
+
       return `
-        <button class="char-card pixel-box ${selected ? 'selected' : ''} elem-${ch.element}" data-select-char="${ch.id}" type="button">
+        <button class="char-card pixel-box ${selected ? 'selected' : ''} ${isMine && isCoop ? 'coop-mine' : ''} elem-${ch.element}" data-select-char="${ch.id}" type="button">
+          ${holderBadgeHtml}
           <div class="char-card-top">
             <img class="char-portrait anime-portrait" src="${spriteSet.portraitUrls.smile}" alt="${charTxt.name}" />
             <div class="char-heading">
@@ -572,6 +733,48 @@ export class UIController {
       `;
     }).join('');
 
+    const coopRoomBannerHtml = isCoop
+      ? `
+        <div class="coop-room-bar pixel-box">
+          <div class="coop-room-info">
+            <span class="coop-room-badge">${ui.coopRoomBannerTitle}</span>
+            <span class="coop-room-code-wrap">${ui.coopRoomCodePrefix} <strong id="coop-room-code-display">${escapeHtml(this.roomCode ?? '------')}</strong></span>
+            <span class="coop-swap-hint">${ui.coopSwapHint}</span>
+          </div>
+          <div class="coop-room-actions">
+            <button class="pixel-btn tiny-btn" id="coop-copy-code-btn" type="button">${ui.coopCopyCodeBtn}</button>
+            <button class="pixel-btn tiny-btn" id="coop-copy-invite-btn" type="button">${ui.coopCopyInviteBtn}</button>
+            <button class="pixel-btn tiny-btn secondary-btn" id="coop-leave-room-btn" type="button">${ui.coopLeaveRoomBtn}</button>
+          </div>
+        </div>
+      `
+      : '';
+
+    const noticeHtml =
+      !isCoop && this.lobbyNotice
+        ? `<div class="lobby-notice pixel-box"><span>${escapeHtml(this.lobbyNotice)}</span><button class="pixel-btn tiny-btn" id="dismiss-lobby-notice" type="button">✕</button></div>`
+        : '';
+
+    const actionsHtml = isCoop
+      ? `
+          <div class="lobby-actions">
+            <span class="coop-ready-counter">${ui.coopReadyStatus(readyCount, 2)}</span>
+            <button class="pixel-btn ${player.ready ? 'accent-btn' : 'primary-btn'}" id="start-solo-btn" type="button">
+              ${snap.players.length < 2 ? ui.coopWaitingPartnerBtn : player.ready ? ui.coopCancelReadyBtn : ui.coopReadyBtn}
+            </button>
+          </div>
+        `
+      : `
+          <div class="lobby-actions">
+            <button class="pixel-btn primary-btn" id="start-solo-btn" type="button">
+              ${ui.startSoloBtn}
+            </button>
+            <button class="pixel-btn secondary-btn" id="open-coop-btn" type="button">
+              ${ui.coopBtn}
+            </button>
+          </div>
+        `;
+
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
@@ -580,6 +783,9 @@ export class UIController {
           <h1 class="game-title">${ui.lobbyTitle}</h1>
           <p class="game-subtitle">${ui.lobbySubtitle}</p>
         </div>
+
+        ${noticeHtml}
+        ${coopRoomBannerHtml}
 
         <div class="char-grid">${cardsHtml}</div>
 
@@ -593,14 +799,7 @@ export class UIController {
             </span>
           </label>
 
-          <div class="lobby-actions">
-            <button class="pixel-btn primary-btn" id="start-solo-btn" type="button">
-              ${ui.startSoloBtn}
-            </button>
-            <button class="pixel-btn secondary-btn" id="open-coop-btn" type="button">
-              ${ui.coopBtn}
-            </button>
-          </div>
+          ${actionsHtml}
         </div>
 
         <div class="lobby-footer-tips">
@@ -611,6 +810,42 @@ export class UIController {
 
     this.overlayEl.querySelector('#lobby-lang-btn')!.addEventListener('click', () => {
       toggleLocale();
+    });
+
+    this.overlayEl.querySelector('#dismiss-lobby-notice')?.addEventListener('click', () => {
+      this.lobbyNotice = null;
+      this.lastOverlayKey = '';
+      if (this.lastSnapshot) this.update(this.lastSnapshot);
+    });
+
+    this.overlayEl.querySelector('#coop-copy-code-btn')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      if (this.roomCode && navigator.clipboard) {
+        navigator.clipboard.writeText(this.roomCode).catch(() => {});
+      }
+      btn.textContent = ui.coopCopiedBtn;
+      window.setTimeout(() => {
+        btn.textContent = getUiStrings().coopCopyCodeBtn;
+      }, 1500);
+    });
+
+    this.overlayEl.querySelector('#coop-copy-invite-btn')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      const shareUrl = new URL(window.location.href);
+      shareUrl.search = '';
+      if (this.activeServerUrl) shareUrl.searchParams.set('coop', this.activeServerUrl);
+      if (this.roomCode) shareUrl.searchParams.set('room', this.roomCode);
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareUrl.toString()).catch(() => {});
+      }
+      btn.textContent = ui.coopCopiedBtn;
+      window.setTimeout(() => {
+        btn.textContent = getUiStrings().coopCopyInviteBtn;
+      }, 1500);
+    });
+
+    this.overlayEl.querySelector('#coop-leave-room-btn')?.addEventListener('click', () => {
+      this.coopActions.leaveCoop();
     });
 
     this.overlayEl.querySelectorAll<HTMLButtonElement>('[data-select-char]').forEach((btn) => {
@@ -634,7 +869,8 @@ export class UIController {
       this.sendCmd({ type: 'start_game' });
     });
 
-    this.overlayEl.querySelector('#open-coop-btn')!.addEventListener('click', () => {
+    this.overlayEl.querySelector('#open-coop-btn')?.addEventListener('click', () => {
+      this.coopError = null;
       this.showCoopModal = true;
       this.renderCoopModal();
     });
@@ -648,6 +884,10 @@ export class UIController {
     }
 
     const ui = getUiStrings();
+    const errorHtml = this.coopError
+      ? `<div class="coop-error-box">${escapeHtml(ui.coopErrorByCode(this.coopError.code, this.coopError.retryAfterSec))}</div>`
+      : '';
+
     this.modalEl.classList.remove('hidden');
     this.modalEl.innerHTML = `
       <div class="modal-card pixel-box">
@@ -669,32 +909,115 @@ export class UIController {
               <span>${ui.coopOnlineDesc}</span>
             </div>
           </div>
-          <div class="coop-preview-form">
+
+          <div class="coop-form-grid">
+            <label class="coop-field-full">
+              ${ui.coopServerUrlLabel}
+              <input id="coop-server-url" type="text" value="${escapeHtml(this.coopFormState.serverUrl)}" placeholder="${escapeHtml(ui.coopServerUrlPlaceholder)}" ${this.coopBusy ? 'disabled' : ''} />
+            </label>
+            <label>
+              ${ui.coopPlayerNameLabel}
+              <input id="coop-player-name" type="text" maxlength="16" value="${escapeHtml(this.coopFormState.playerName)}" placeholder="${escapeHtml(ui.coopPlayerNamePlaceholder)}" ${this.coopBusy ? 'disabled' : ''} />
+            </label>
             <label>
               ${ui.coopPasscodeLabel}
-              <input type="password" placeholder="${ui.coopPasscodePlaceholder}" disabled />
+              <input id="coop-passcode" type="password" value="${escapeHtml(this.coopFormState.passcode)}" placeholder="${escapeHtml(ui.coopPasscodePlaceholder)}" ${this.coopBusy ? 'disabled' : ''} />
             </label>
-            <label>
+            <label class="coop-field-full">
               ${ui.coopRoomCodeLabel}
-              <input type="text" placeholder="${ui.coopRoomCodePlaceholder}" disabled />
+              <input id="coop-room-code" type="text" maxlength="8" value="${escapeHtml(this.coopFormState.roomCode)}" placeholder="${escapeHtml(ui.coopRoomCodePlaceholder)}" ${this.coopBusy ? 'disabled' : ''} />
             </label>
           </div>
+
+          ${errorHtml}
+
+          <div class="coop-action-row">
+            <button class="pixel-btn primary-btn" id="coop-create-btn" type="button" ${this.coopBusy ? 'disabled' : ''}>
+              ${this.coopBusy ? ui.coopConnectingBtn : ui.coopCreateBtn}
+            </button>
+            <button class="pixel-btn accent-btn" id="coop-join-btn" type="button" ${this.coopBusy ? 'disabled' : ''}>
+              ${this.coopBusy ? ui.coopConnectingBtn : ui.coopJoinBtn}
+            </button>
+          </div>
+
           <div class="modal-note">
             ${ui.coopModalNote}
           </div>
         </div>
         <div class="modal-footer">
-          <button class="pixel-btn primary-btn" id="close-coop-modal-ok" type="button">${ui.returnLobbyBtn}</button>
+          <button class="pixel-btn secondary-btn" id="close-coop-modal-ok" type="button">${ui.returnLobbyBtn}</button>
         </div>
       </div>
     `;
 
+    const urlInput = this.modalEl.querySelector<HTMLInputElement>('#coop-server-url')!;
+    const nameInput = this.modalEl.querySelector<HTMLInputElement>('#coop-player-name')!;
+    const passInput = this.modalEl.querySelector<HTMLInputElement>('#coop-passcode')!;
+    const codeInput = this.modalEl.querySelector<HTMLInputElement>('#coop-room-code')!;
+
+    const syncForm = () => {
+      this.coopFormState.serverUrl = urlInput.value.trim();
+      this.coopFormState.playerName = nameInput.value.trim();
+      this.coopFormState.passcode = passInput.value;
+      this.coopFormState.roomCode = codeInput.value.trim().toUpperCase();
+    };
+
+    const attemptConnect = async (action: 'create' | 'join') => {
+      syncForm();
+      try {
+        if (this.coopFormState.serverUrl) {
+          localStorage.setItem('kl_coop_url', this.coopFormState.serverUrl);
+        }
+        if (this.coopFormState.playerName) {
+          localStorage.setItem('kl_player_name', this.coopFormState.playerName);
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      this.coopError = null;
+      this.coopBusy = true;
+      this.renderCoopModal();
+
+      try {
+        await this.coopActions.connectCoop({
+          serverUrl: this.coopFormState.serverUrl,
+          passcode: this.coopFormState.passcode,
+          playerName: this.coopFormState.playerName || 'Mage',
+          action,
+          roomCode: action === 'join' ? this.coopFormState.roomCode : undefined,
+          storyEnabled: this.lastSnapshot?.storyEnabled ?? true,
+        });
+        this.coopBusy = false;
+        this.showCoopModal = false;
+        this.lobbyNotice = null;
+        this.renderCoopModal();
+      } catch (err) {
+        this.coopBusy = false;
+        if (err instanceof CoopConnectError) {
+          this.coopError = { code: err.code, retryAfterSec: err.retryAfterSec };
+        } else {
+          this.coopError = { code: 'NETWORK_ERROR' };
+        }
+        this.renderCoopModal();
+      }
+    };
+
     const close = () => {
+      if (this.coopBusy) return;
+      syncForm();
       this.showCoopModal = false;
       this.renderCoopModal();
     };
+
     this.modalEl.querySelector('#close-coop-modal')!.addEventListener('click', close);
     this.modalEl.querySelector('#close-coop-modal-ok')!.addEventListener('click', close);
+    this.modalEl.querySelector('#coop-create-btn')!.addEventListener('click', () => {
+      void attemptConnect('create');
+    });
+    this.modalEl.querySelector('#coop-join-btn')!.addEventListener('click', () => {
+      void attemptConnect('join');
+    });
   }
 
   private renderCutscene(snap: RoomSnapshot): void {
@@ -711,6 +1034,9 @@ export class UIController {
 
     const kanneName = getCharacterText('kanne', locale).name;
     const lawineName = getCharacterText('lawine', locale).name;
+    const isCoop = snap.players.length > 1;
+    const advVoteTag = isCoop && rt.votesAdvance.length > 0 ? ` (${rt.votesAdvance.length}/${snap.players.length})` : '';
+    const skipVoteTag = isCoop && rt.votesSkip.length > 0 ? ` (${rt.votesSkip.length}/${snap.players.length})` : '';
 
     const leftMood = node.leftMood ?? 'neutral';
     const rightMood = node.rightMood ?? 'neutral';
@@ -730,7 +1056,7 @@ export class UIController {
           <span class="cutscene-title pixel-box">${loc.title}</span>
           <div class="cutscene-top-actions">
             ${renderLangToggleButton('cutscene-lang-btn')}
-            <button class="pixel-btn tiny-btn" id="cutscene-skip-btn" type="button">${ui.skipCutsceneBtn}</button>
+            <button class="pixel-btn tiny-btn" id="cutscene-skip-btn" type="button">${ui.skipCutsceneBtn}${skipVoteTag}</button>
           </div>
         </div>
 
@@ -757,7 +1083,7 @@ export class UIController {
           <p class="dialogue-text">${loc.text}</p>
           <div class="cutscene-next-row">
             <button class="pixel-btn primary-btn" id="cutscene-next-btn" type="button">
-              ${ui.continueCutsceneBtn}
+              ${ui.continueCutsceneBtn}${advVoteTag}
             </button>
           </div>
         </div>
@@ -781,6 +1107,7 @@ export class UIController {
     const locale = getLocale();
     const ui = getUiStrings(locale);
     const charTxt = getCharacterText(player.characterId, locale);
+    const partner = snap.players.find((p) => p.id !== player.id) ?? null;
     const currentStage = STAGES[snap.stageId];
     const nextStageId = currentStage?.nextStageId ?? null;
     const nextStageName = nextStageId ? getStageName(nextStageId, locale) : null;
@@ -877,10 +1204,15 @@ export class UIController {
       `;
     }).join('');
 
-    const unspentNotice =
-      player.sp > 0 || player.ap > 0
+    const unspentNotice = player.ready && partner
+      ? `<span class="ready-tip">${ui.coopPrepWaiting}</span>`
+      : player.sp > 0 || player.ap > 0
         ? `<span class="unspent-tip">${ui.prepUnspentNotice(player.sp, player.ap)}</span>`
         : `<span class="ready-tip">${ui.prepReadyNotice}</span>`;
+
+    const partnerStatusPill = partner
+      ? `<span class="prep-partner-pill ${partner.ready ? 'ready' : ''}">${escapeHtml(partner.name)}: ${partner.ready ? ui.coopPartnerReady : ui.coopPartnerPreparing}</span>`
+      : '';
 
     this.overlayEl.innerHTML = `
       <div class="prep-shell">
@@ -891,6 +1223,7 @@ export class UIController {
               <div class="prep-title-row">
                 <h2>${ui.prepTitle}</h2>
                 ${snap.lastBossBountyXp > 0 ? `<span class="prep-bounty-pill">${ui.prepBountyPill(snap.lastBossBountyXp)}</span>` : ''}
+                ${partnerStatusPill}
               </div>
               <div class="prep-sub">
                 ${ui.prepSub(charTxt.name, player.level, Math.ceil(player.hp), player.maxHp, nextStageName ?? ui.prepJourneyEnd)}
@@ -924,9 +1257,11 @@ export class UIController {
           ${unspentNotice}
           <div class="prep-footer-btns">
             <button class="pixel-btn tiny-btn" id="prep-lobby-btn" type="button">${ui.returnLobbyBtn}</button>
-            <button class="pixel-btn primary-btn" id="prep-ready-btn" type="button">
-              ${ui.prepDepartBtn(nextStageName)}
-            </button>
+            ${
+              partner && player.ready
+                ? `<button class="pixel-btn secondary-btn" id="prep-cancel-ready-btn" type="button">${ui.coopPrepCancelReady}</button>`
+                : `<button class="pixel-btn primary-btn" id="prep-ready-btn" type="button">${ui.prepDepartBtn(nextStageName)}</button>`
+            }
           </div>
         </div>
       </div>
@@ -963,8 +1298,12 @@ export class UIController {
       });
     });
 
-    this.overlayEl.querySelector('#prep-ready-btn')!.addEventListener('click', () => {
+    this.overlayEl.querySelector('#prep-ready-btn')?.addEventListener('click', () => {
       this.sendCmd({ type: 'prep_ready', ready: true });
+    });
+
+    this.overlayEl.querySelector('#prep-cancel-ready-btn')?.addEventListener('click', () => {
+      this.sendCmd({ type: 'prep_ready', ready: false });
     });
 
     this.overlayEl.querySelector('#prep-lobby-btn')!.addEventListener('click', () => {
@@ -977,6 +1316,7 @@ export class UIController {
     const ui = getUiStrings(locale);
     const victory = snap.phase === 'VICTORY';
     const charTxt = getCharacterText(player.characterId, locale);
+    const partner = snap.players.find((p) => p.id !== player.id) ?? null;
     const mood = victory ? 'smile' : 'flustered';
     const stageName = getStageName(snap.stageId, locale);
     const elapsedSec = Math.floor(snap.stageElapsed);
@@ -987,6 +1327,10 @@ export class UIController {
         return `<span class="end-skill-chip"><img class="pixel-img" src="${this.atlas.skillIconUrls[s.id]}" alt="" />${sTxt.name} Lv.${s.level}</span>`;
       })
       .join('');
+
+    const partnerRowHtml = partner
+      ? `<div class="end-partner-summary">${ui.coopPartnerTag}: <strong>${escapeHtml(partner.name)}</strong> (${getCharacterText(partner.characterId, locale).name}) · LV ${partner.level} · ${ui.endStatKills} ${partner.kills}</div>`
+      : '';
 
     const endSubText = victory
       ? ui.endVictorySub(charTxt.name)
@@ -1011,11 +1355,13 @@ export class UIController {
           <div class="end-stat"><span>${ui.endStatDamage}</span><strong>${player.damageDealt}</strong></div>
         </div>
 
+        ${partnerRowHtml}
         <div class="end-skills-wrap">${skillsBadges}</div>
 
         <div class="end-actions">
           <button class="pixel-btn primary-btn" id="end-restart-btn" type="button">${ui.endRestartBtn}</button>
           <button class="pixel-btn secondary-btn" id="end-lobby-btn" type="button">${ui.endLobbyBtn}</button>
+          ${snap.mode === 'coop' ? `<button class="pixel-btn tiny-btn secondary-btn" id="end-leave-coop-btn" type="button">${ui.coopLeaveRoomBtn}</button>` : ''}
         </div>
       </div>
     `;
@@ -1030,6 +1376,10 @@ export class UIController {
 
     this.overlayEl.querySelector('#end-lobby-btn')!.addEventListener('click', () => {
       this.sendCmd({ type: 'return_lobby' });
+    });
+
+    this.overlayEl.querySelector('#end-leave-coop-btn')?.addEventListener('click', () => {
+      this.coopActions.leaveCoop();
     });
   }
 }

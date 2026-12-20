@@ -1447,11 +1447,276 @@ body {
   justify-content: flex-end;
 }
 
+.hud-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hud-partner-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  background: rgba(14, 17, 30, 0.72);
+  border-color: #7c96cf;
+  box-shadow: 0 2px 0 var(--border-dark);
+}
+
+.hud-partner-card.downed {
+  border-color: #ff6374;
+  background: rgba(42, 14, 24, 0.84);
+  animation: pulseWater 0.8s infinite ease-in-out;
+}
+
+.hud-partner-portrait {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #8a9ac2;
+  background: #1a2033;
+  flex-shrink: 0;
+}
+
+.hud-partner-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.hud-partner-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+  flex-wrap: wrap;
+}
+
+.hud-partner-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #dbe6ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-partner-state {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 4px;
+  background: rgba(214, 42, 65, 0.55);
+  border: 1px solid #ff8c99;
+  color: #ffe3e6;
+}
+
+.hud-partner-state.reviving {
+  background: rgba(34, 138, 86, 0.58);
+  border-color: #7df2be;
+  color: #dbffec;
+}
+
+.bar-track.partner-hp-track {
+  height: 10px;
+  margin-bottom: 0;
+}
+
+/* ==================== CO-OP ROOM & MODAL ==================== */
+.lobby-notice {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-color: #ffb870;
+  background: rgba(48, 28, 18, 0.88);
+  font-size: 12px;
+  color: #ffe2bd;
+}
+
+.coop-room-bar {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-color: #7df2be;
+  background: rgba(16, 30, 42, 0.92);
+}
+
+.coop-room-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.coop-room-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  background: rgba(45, 138, 104, 0.45);
+  border: 1px solid #7df2be;
+  color: #c8ffe6;
+}
+
+.coop-room-code-wrap {
+  font-size: 12px;
+  color: #cfe0ff;
+}
+
+.coop-room-code-wrap strong {
+  font-family: monospace;
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: #ffe484;
+  margin-left: 4px;
+}
+
+.coop-swap-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.coop-room-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.coop-holder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.coop-holder-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border: 1px solid;
+}
+
+.coop-holder-pill.mine {
+  background: rgba(46, 122, 184, 0.42);
+  border-color: #8ee3ff;
+  color: #d9f7ff;
+}
+
+.coop-holder-pill.partner {
+  background: rgba(74, 62, 148, 0.45);
+  border-color: #b4bfff;
+  color: #e4e8ff;
+}
+
+.coop-holder-pill.open {
+  background: rgba(28, 32, 52, 0.65);
+  border-style: dashed;
+  border-color: #6b7496;
+  color: #9ba5c4;
+}
+
+.coop-ready-pill {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  background: rgba(45, 138, 104, 0.5);
+  border: 1px solid #7df2be;
+  color: #c8ffe6;
+}
+
+.coop-ready-counter {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffe484;
+  padding: 0 8px;
+}
+
+.coop-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.coop-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #cfd8f2;
+}
+
+.coop-form-grid label.coop-field-full {
+  grid-column: 1 / -1;
+}
+
+.coop-form-grid input {
+  background: #101321;
+  border: 1px solid #59658f;
+  color: var(--text-main);
+  padding: 8px 10px;
+  font-family: monospace;
+  font-size: 13px;
+  outline: none;
+}
+
+.coop-form-grid input:focus {
+  border-color: #7ce6ff;
+  box-shadow: 0 0 0 2px rgba(78, 212, 255, 0.2);
+}
+
+.coop-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.coop-error-box {
+  margin: 8px 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd4d9;
+  background: rgba(140, 24, 42, 0.45);
+  border: 1px solid #ff6b7b;
+}
+
+.prep-partner-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  background: rgba(40, 46, 78, 0.72);
+  border: 1px solid #7e8cb8;
+  color: #d6e0ff;
+}
+
+.prep-partner-pill.ready {
+  background: rgba(34, 118, 86, 0.45);
+  border-color: #7df2be;
+  color: #c8ffe6;
+}
+
+.end-partner-summary {
+  font-size: 12px;
+  color: #c9dbff;
+  background: rgba(24, 30, 54, 0.72);
+  border: 1px solid #4c5a88;
+  padding: 5px 12px;
+}
+
 @media (max-width: 820px) {
   .char-grid,
   .prep-columns,
   .coop-spec-grid,
-  .coop-preview-form {
+  .coop-preview-form,
+  .coop-form-grid,
+  .coop-action-row {
     grid-template-columns: 1fr;
   }
 

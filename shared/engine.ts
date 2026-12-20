@@ -329,6 +329,15 @@ export class GameEngine {
   public removePlayer(id: string): void {
     this.players.delete(id);
     this.inputs.delete(id);
+    if (this.cutscene) {
+      this.cutscene.votesAdvance = this.cutscene.votesAdvance.filter((pid) => pid !== id);
+      this.cutscene.votesSkip = this.cutscene.votesSkip.filter((pid) => pid !== id);
+    }
+    if (this.phase === 'LOBBY') {
+      for (const p of this.players.values()) {
+        p.ready = false;
+      }
+    }
   }
 
   private createPlayerState(id: string, name: string, characterId: CharacterId): PlayerState {
@@ -424,11 +433,11 @@ export class GameEngine {
         if (this.phase !== 'LOBBY') return;
         if (this.mode === 'coop' && this.players.size < 2) {
           // Wait for both players in coop
-          player.ready = true;
+          player.ready = !player.ready;
           return;
         }
         if (this.mode === 'coop') {
-          player.ready = true;
+          player.ready = !player.ready;
           const allReady = [...this.players.values()].every((p) => p.ready);
           if (!allReady) return;
         }

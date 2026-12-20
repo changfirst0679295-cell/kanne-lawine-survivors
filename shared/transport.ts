@@ -10,9 +10,11 @@ export type SnapshotListener = (snapshot: RoomSnapshot) => void;
 export interface GameTransport {
   readonly mode: 'solo' | 'coop';
   readonly localPlayerId: string;
+  readonly roomCode?: string | null;
   connect(): Promise<void>;
   disconnect(): void;
   send(command: ClientCommand): void;
   onSnapshot(listener: SnapshotListener): () => void;
+  onDisconnect?(listener: (reason: string) => void): () => void;
   getLatestSnapshot(): RoomSnapshot | null;
 }

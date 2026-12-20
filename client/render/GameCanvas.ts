@@ -568,10 +568,11 @@ export class GameCanvas {
         });
       }
 
+      const showPlayerTag = snapshot.players.length > 1;
       for (const player of snapshot.players) {
         drawList.push({
           sortY: player.y + 8,
-          draw: () => this.drawPlayer(ctx, player),
+          draw: () => this.drawPlayer(ctx, player, showPlayerTag, player.id === localPlayerId),
         });
       }
     }
@@ -606,7 +607,7 @@ export class GameCanvas {
 
     // Screen-space tactical overlays during combat: Off-screen pointers & Pixel Minimap!
     if (snapshot && snapshot.phase === 'PLAYING') {
-      this.drawOffscreenPointers(ctx, snapshot, Math.round(this.camX), Math.round(this.camY));
+      this.drawOffscreenPointers(ctx, snapshot, Math.round(this.camX), Math.round(this.camY), localPlayerId);
       this.drawMinimap(ctx, snapshot, stage, localPlayerId);
     }
   }
@@ -1353,8 +1354,20 @@ export class GameCanvas {
     snapshot: RoomSnapshot,
     camX: number,
     camY: number,
+    localPlayerId: string,
   ): void {
     const targets: Array<{ x: number; y: number; color: string }> = [];
+    for (const p of snapshot.players) {
+      if (p.id === localPlayerId) continue;
+      const color = p.downed
+        ? Math.sin(this.visualTime * 12) > 0
+          ? '#ff4f64'
+          : '#ffe066'
+        : p.characterId === 'kanne'
+          ? '#4ed4ff'
+          : '#b4c2ff';
+      targets.push({ x: p.x, y: p.y, color });
+    }
     for (const c of snapshot.supplyCrates) {
       targets.push({ x: c.x, y: c.y, color: '#ffe066' });
     }
@@ -1659,7 +1672,12 @@ export class GameCanvas {
     }
   }
 
-  private drawPlayer(ctx: CanvasRenderingContext2D, player: PlayerState): void {
+  private drawPlayer(
+    ctx: CanvasRenderingContext2D,
+    player: PlayerState,
+    showTag = false,
+    isLocal = true,
+  ): void {
     const sprites = this.atlas.characters[player.characterId];
     const isMoving = Math.hypot(player.vx, player.vy) > 4;
     const frameIdx = isMoving ? ((Math.floor(player.animTime * 9) % 2) + 1) : 0;
@@ -1744,6 +1762,32 @@ export class GameCanvas {
       ctx.fillRect(px - bw / 2 - 1, py + 11, bw + 2, 4);
       ctx.fillStyle = ratio > 0.35 ? '#4fe07e' : '#ff5e6c';
       ctx.fillRect(px - bw / 2, py + 12, Math.round(bw * ratio), 2);
+    }
+
+    // Co-op nameplate & downed/revive tag so players stay crystal clear in dense swarms
+    if (player.downed) {
+      const label =
+        player.reviveProgress > 0
+          ? getCanvasText('revive', Math.round(player.reviveProgress * 100))
+          : getCanvasText('downed');
+      ctx.save();
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#141320';
+      ctx.fillText(label, px + 1, py - 21);
+      ctx.fillStyle = player.reviveProgress > 0 ? '#6eff9c' : '#ff6b7b';
+      ctx.fillText(label, px, py - 22);
+      ctx.restore();
+    } else if (showTag) {
+      const tag = player.name.slice(0, 10);
+      ctx.save();
+      ctx.font = 'bold 6px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(12, 14, 24, 0.85)';
+      ctx.fillText(tag, px + 1, py - 18);
+      ctx.fillStyle = isLocal ? '#ffe680' : player.characterId === 'kanne' ? '#7ce6ff' : '#c6d2ff';
+      ctx.fillText(tag, px, py - 19);
+      ctx.restore();
     }
   }
 

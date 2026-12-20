@@ -147,6 +147,8 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
     'supply_rush',
     'guard_break',
     'vent_frozen',
+    'downed',
+    'revive',
   ];
   for (const k of canvasKeys) {
     assertPureEnglish(getCanvasText(k, 42, 'en'), `canvas.${k}`);
@@ -154,6 +156,15 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
 
   const ui = getUiStrings('en');
   assertPureEnglish(ui.lobbyTitle, 'ui.lobbyTitle');
+  assertPureEnglish(ui.coopModalTitle, 'ui.coopModalTitle');
+  assertPureEnglish(ui.coopCreateBtn, 'ui.coopCreateBtn');
+  assertPureEnglish(ui.coopJoinBtn, 'ui.coopJoinBtn');
+  assertPureEnglish(ui.coopRoomBannerTitle, 'ui.coopRoomBannerTitle');
+  assertPureEnglish(ui.coopReadyStatus(1, 2), 'ui.coopReadyStatus');
+  assertPureEnglish(ui.coopHudReviving(50), 'ui.coopHudReviving');
+  assertPureEnglish(ui.coopErrorByCode('INVALID_PASSCODE'), 'ui.coopErrorByCode.INVALID_PASSCODE');
+  assertPureEnglish(ui.coopErrorByCode('RATE_LIMITED', 30), 'ui.coopErrorByCode.RATE_LIMITED');
+  assertPureEnglish(ui.coopErrorByCode('ROOM_NOT_FOUND'), 'ui.coopErrorByCode.ROOM_NOT_FOUND');
   assertPureEnglish(ui.prepTitle, 'ui.prepTitle');
   assertPureEnglish(ui.prepBountyPill(4600), 'ui.prepBountyPill');
   assertPureEnglish(ui.prepDepartBtn('Azure Frost Ruins'), 'ui.prepDepartBtn');

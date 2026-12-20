@@ -1,55 +1,253 @@
 import type { GameTransport, SnapshotListener } from '@shared/transport.js';
 import type { ClientCommand, RoomSnapshot } from '@shared/types.js';
-import { getLocale } from '../i18n.js';
 
 export interface WsConnectOptions {
-  endpointUrl: string;
-  passcode?: string;
-  roomCode?: string;
+  serverUrl: string;
+  passcode: string;
   playerName: string;
+  action: 'create' | 'join';
+  roomCode?: string;
+  storyEnabled?: boolean;
+}
+
+export class CoopConnectError extends Error {
+  public readonly code: string;
+  public readonly retryAfterSec?: number;
+
+  constructor(code: string, message: string, retryAfterSec?: number) {
+    super(message);
+    this.code = code;
+    this.retryAfterSec = retryAfterSec;
+  }
+}
+
+export function normalizeServerUrls(raw: string): { httpBase: string; wsBase: string } {
+  let trimmed = raw.trim().replace(/\/+$/, '').replace(/\/ws$/i, '');
+  if (!trimmed) {
+    throw new CoopConnectError('MISSING_SERVER_URL', 'Server URL is required.');
+  }
+  if (!/^(https?|wss?):\/\//i.test(trimmed)) {
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed);
+    trimmed = `${isLocal ? 'http' : 'https'}://${trimmed}`;
+  }
+  const parsed = new URL(trimmed);
+  const httpProto = parsed.protocol === 'wss:' || parsed.protocol === 'https:' ? 'https:' : 'http:';
+  const wsProto = httpProto === 'https:' ? 'wss:' : 'ws:';
+  const basePath = parsed.pathname.replace(/\/+$/, '');
+  return {
+    httpBase: `${httpProto}//${parsed.host}${basePath}`,
+    wsBase: `${wsProto}//${parsed.host}${basePath}`,
+  };
 }
 
 /**
- * Authenticated WebSocket transport adapter reserved for Milestone 2 (Online 2P Co-op).
- * Implements the exact same `GameTransport` contract as `LocalTransport` so the UI
- * and pixel renderer require zero rewrites when online co-op goes live.
+ * Authenticated WebSocket transport for 2-Player Online Co-op.
+ * Step 1: POST /api/auth with invite passcode -> short-lived HMAC session token.
+ * Step 2: Upgrade WebSocket with ?token=... -> authoritative 30Hz server room!
  */
 export class WsTransport implements GameTransport {
   public readonly mode = 'coop' as const;
-  public readonly localPlayerId = 'remote_pending';
+  public localPlayerId = 'remote_pending';
+  public roomCode: string | null = null;
 
   private readonly options: WsConnectOptions;
+  private ws: WebSocket | null = null;
   private listeners = new Set<SnapshotListener>();
+  private disconnectListeners = new Set<(reason: string) => void>();
   private latestSnapshot: RoomSnapshot | null = null;
+  private intentionalClose = false;
 
   constructor(options: WsConnectOptions) {
     this.options = options;
   }
 
   public async connect(): Promise<void> {
-    throw new Error(
-      getLocale() === 'en'
-        ? `Online 2P co-op server (${this.options.endpointUrl}) is coming soon. Play offline solo mode in the meantime!`
-        : `雙人認證伺服器 (${this.options.endpointUrl}) 即將開放，目前請先暢玩本機單人冒險！`,
-    );
+    const { httpBase, wsBase } = normalizeServerUrls(this.options.serverUrl);
+
+    if (this.options.action === 'join') {
+      const cleanCode = (this.options.roomCode ?? '').trim().toUpperCase();
+      if (cleanCode.length < 4) {
+        throw new CoopConnectError('INVALID_ROOM_CODE', 'Please enter a valid 6-character room code.');
+      }
+    }
+
+    // 1. Authenticate over HTTP first to obtain a short-lived signed session token
+    let authResp: Response;
+    try {
+      authResp = await fetch(`${httpBase}/api/auth`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          passcode: this.options.passcode,
+          playerName: this.options.playerName,
+        }),
+      });
+    } catch {
+      throw new CoopConnectError('NETWORK_ERROR', 'Unable to reach co-op server.');
+    }
+
+    let authJson: {
+      ok?: boolean;
+      token?: string;
+      playerId?: string;
+      code?: string;
+      error?: string;
+      retryAfterSec?: number;
+    };
+    try {
+      authJson = (await authResp.json()) as typeof authJson;
+    } catch {
+      throw new CoopConnectError('NETWORK_ERROR', 'Unexpected response from co-op server.');
+    }
+
+    if (!authResp.ok || !authJson.ok || !authJson.token) {
+      throw new CoopConnectError(
+        authJson.code ?? 'AUTH_FAILED',
+        authJson.error ?? 'Authentication failed.',
+        authJson.retryAfterSec,
+      );
+    }
+
+    // 2. Open WebSocket with signed token + create/join intent
+    const params = new URLSearchParams({
+      token: authJson.token,
+      action: this.options.action,
+      story: this.options.storyEnabled === false ? '0' : '1',
+    });
+    if (this.options.action === 'join' && this.options.roomCode) {
+      params.set('roomCode', this.options.roomCode.trim().toUpperCase());
+    }
+
+    const wsUrl = `${wsBase}/ws?${params.toString()}`;
+    this.intentionalClose = false;
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const ws = new WebSocket(wsUrl);
+      this.ws = ws;
+
+      const timeoutId = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        this.intentionalClose = true;
+        ws.close();
+        reject(new CoopConnectError('TIMEOUT', 'Connection timed out.'));
+      }, 10_000);
+
+      ws.addEventListener('message', (ev) => {
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+
+        if (msg.type === 'welcome' && msg.snapshot) {
+          this.localPlayerId = String(msg.playerId ?? authJson.playerId ?? 'p_remote');
+          this.roomCode = String(msg.roomCode ?? '');
+          this.latestSnapshot = msg.snapshot as RoomSnapshot;
+          if (!settled) {
+            settled = true;
+            window.clearTimeout(timeoutId);
+            resolve();
+          }
+          this.emit(this.latestSnapshot);
+          return;
+        }
+
+        if (msg.type === 'error') {
+          const err = new CoopConnectError(
+            String(msg.code ?? 'ROOM_ERROR'),
+            String(msg.message ?? 'Room error.'),
+          );
+          if (!settled) {
+            settled = true;
+            window.clearTimeout(timeoutId);
+            this.intentionalClose = true;
+            ws.close();
+            reject(err);
+          }
+          return;
+        }
+
+        if (msg.type === 'snapshot' && msg.snapshot) {
+          this.latestSnapshot = msg.snapshot as RoomSnapshot;
+          this.emit(this.latestSnapshot);
+        }
+      });
+
+      ws.addEventListener('error', () => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timeoutId);
+          reject(new CoopConnectError('NETWORK_ERROR', 'WebSocket connection failed.'));
+        }
+      });
+
+      ws.addEventListener('close', (ev) => {
+        window.clearTimeout(timeoutId);
+        if (!settled) {
+          settled = true;
+          reject(
+            new CoopConnectError(
+              'DISCONNECTED',
+              ev.reason || 'Disconnected from co-op server.',
+            ),
+          );
+          return;
+        }
+        if (!this.intentionalClose) {
+          for (const fn of this.disconnectListeners) {
+            fn(ev.reason || 'DISCONNECTED');
+          }
+        }
+      });
+    });
   }
 
   public disconnect(): void {
+    this.intentionalClose = true;
+    if (this.ws) {
+      try {
+        this.ws.close(1000, 'Client left room');
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
     this.listeners.clear();
+    this.disconnectListeners.clear();
   }
 
-  public send(_command: ClientCommand): void {
-    // Milestone 2: serialize ClientCommand over WebSocket
+  public send(command: ClientCommand): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: 'cmd', command }));
   }
 
   public onSnapshot(listener: SnapshotListener): () => void {
     this.listeners.add(listener);
+    if (this.latestSnapshot) {
+      listener(this.latestSnapshot);
+    }
     return () => {
       this.listeners.delete(listener);
     };
   }
 
+  public onDisconnect(listener: (reason: string) => void): () => void {
+    this.disconnectListeners.add(listener);
+    return () => {
+      this.disconnectListeners.delete(listener);
+    };
+  }
+
   public getLatestSnapshot(): RoomSnapshot | null {
     return this.latestSnapshot;
+  }
+
+  private emit(snap: RoomSnapshot): void {
+    for (const fn of this.listeners) {
+      fn(snap);
+    }
   }
 }

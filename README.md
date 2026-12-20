@@ -1,30 +1,51 @@
-# 康涅 × 拉比涅：魔導試煉（Kanne × Lawine Survivors）
+# 康涅 × 拉比涅：魔導試煉（Kanne × Lawine: Arcane Trials）
 
-以《葬送的芙莉蓮》魔法學校同學 **康涅（Kanne）** 與 **拉比涅（Lawine）** 為原型的復古像素風吸血鬼倖存者遊戲（教學關 MVP）。
+以《葬送的芙莉蓮》魔法學校同學 **康涅（Kanne）** 與 **拉比涅（Lawine）** 為原型的復古像素風魔導倖存者遊戲。支援 **繁體中文 / English 即時雙語切換**，以及 **單人免伺服器離線版＋雙人認證連線合作** 並行運作。
 
-## 架構特色
-- **單人免 Server / 雙人認證連線並行**：
-  - `shared/`：純 TypeScript 無 DOM 模擬核心（固定 30Hz Tick、Seeded PRNG、`players` Map、房間狀態機、水×冰元素反應）。
-  - `client/`：HTML5 Canvas 2D 復古像素渲染器（`480×270` 整數倍點陣縮放），單人走 `LocalTransport` 直接在瀏覽器零成本運行。
-  - `server/`：預留認證制 WebSocket 權威伺服器骨架（房主通行碼認證 ＋ `MAX_ROOMS` 成本硬上限），後續可無痛接入雙人線上合作（強制 1 人康涅 ＋ 1 人拉比涅）。
-- **模式 A（明確邊界 ＋ 限時存活 ＋ 跨關換圖成長）**：
-  - **Stage 1（教學關・75 秒）**：《魔法學校・庭院演習場》— 中央動態噴水池（天然水源區）＋ 四角石柱。
-  - **Stage 2（野外實習・105 秒）**：《魔法學校・後山溪畔林地》— 斜穿動態溪流、木板橋、大樹巨石與林間突進魔狼。
-  - **Stage 3（黃昏總測驗・90 秒）**：《後山溪畔・黃昏野外總測驗》— 黃昏林地高壓魔潮驗收。
-  - **Stage 4（畢業考核 BOSS 關）**：《畢業考核・古老地下水道》— 輕量 `32×32` 流場尋路（Flow Field）讓地面魔物主動繞行四室石牆、新增可緩慢穿牆的遠程魔物「水道幽靈（`aqueduct_wisp`）」；全程取消免費漲潮與定時補給箱、收緊十字水渠判定；清場 30 秒前哨後降臨首隻真正三階段 BOSS **「古代水道巨獸（`boss_aqueduct`）」**，擊倒後觸發 3 秒 **爆裂噴出 12 顆巨型金晶（固定 `+2200 XP`）全圖強力磁吸連跳升級** 過場！
-  - **Stage 5（五級實戰・95 秒）**：《五級實戰・乾涸礫石峽谷》— 畢業歷練數月成為五級魔法使後的北境高壓清剿；魔物血量 **`3.1x`**、傷害 **`1.25x`**（含末波雙菁英）、取消免費補給箱，全圖僅存 **3 處分散小岩縫滲水點**；新增重甲慢行 **「岩殼甲蟲（`rock_beetle`，35% 石甲減傷）」** 與高速俯衝 **「峽谷魔鷹（`canyon_hawk`）」**。
-  - **Stage 6（四級晉升試煉・105 秒）**：《四級晉升試煉・枯涸古河床》— 魔物血量 **`3.8x`**、傷害 **`1.4x`**、雙菁英壓境，全圖僅剩西北／東南 **2 條不連續窄淺灘**；新增遠程封位魔物 **「沼澤酸液蛙（`swamp_toad`）」** 密集噴吐持續腐蝕酸液窪；同時於所有 BOSS 關防堵小兵無腦刷經驗漏洞（BOSS 登場後支援雜兵不掉經驗）。
-  - **Stage 7（三級前哨・105 秒）**：《三級前哨・古堡試煉迴廊》— 魔物血量 **`4.5x`**、傷害 **`1.55x`**，全圖僅剩西北／東南 **2 座極小大理石水盆**；新增發射可繞柱消除之微追蹤魔球的 **「魔導幻眼（`phantom_eye`）」** 與自帶 **40% 重甲** 的 **「黑曜魔像（`obsidian_golem`）」**。
-  - **Stage 8（三級魔法使認證 BOSS 關）**：《三級魔法使認證・蒼藍冰原遺跡》— 緊湊 `1020×660` 冰原決戰場、4 根古代冰柱與 3 處地熱裂冰活水口；清場 30 秒高壓前哨後降臨三階段 BOSS **「霜鎧古龍（`boss_frost_wyrm`）」**！具備留下一排緩速冰霜帶的 **「極寒翼襲衝鋒（`frost_dive`）」**、隨階段遞增的 0 經驗魔物大軍召喚、召喚 2 顆可破壞 **「魔力冰核（`frost_core`）」** 並凍封泉眼的詠唱機制，以及 **35% 血量極寒暴走（攻速移速全面激增＋14 向極寒星環連段）**！擊倒後爆出 **16 顆巨型金晶（固定 `+4600 XP`）**，正式取得三級魔法使資格！
-  - **通關殘留經驗自動回收**：所有限時存活關時間歸零過關時，剩餘存活魔物會直接退場（不自動斃命、不額外給殺敵或經驗），並快速將**場上已掉落的殘留經驗結晶**全數磁吸收回角色後再切入整備室。
-  - **10 關主線規劃**：第 4 關（畢業 BOSS）、第 8 關（三級魔法使認證 BOSS）、第 10 關終戰（一級魔法使測驗・結界破碎）。
-- **1.C 混合成長制**：戰鬥中不暫停（升級累積 SP/AP 並彈出 `1 / 2 / 3` 戰術快選）；過關後進入整備室嚴格配點（階梯 SP 費用與角色等級門檻）並按 Ready。
-- **可開關線性幕間劇情**：大廳可自由開啟或略過關卡間角色對話，專注於主結構與玩法打磨。
+## 核心架構
+- **`shared/`**：純 TypeScript 無 DOM 確定性模擬核心（固定 30Hz Tick、`SeededRng`、`32×32` FlowField、`players: Map`、水×冰元素反應與雙人共享經驗／靠近救援）。
+- **`client/`**：`480×270` 整數倍點陣縮放 Canvas 2D 渲染器＋中英雙語即時介面。
+  - **單人模式**：使用 `LocalTransport` 直接在瀏覽器本機執行，完全免伺服器、可靜態部署於 GitHub Pages。
+  - **雙人模式**：使用 `WsTransport` 經認證連線至權威 WebSocket 伺服器（強制 1 康涅＋1 拉比涅，大廳可互換角色、複製 6 碼房號或邀請連結）。
+- **`server/`**：標準 Node.js + `ws` 權威雙人伺服器（`Dockerfile` 已備妥）：
+  - `POST /api/auth` 邀請通行碼驗證 → 核發 2 小時 HMAC-SHA256 臨時簽章 Token（**前端零寫死密碼**）。
+  - WebSocket 握手前強制驗簽（未驗證直接回 `401`，不碰遊戲迴圈）＋ IP 錯誤次數封鎖（5 次鎖 15 分鐘）＋ `ALLOWED_ORIGINS` 白名單 ＋ `MAX_ROOMS` / `MAX_CONNECTIONS` 硬上限 ＋ 無房間時自動停止模擬迴圈。
 
-## 指令
+## 本機開發與測試
+
 ```bash
-npm run dev        # 啟動本機開發伺服器 (http://127.0.0.1:5179)
-npm run typecheck  # 嚴格驗證 shared (無 DOM) / client / server 型別
-npm test           # 執行確定性模擬、分支劇情、嚴格配點與雙人水冰連攜測試
-npm run build      # 型別檢查並打包前端靜態檔 (dist/)
+npm run dev         # 啟動前端開發伺服器 (http://127.0.0.1:5179)
+npm run server:dev  # 啟動雙人 WebSocket 後端 (http://0.0.0.0:5189，開發預設通行碼: FRIEREN-2P-DEV)
+npm run typecheck   # 嚴格檢查 shared (無 DOM) / client / server 型別
+npm test            # 執行模擬核心、雙語覆蓋率與雙人伺服器端到端測試
+npm run build       # 型別檢查並打包靜態前端 (dist/)
 ```
+
+本機雙人實測：同時啟動 `npm run dev` 與 `npm run server:dev`，開兩個瀏覽器分頁到 `http://127.0.0.1:5179/`，點「雙人連線合作」→ 輸入開發通行碼 `FRIEREN-2P-DEV` 建立／加入房間即可雙視窗同玩。
+
+## 部署：GitHub Pages（靜態前端・免費）
+
+專案已內建 [deploy-pages.yml](.github/workflows/deploy-pages.yml) 與相對路徑設定（`vite.config.ts` `base: './'`）：
+1. 建立 GitHub Repository 並推送 `main` 分支。
+2. 到 GitHub Repo 的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。
+3. 推送後會自動執行 `npm test`、`npm run build` 並發布到 `https://<你的帳號>.github.io/<repo名>/`。
+4. **安全建議**：不需把後端網址寫死在公開頁面（留空 `VITE_COOP_WS_URL` 即可）；揪朋友雙人時，於雙人房間按「複製邀請連結」（帶 `?coop=<你的後端網址>&room=<房號>`）私下傳給朋友即可自動帶入。
+
+## 部署：GCP Cloud Run（雙人後端・安全省錢）
+
+將專案推送或於本機透過 `gcloud` 一鍵部署（鎖定 `max-instances=1` 封頂帳單上限，無人時自動縮至 0）：
+
+```bash
+gcloud run deploy kanne-lawine-coop \
+  --source . \
+  --region asia-east1 \
+  --allow-unauthenticated \
+  --max-instances 1 \
+  --min-instances 0 \
+  --cpu 1 \
+  --memory 256Mi \
+  --timeout 3600 \
+  --set-env-vars "COOP_PASSCODES=換成你的私密通行碼1,換成朋友通行碼2,ALLOWED_ORIGINS=https://<你的帳號>.github.io,MAX_ROOMS=4,MAX_CONNECTIONS=10"
+```
+
+> 建議同時在 GCP Billing → **預算與快訊（Budgets & alerts）** 設定每月提醒；長期不約戰時，也可在 Cloud Run 暫切為 *Require authentication* 直接在邊緣封鎖所有外部請求。

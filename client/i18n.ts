@@ -1001,7 +1001,9 @@ export type CanvasTextKey =
   | 'barrier_block'
   | 'supply_rush'
   | 'guard_break'
-  | 'vent_frozen';
+  | 'vent_frozen'
+  | 'downed'
+  | 'revive';
 
 export function getCanvasText(
   key: CanvasTextKey,
@@ -1024,6 +1026,10 @@ export function getCanvasText(
         return 'GUARD BREAK!';
       case 'vent_frozen':
         return 'FROZEN';
+      case 'downed':
+        return 'DOWNED!';
+      case 'revive':
+        return `REVIVE ${amount ?? 0}%`;
     }
   }
   switch (key) {
@@ -1041,6 +1047,10 @@ export function getCanvasText(
       return '破防碎甲!';
     case 'vent_frozen':
       return '凍封';
+    case 'downed':
+      return '倒地!';
+    case 'revive':
+      return `救援 ${amount ?? 0}%`;
   }
 }
 
@@ -1059,18 +1069,47 @@ export interface UiStrings {
   coopBtn: string;
   lobbyFooterHtml: string;
 
-  // Co-op modal
+  // Co-op modal & 2P room
   coopModalTitle: string;
   coopModalLeadHtml: string;
   coopSoloTitle: string;
   coopSoloDesc: string;
   coopOnlineTitle: string;
   coopOnlineDesc: string;
+  coopServerUrlLabel: string;
+  coopServerUrlPlaceholder: string;
+  coopPlayerNameLabel: string;
+  coopPlayerNamePlaceholder: string;
   coopPasscodeLabel: string;
   coopPasscodePlaceholder: string;
   coopRoomCodeLabel: string;
   coopRoomCodePlaceholder: string;
+  coopCreateBtn: string;
+  coopJoinBtn: string;
+  coopConnectingBtn: string;
   coopModalNote: string;
+  coopRoomBannerTitle: string;
+  coopRoomCodePrefix: string;
+  coopCopyCodeBtn: string;
+  coopCopyInviteBtn: string;
+  coopCopiedBtn: string;
+  coopLeaveRoomBtn: string;
+  coopYouTag: string;
+  coopPartnerTag: string;
+  coopSlotOpen: string;
+  coopSwapHint: string;
+  coopReadyBtn: string;
+  coopCancelReadyBtn: string;
+  coopWaitingPartnerBtn: string;
+  coopReadyStatus: (ready: number, total: number) => string;
+  coopPartnerReady: string;
+  coopPartnerPreparing: string;
+  coopPrepWaiting: string;
+  coopPrepCancelReady: string;
+  coopHudDowned: string;
+  coopHudReviving: (pct: number) => string;
+  coopDisconnectedNotice: string;
+  coopErrorByCode: (code: string, retryAfterSec?: number) => string;
   returnLobbyBtn: string;
 
   // Cutscene
@@ -1146,22 +1185,78 @@ const UI_ZH: UiStrings = {
   storyToggleOff: '幕間劇情：略過',
   storyToggleDesc: '播放關卡間的角色對話演出，也可隨時按略過',
   startSoloBtn: '▶ 開始單人冒險',
-  coopBtn: '👥 雙人合作（即將開放）',
+  coopBtn: '👥 雙人連線合作',
   lobbyFooterHtml:
     '操作：<strong>WASD / 方向鍵</strong> 移動・自動詠唱・升級按 <strong>1 / 2 / 3</strong> 挑選強化・過關後於整備室配置術式與能力',
 
-  coopModalTitle: '👥 雙人合作模式（籌備中）',
+  coopModalTitle: '👥 雙人連線合作',
   coopModalLeadHtml:
-    '雙人模式將由兩位玩家分別扮演<strong>康涅</strong>與<strong>拉比涅</strong>並肩作戰，並觸發跨角色「操水潮濕 × 冰箭凍結碎冰」連攜技。',
-  coopSoloTitle: '單人冒險（現已開放）',
-  coopSoloDesc: '隨時即可於本機單人暢玩完整試煉章節。',
-  coopOnlineTitle: '雙人連線（即將開放）',
-  coopOnlineDesc: '由房主輸入通行碼開房，夥伴輸入 6 碼房號即可組隊加入。',
-  coopPasscodeLabel: '房主通行碼',
-  coopPasscodePlaceholder: '尚未開放',
-  coopRoomCodeLabel: '或輸入 6 碼房號加入隊伍',
+    '與夥伴分別扮演<strong>康涅</strong>與<strong>拉比涅</strong>並肩作戰，觸發「操水潮濕 × 冰箭凍結碎冰」跨角連攜、共享經驗與倒地救援。',
+  coopSoloTitle: '單人冒險（離線免費）',
+  coopSoloDesc: '不需伺服器，隨時於本機暢玩完整試煉章節。',
+  coopOnlineTitle: '雙人認證房間',
+  coopOnlineDesc: '雙方皆須輸入通行碼驗證登入，再以 6 碼房號組隊。',
+  coopServerUrlLabel: '雙人伺服器位址',
+  coopServerUrlPlaceholder: '例：http://127.0.0.1:5189 或 https://your-server.run.app',
+  coopPlayerNameLabel: '玩家暱稱',
+  coopPlayerNamePlaceholder: '例：康涅玩家',
+  coopPasscodeLabel: '邀請通行碼（雙方皆需驗證）',
+  coopPasscodePlaceholder: '輸入伺服器通行碼',
+  coopRoomCodeLabel: '6 碼房號（加入隊伍用）',
   coopRoomCodePlaceholder: '例：K7M2P9',
-  coopModalNote: '雙人連線大廳正在準備中，敬請期待！',
+  coopCreateBtn: '✦ 建立雙人房間',
+  coopJoinBtn: '→ 輸入房號加入',
+  coopConnectingBtn: '連線驗證中…',
+  coopModalNote: '提示：透過帶 ?coop=伺服器位址 的專屬連結分享給夥伴，即可自動帶入位址，不需把伺服器暴露在公開頁面。',
+  coopRoomBannerTitle: '雙人連線房間',
+  coopRoomCodePrefix: '房號',
+  coopCopyCodeBtn: '複製房號',
+  coopCopyInviteBtn: '複製邀請連結',
+  coopCopiedBtn: '已複製 ✓',
+  coopLeaveRoomBtn: '離開房間（切回單人）',
+  coopYouTag: '你',
+  coopPartnerTag: '夥伴',
+  coopSlotOpen: '等待夥伴加入…',
+  coopSwapHint: '點擊另一張角色卡可與夥伴互換（強制 1 康涅 ＋ 1 拉比涅）',
+  coopReadyBtn: '✓ 準備完成',
+  coopCancelReadyBtn: '已準備 ✓（點此取消）',
+  coopWaitingPartnerBtn: '等待夥伴加入房間 (1/2)',
+  coopReadyStatus: (ready, total) => `準備狀態：${ready}/${total}`,
+  coopPartnerReady: '夥伴已準備 ✓',
+  coopPartnerPreparing: '夥伴整備中…',
+  coopPrepWaiting: '已準備 ✓・等待夥伴完成整備…',
+  coopPrepCancelReady: '取消準備',
+  coopHudDowned: '⚠ 倒地！靠近讀條救援',
+  coopHudReviving: (pct) => `✦ 救援中 ${pct}%`,
+  coopDisconnectedNotice: '雙人連線已中斷，已自動切回本機單人模式。',
+  coopErrorByCode: (code, retryAfterSec) => {
+    switch (code) {
+      case 'MISSING_SERVER_URL':
+        return '請先輸入雙人伺服器位址。';
+      case 'MISSING_PASSCODE':
+        return '請輸入邀請通行碼。';
+      case 'INVALID_PASSCODE':
+        return '邀請通行碼無效或已過期。';
+      case 'RATE_LIMITED':
+        return `錯誤次數過多，請於 ${retryAfterSec ?? 60} 秒後再試。`;
+      case 'ORIGIN_FORBIDDEN':
+        return '此來源網域未獲伺服器允許連線。';
+      case 'INVALID_ROOM_CODE':
+        return '請輸入有效的 6 碼房間代號。';
+      case 'ROOM_NOT_FOUND':
+        return '找不到此房間代號，請確認房號是否正確。';
+      case 'ROOM_FULL':
+        return '此房間已滿（上限 2 人）。';
+      case 'ROOM_IN_PROGRESS':
+        return '該房間正在戰鬥中，請等房內玩家返回大廳後再加入。';
+      case 'SERVER_FULL':
+        return '伺服器已達同時房間上限，請稍候或先遊玩單人模式。';
+      case 'TIMEOUT':
+        return '連線逾時，請確認伺服器已啟動。';
+      default:
+        return '無法連線至雙人伺服器，請確認位址與網路狀態。';
+    }
+  },
   returnLobbyBtn: '返回大廳',
 
   skipCutsceneBtn: '略過劇情 ⏭',
@@ -1241,22 +1336,78 @@ const UI_EN: UiStrings = {
   storyToggleOff: 'Interludes: SKIP',
   storyToggleDesc: 'Play character dialogues between stages (skippable anytime)',
   startSoloBtn: '▶ Start Solo Trial',
-  coopBtn: '👥 2P Co-op (Coming Soon)',
+  coopBtn: '👥 2P Online Co-op',
   lobbyFooterHtml:
     'Controls: <strong>WASD / Arrows</strong> to Move · Auto-Cast · Press <strong>1 / 2 / 3</strong> on Level-Up · Upgrade Spells & Stats in Prep Room',
 
-  coopModalTitle: '👥 2-Player Co-op (In Preparation)',
+  coopModalTitle: '👥 2-Player Online Co-op',
   coopModalLeadHtml:
-    'Team up as <strong>Kanne</strong> and <strong>Lawine</strong> side by side, triggering cross-mage "Water Wet × Ice Freeze & Shatter" elemental combos.',
-  coopSoloTitle: 'Solo Adventure (Available Now)',
-  coopSoloDesc: 'Play the full trial chapters offline anytime on this device.',
-  coopOnlineTitle: 'Online 2P Co-op (Coming Soon)',
-  coopOnlineDesc: 'Host opens a room with a passcode; partner joins via a 6-digit room code.',
-  coopPasscodeLabel: 'Host Passcode',
-  coopPasscodePlaceholder: 'Not yet open',
-  coopRoomCodeLabel: 'Or Enter 6-Digit Room Code',
+    'Team up as <strong>Kanne</strong> and <strong>Lawine</strong> side by side, triggering "Water Wet × Ice Freeze & Shatter" elemental combos, shared XP, and proximity revives.',
+  coopSoloTitle: 'Solo Adventure (Free Offline)',
+  coopSoloDesc: 'Runs locally with zero server needed anytime.',
+  coopOnlineTitle: 'Authenticated 2P Room',
+  coopOnlineDesc: 'Both players sign in with an invite passcode, then pair via a 6-char room code.',
+  coopServerUrlLabel: 'Co-op Server URL',
+  coopServerUrlPlaceholder: 'e.g. http://127.0.0.1:5189 or https://your-server.run.app',
+  coopPlayerNameLabel: 'Player Name',
+  coopPlayerNamePlaceholder: 'e.g. KanneMain',
+  coopPasscodeLabel: 'Invite Passcode (Required for both players)',
+  coopPasscodePlaceholder: 'Enter server invite passcode',
+  coopRoomCodeLabel: '6-Char Room Code (To join a room)',
   coopRoomCodePlaceholder: 'e.g. K7M2P9',
-  coopModalNote: 'The 2-player online lobby is in preparation — stay tuned!',
+  coopCreateBtn: '✦ Create 2P Room',
+  coopJoinBtn: '→ Join Room',
+  coopConnectingBtn: 'Authenticating…',
+  coopModalNote: 'Tip: Share a private ?coop=SERVER_URL link with your friend so the server address never has to be exposed on public pages.',
+  coopRoomBannerTitle: '2P ONLINE ROOM',
+  coopRoomCodePrefix: 'ROOM',
+  coopCopyCodeBtn: 'Copy Code',
+  coopCopyInviteBtn: 'Copy Invite Link',
+  coopCopiedBtn: 'Copied ✓',
+  coopLeaveRoomBtn: 'Leave Room (Back to Solo)',
+  coopYouTag: 'YOU',
+  coopPartnerTag: 'PARTNER',
+  coopSlotOpen: 'Waiting for partner…',
+  coopSwapHint: 'Click the other card to swap characters (strictly 1 Kanne + 1 Lawine)',
+  coopReadyBtn: '✓ Ready Up',
+  coopCancelReadyBtn: 'Ready ✓ (Click to Cancel)',
+  coopWaitingPartnerBtn: 'Waiting for Partner (1/2)',
+  coopReadyStatus: (ready, total) => `Ready: ${ready}/${total}`,
+  coopPartnerReady: 'Partner Ready ✓',
+  coopPartnerPreparing: 'Partner Preparing…',
+  coopPrepWaiting: 'Ready ✓ · Waiting for partner…',
+  coopPrepCancelReady: 'Cancel Ready',
+  coopHudDowned: '⚠ DOWNED! Stand close to revive',
+  coopHudReviving: (pct) => `✦ Reviving ${pct}%`,
+  coopDisconnectedNotice: 'Co-op connection closed — switched back to offline Solo mode.',
+  coopErrorByCode: (code, retryAfterSec) => {
+    switch (code) {
+      case 'MISSING_SERVER_URL':
+        return 'Please enter a co-op server URL.';
+      case 'MISSING_PASSCODE':
+        return 'Please enter the invite passcode.';
+      case 'INVALID_PASSCODE':
+        return 'Invalid or expired invite passcode.';
+      case 'RATE_LIMITED':
+        return `Too many failed attempts. Retry in ${retryAfterSec ?? 60}s.`;
+      case 'ORIGIN_FORBIDDEN':
+        return 'This origin is not allowed by the co-op server.';
+      case 'INVALID_ROOM_CODE':
+        return 'Please enter a valid 6-character room code.';
+      case 'ROOM_NOT_FOUND':
+        return 'Room code not found. Double-check the code.';
+      case 'ROOM_FULL':
+        return 'This room is already full (2/2).';
+      case 'ROOM_IN_PROGRESS':
+        return 'This room is currently in a run. Wait until they return to lobby.';
+      case 'SERVER_FULL':
+        return 'Server reached its active room limit. Try again later or play Solo.';
+      case 'TIMEOUT':
+        return 'Connection timed out. Check that the server is running.';
+      default:
+        return 'Could not connect to the co-op server. Check the URL and network.';
+    }
+  },
   returnLobbyBtn: 'Back to Lobby',
 
   skipCutsceneBtn: 'Skip ⏭',
