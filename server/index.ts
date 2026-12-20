@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
 import type { Duplex } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GameEngine } from '../shared/engine.js';
 import {
@@ -634,7 +636,7 @@ export function createCoopServer(overrides?: Partial<ServerConfig>): CoopServerI
 // Launch server directly when invoked via `npm run server:dev` or Docker CMD
 const isDirectRun =
   typeof process.argv[1] === 'string' &&
-  import.meta.url === `file://${process.argv[1]}`;
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isDirectRun) {
   const coop = createCoopServer();

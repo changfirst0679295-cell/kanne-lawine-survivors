@@ -15,4 +15,4 @@ ENV PORT=8080
 
 EXPOSE 8080
 
-CMD ["npx", "tsx", "server/index.ts"]
+CMD ["./node_modules/.bin/tsx", "server/index.ts"]
