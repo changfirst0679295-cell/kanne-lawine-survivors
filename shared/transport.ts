@@ -17,4 +17,5 @@ export interface GameTransport {
   onSnapshot(listener: SnapshotListener): () => void;
   onDisconnect?(listener: (reason: string) => void): () => void;
   getLatestSnapshot(): RoomSnapshot | null;
+  getPingMs?(): number | null;
 }

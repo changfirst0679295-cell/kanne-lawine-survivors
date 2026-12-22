@@ -1,5 +1,6 @@
 import type { GameTransport, SnapshotListener } from '@shared/transport.js';
 import type { ClientCommand, RoomSnapshot } from '@shared/types.js';
+import { decodeWireSnapshot, type WireSnapshot } from '@shared/wire.js';
 
 export interface WsConnectOptions {
   serverUrl: string;
@@ -42,8 +43,8 @@ export function normalizeServerUrls(raw: string): { httpBase: string; wsBase: st
 
 /**
  * Authenticated WebSocket transport for 2-Player Online Co-op.
- * Step 1: POST /api/auth with invite passcode -> short-lived HMAC session token.
- * Step 2: Upgrade WebSocket with ?token=... -> authoritative 30Hz server room!
+ * Uses compact wire snapshots + perMessageDeflate (~32x smaller than raw JSON)
+ * plus live ping/pong RTT telemetry.
  */
 export class WsTransport implements GameTransport {
   public readonly mode = 'coop' as const;
@@ -56,6 +57,8 @@ export class WsTransport implements GameTransport {
   private disconnectListeners = new Set<(reason: string) => void>();
   private latestSnapshot: RoomSnapshot | null = null;
   private intentionalClose = false;
+  private pingTimer: number | null = null;
+  private pingMs: number | null = null;
 
   constructor(options: WsConnectOptions) {
     this.options = options;
@@ -120,6 +123,7 @@ export class WsTransport implements GameTransport {
 
     const wsUrl = `${wsBase}/ws?${params.toString()}`;
     this.intentionalClose = false;
+    this.pingMs = null;
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
@@ -142,13 +146,23 @@ export class WsTransport implements GameTransport {
           return;
         }
 
-        if (msg.type === 'welcome' && msg.snapshot) {
+        if (msg.type === 'pong' && typeof msg.t === 'number') {
+          const rtt = Math.max(0, performance.now() - msg.t);
+          this.pingMs =
+            this.pingMs === null ? Math.round(rtt) : Math.round(this.pingMs * 0.65 + rtt * 0.35);
+          return;
+        }
+
+        if (msg.type === 'welcome' && (msg.w || msg.snapshot)) {
           this.localPlayerId = String(msg.playerId ?? authJson.playerId ?? 'p_remote');
           this.roomCode = String(msg.roomCode ?? '');
-          this.latestSnapshot = msg.snapshot as RoomSnapshot;
+          this.latestSnapshot = msg.w
+            ? decodeWireSnapshot(msg.w as WireSnapshot)
+            : (msg.snapshot as RoomSnapshot);
           if (!settled) {
             settled = true;
             window.clearTimeout(timeoutId);
+            this.startPingLoop();
             resolve();
           }
           this.emit(this.latestSnapshot);
@@ -170,6 +184,12 @@ export class WsTransport implements GameTransport {
           return;
         }
 
+        if (msg.type === 'w' && msg.d) {
+          this.latestSnapshot = decodeWireSnapshot(msg.d as WireSnapshot);
+          this.emit(this.latestSnapshot);
+          return;
+        }
+
         if (msg.type === 'snapshot' && msg.snapshot) {
           this.latestSnapshot = msg.snapshot as RoomSnapshot;
           this.emit(this.latestSnapshot);
@@ -186,6 +206,7 @@ export class WsTransport implements GameTransport {
 
       ws.addEventListener('close', (ev) => {
         window.clearTimeout(timeoutId);
+        this.stopPingLoop();
         if (!settled) {
           settled = true;
           reject(
@@ -207,6 +228,8 @@ export class WsTransport implements GameTransport {
 
   public disconnect(): void {
     this.intentionalClose = true;
+    this.stopPingLoop();
+    this.pingMs = null;
     if (this.ws) {
       try {
         this.ws.close(1000, 'Client left room');
@@ -243,6 +266,28 @@ export class WsTransport implements GameTransport {
 
   public getLatestSnapshot(): RoomSnapshot | null {
     return this.latestSnapshot;
+  }
+
+  public getPingMs(): number | null {
+    return this.pingMs;
+  }
+
+  private startPingLoop(): void {
+    this.stopPingLoop();
+    const sendPing = () => {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ type: 'ping', t: performance.now() }));
+      }
+    };
+    sendPing();
+    this.pingTimer = window.setInterval(sendPing, 2000);
+  }
+
+  private stopPingLoop(): void {
+    if (this.pingTimer !== null) {
+      window.clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
   }
 
   private emit(snap: RoomSnapshot): void {

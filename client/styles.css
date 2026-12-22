@@ -541,6 +541,30 @@ body {
   background: rgba(26, 31, 52, 0.78);
 }
 
+.hud-ping-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  font-family: monospace;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(16, 32, 28, 0.82);
+  border: 1px solid #5be38c;
+  color: #9ff7bd;
+}
+
+.hud-ping-pill.warn {
+  background: rgba(44, 34, 14, 0.84);
+  border-color: #ffd866;
+  color: #fff0a8;
+}
+
+.hud-ping-pill.bad {
+  background: rgba(54, 16, 24, 0.88);
+  border-color: #ff6b7b;
+  color: #ffc7ce;
+}
+
 .hud-skills-box {
   display: flex;
   gap: 4px;

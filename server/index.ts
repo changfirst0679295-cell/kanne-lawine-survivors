@@ -10,10 +10,10 @@ import {
   type CharacterId,
   type ClientCommand,
   type RoomSnapshot,
-  type SimEvent,
   type SkillId,
   type StatId,
 } from '../shared/types.js';
+import { encodeWireSnapshot } from '../shared/wire.js';
 import {
   IpRateLimiter,
   sanitizePlayerName,
@@ -43,8 +43,6 @@ export interface ManagedRoom {
   createdAt: number;
   lastActivityAt: number;
   sockets: Map<string, WebSocket>;
-  broadcastTick: number;
-  pendingEvents: SimEvent[];
 }
 
 export interface RoomActionError {
@@ -150,8 +148,6 @@ export class CoopRoomManager {
       createdAt: now,
       lastActivityAt: now,
       sockets: new Map([[hostPlayerId, ws]]),
-      broadcastTick: 0,
-      pendingEvents: [],
     };
     this.rooms.set(code, room);
     this.ensureTickLoop();
@@ -216,12 +212,17 @@ export class CoopRoomManager {
     }
   }
 
-  public broadcastSnapshot(room: ManagedRoom, snapshot: RoomSnapshot): void {
-    const payload = JSON.stringify({ type: 'snapshot', snapshot });
+  public broadcastSnapshot(
+    room: ManagedRoom,
+    snapshot: RoomSnapshot,
+    allowDropIfCongested = false,
+  ): void {
+    const payload = JSON.stringify({ type: 'w', d: encodeWireSnapshot(snapshot) });
     for (const sock of room.sockets.values()) {
-      if (sock.readyState === WebSocket.OPEN) {
-        sock.send(payload);
-      }
+      if (sock.readyState !== WebSocket.OPEN) continue;
+      // Backpressure guard: prevent TCP bufferbloat queueing multi-second lag on slow links
+      if (allowDropIfCongested && sock.bufferedAmount > 48 * 1024) continue;
+      sock.send(payload);
     }
   }
 
@@ -280,27 +281,9 @@ export class CoopRoomManager {
 
       const snap = room.engine.step();
       room.lastActivityAt = now;
-      room.broadcastTick = (room.broadcastTick + 1) % 3;
-
-      // 30Hz simulation -> 20Hz network broadcast with lossless event merging!
       const phaseChanged = snap.phase !== 'PLAYING';
-      if (!phaseChanged && room.broadcastTick === 1) {
-        if (snap.events.length > 0) {
-          room.pendingEvents.push(...snap.events);
-        }
-        continue;
-      }
-
-      if (room.pendingEvents.length > 0) {
-        const merged: RoomSnapshot = {
-          ...snap,
-          events: [...room.pendingEvents, ...snap.events],
-        };
-        room.pendingEvents = [];
-        this.broadcastSnapshot(room, merged);
-      } else {
-        this.broadcastSnapshot(room, snap);
-      }
+      // Compact wire + zlib frames are ~1.4 KB -> full 30Hz sync stays under ~0.4 Mbps!
+      this.broadcastSnapshot(room, snap, !phaseChanged && snap.events.length === 0);
     }
     this.stopTickLoopIfIdle();
   }
@@ -399,7 +382,14 @@ export function createCoopServer(overrides?: Partial<ServerConfig>): CoopServerI
 
   const manager = new CoopRoomManager(config);
   const rateLimiter = new IpRateLimiter(config.rateLimitMaxFailures, config.rateLimitWindowMs);
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 2048,
+    perMessageDeflate: {
+      zlibDeflateOptions: { level: 1 },
+      threshold: 256,
+    },
+  });
   let activeConnections = 0;
 
   const server = http.createServer(async (req, res) => {
@@ -516,6 +506,9 @@ export function createCoopServer(overrides?: Partial<ServerConfig>): CoopServerI
     const roomCode = urlObj.searchParams.get('roomCode') ?? '';
     const storyEnabled = urlObj.searchParams.get('story') !== '0';
 
+    // Disable TCP Nagle buffering so small input/snapshot packets flush immediately
+    req.socket.setNoDelay?.(true);
+
     wss.handleUpgrade(req, socket, head, (ws) => {
       handleAuthenticatedSocket(ws, session, action, roomCode, storyEnabled);
     });
@@ -575,7 +568,7 @@ export function createCoopServer(overrides?: Partial<ServerConfig>): CoopServerI
         type: 'welcome',
         roomCode: room.code,
         playerId: session.sub,
-        snapshot: initialSnap,
+        w: encodeWireSnapshot(initialSnap),
       }),
     );
     // Notify the other player in the room immediately if someone just joined
@@ -586,7 +579,13 @@ export function createCoopServer(overrides?: Partial<ServerConfig>): CoopServerI
     ws.on('message', (raw) => {
       try {
         const text = typeof raw === 'string' ? raw : raw.toString('utf8');
-        const msg = JSON.parse(text) as { type?: string; command?: unknown };
+        const msg = JSON.parse(text) as { type?: string; command?: unknown; t?: unknown };
+        if (msg.type === 'ping' && typeof msg.t === 'number') {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'pong', t: msg.t }));
+          }
+          return;
+        }
         if (msg.type === 'cmd') {
           const cmd = parseClientCommand(msg.command);
           if (cmd) {

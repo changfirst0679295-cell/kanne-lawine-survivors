@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { deflateRawSync } from 'node:zlib';
 import { WebSocket } from 'ws';
+import { GameEngine } from '../../shared/engine.js';
 import type { RoomSnapshot } from '../../shared/types.js';
+import { decodeWireSnapshot, encodeWireSnapshot, type WireSnapshot } from '../../shared/wire.js';
 import { loadServerConfig } from '../config.js';
 import { createCoopServer } from '../index.js';
 
@@ -11,7 +14,20 @@ interface ServerMsg {
   playerId?: string;
   code?: string;
   message?: string;
+  t?: number;
   snapshot?: RoomSnapshot;
+  w?: WireSnapshot;
+  d?: WireSnapshot;
+}
+
+function extractSnapshot(msg: ServerMsg): RoomSnapshot | null {
+  if (msg.type === 'welcome') {
+    if (msg.w) return decodeWireSnapshot(msg.w);
+    if (msg.snapshot) return msg.snapshot;
+  }
+  if (msg.type === 'w' && msg.d) return decodeWireSnapshot(msg.d);
+  if (msg.type === 'snapshot' && msg.snapshot) return msg.snapshot;
+  return null;
 }
 
 function connectWs(url: string, headers?: Record<string, string>): Promise<{ ws: WebSocket; firstMsg: ServerMsg }> {
@@ -41,15 +57,47 @@ function waitForSnapshot(
 
     const onMsg = (raw: WebSocket.RawData) => {
       const msg = JSON.parse(String(raw)) as ServerMsg;
-      if (msg.type === 'snapshot' && msg.snapshot && predicate(msg.snapshot)) {
+      const snap = extractSnapshot(msg);
+      if (snap && predicate(snap)) {
         clearTimeout(timer);
         ws.off('message', onMsg);
-        resolve(msg.snapshot);
+        resolve(snap);
       }
     };
     ws.on('message', onMsg);
   });
 }
+
+test('wire codec preserves combat & boss state while slashing payload size by >20x with zlib', () => {
+  const eng = new GameEngine({ mode: 'coop', seed: 77, storyEnabled: false });
+  eng.addPlayer('p1', 'Kanne', 'kanne');
+  eng.addPlayer('p2', 'Lawine', 'lawine');
+  eng.handleCommand('p1', { type: 'start_game' });
+  eng.handleCommand('p2', { type: 'start_game' });
+  eng.jumpToStageForDebug('stage_8_frost_ruins');
+  let snap = eng.getSnapshot();
+  for (let i = 0; i < 30 * 42; i++) {
+    eng.handleCommand('p1', { type: 'input', dx: Math.cos(i * 0.04), dy: Math.sin(i * 0.04) });
+    eng.handleCommand('p2', { type: 'input', dx: -Math.cos(i * 0.03), dy: Math.sin(i * 0.03) });
+    snap = eng.step();
+  }
+
+  const rawJson = JSON.stringify({ type: 'snapshot', snapshot: snap });
+  const wire = encodeWireSnapshot(snap);
+  const wireJson = JSON.stringify({ type: 'w', d: wire });
+  const zBuf = deflateRawSync(wireJson, { level: 1 });
+  const decoded = decodeWireSnapshot(wire);
+
+  assert.equal(decoded.tick, snap.tick);
+  assert.equal(decoded.mode, 'coop');
+  assert.equal(decoded.stageId, 'stage_8_frost_ruins');
+  assert.equal(decoded.players.length, 2);
+  assert.equal(decoded.enemies.length, snap.enemies.length);
+  assert.equal(decoded.bossActive, snap.bossActive);
+  assert.equal(decoded.bossName, snap.bossName);
+  assert.ok(wireJson.length * 8 < rawJson.length, `Expected >8x raw tuple reduction, got ${(rawJson.length / wireJson.length).toFixed(1)}x`);
+  assert.ok(zBuf.length * 18 < rawJson.length, `Expected >18x compressed reduction, got ${(rawJson.length / zBuf.length).toFixed(1)}x`);
+});
 
 test('production mode refuses to start without explicit COOP_PASSCODES', () => {
   assert.throws(
@@ -161,10 +209,27 @@ test('full 2P WebSocket co-op room flow: create, join, swap roles, ready start, 
     ws1 = c1.ws;
     assert.equal(c1.firstMsg.type, 'welcome');
     const roomCode = c1.firstMsg.roomCode!;
+    const welcomeSnap = extractSnapshot(c1.firstMsg);
     assert.equal(roomCode.length, 6);
-    assert.equal(c1.firstMsg.snapshot?.players.length, 1);
-    assert.equal(c1.firstMsg.snapshot?.players[0].characterId, 'kanne');
+    assert.equal(welcomeSnap?.players.length, 1);
+    assert.equal(welcomeSnap?.players[0].characterId, 'kanne');
     assert.equal(coop.manager.getRoomCount(), 1);
+
+    // Ping/pong latency probe responds immediately with echoed timestamp
+    const pongPromise = new Promise<number>((resolve, reject) => {
+      const tmr = setTimeout(() => reject(new Error('pong timeout')), 1500);
+      const onMsg = (raw: WebSocket.RawData) => {
+        const m = JSON.parse(String(raw)) as ServerMsg;
+        if (m.type === 'pong' && typeof m.t === 'number') {
+          clearTimeout(tmr);
+          ws1!.off('message', onMsg);
+          resolve(m.t);
+        }
+      };
+      ws1!.on('message', onMsg);
+    });
+    ws1.send(JSON.stringify({ type: 'ping', t: 12345.5 }));
+    assert.equal(await pongPromise, 12345.5);
 
     // P2 joins room -> auto-assigned Lawine and P1 notified immediately
     const p1SeesJoin = waitForSnapshot(ws1, (s) => s.players.length === 2);

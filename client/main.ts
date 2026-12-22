@@ -78,6 +78,7 @@ async function bootstrap(): Promise<void> {
     pressedKeys.clear();
     lastSentDx = 0;
     lastSentDy = 0;
+    renderer.setLocalInput(0, 0);
   };
 
   let ui!: UIController;
@@ -105,6 +106,7 @@ async function bootstrap(): Promise<void> {
       latestSnapshot = snap;
       renderer.ingestSnapshot(snap);
       audio.handleEvents(snap.events);
+      ui.setPingMs(nextTransport.getPingMs?.() ?? null);
       ui.update(snap);
     });
 
@@ -207,6 +209,7 @@ async function bootstrap(): Promise<void> {
     if (dx !== lastSentDx || dy !== lastSentDy) {
       lastSentDx = dx;
       lastSentDy = dy;
+      renderer.setLocalInput(dx, dy);
       activeTransport.send({ type: 'input', dx, dy });
     }
   };

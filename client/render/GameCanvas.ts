@@ -1,3 +1,4 @@
+import { CHARACTERS } from '@shared/config/characters.js';
 import { STAGES, INITIAL_STAGE_ID } from '@shared/config/stages.js';
 import type {
   EnemyState,
@@ -69,6 +70,12 @@ export class GameCanvas {
   private shakeMagnitude = 0;
   private visualTime = 0;
   private lastProcessedTick = -1;
+  private lastSnapTimeMs = 0;
+  private lastSnapStageId = '';
+  private lastSnapPhase = '';
+  private localInputDx = 0;
+  private localInputDy = 0;
+  private smoothedPos = new Map<string, { x: number; y: number }>();
 
   private particles: PixelParticle[] = [];
   private rings: RingWaveFx[] = [];
@@ -83,8 +90,32 @@ export class GameCanvas {
     this.atlas = getSpriteAtlas();
   }
 
+  public setLocalInput(dx: number, dy: number): void {
+    const len = Math.hypot(dx, dy);
+    if (len > 1) {
+      this.localInputDx = dx / len;
+      this.localInputDy = dy / len;
+    } else if (len < 0.01) {
+      this.localInputDx = 0;
+      this.localInputDy = 0;
+    } else {
+      this.localInputDx = dx;
+      this.localInputDy = dy;
+    }
+  }
+
   public ingestSnapshot(snapshot: RoomSnapshot): void {
-    if (snapshot.tick === this.lastProcessedTick) return;
+    const stageChanged =
+      snapshot.stageId !== this.lastSnapStageId || snapshot.phase !== this.lastSnapPhase;
+    this.lastSnapStageId = snapshot.stageId;
+    this.lastSnapPhase = snapshot.phase;
+    this.lastSnapTimeMs = performance.now();
+
+    if (stageChanged || snapshot.phase !== 'PLAYING') {
+      this.smoothedPos.clear();
+    }
+
+    if (snapshot.tick === this.lastProcessedTick && !stageChanged) return;
     this.lastProcessedTick = snapshot.tick;
 
     if (snapshot.phase !== 'PLAYING') {
@@ -425,14 +456,23 @@ export class GameCanvas {
     const stage = STAGES[snapshot?.stageId ?? INITIAL_STAGE_ID] ?? STAGES[INITIAL_STAGE_ID];
     const baked = getBakedStageMap(stage);
 
-    // Camera target: track local player in battle, or center on fountain in menus
+    const snapAgeSec =
+      snapshot && snapshot.phase === 'PLAYING'
+        ? Math.min(0.055, Math.max(0, (performance.now() - this.lastSnapTimeMs) / 1000))
+        : 0;
+    if (snapshot && snapshot.phase === 'PLAYING') {
+      this.updateSmoothedPositions(snapshot, stage, localPlayerId, dtSec, snapAgeSec);
+    }
+
+    // Camera target: track smoothed/predicted local player in battle, or center on fountain in menus
     const localPlayer = snapshot?.players.find((p) => p.id === localPlayerId) ?? snapshot?.players[0];
     let targetCamX = stage.width / 2 - VIEW_W / 2;
     let targetCamY = stage.height / 2 - VIEW_H / 2;
 
     if (snapshot && snapshot.phase === 'PLAYING' && localPlayer) {
-      targetCamX = localPlayer.x - VIEW_W / 2;
-      targetCamY = localPlayer.y - VIEW_H / 2;
+      const lpPos = this.smoothedPos.get(`p:${localPlayer.id}`) ?? localPlayer;
+      targetCamX = lpPos.x - VIEW_W / 2;
+      targetCamY = lpPos.y - VIEW_H / 2;
     } else {
       // Gentle scenic drift around central courtyard fountain in lobby/cutscene/prep
       targetCamX += Math.sin(this.visualTime * 0.25) * 28;
@@ -562,17 +602,28 @@ export class GameCanvas {
 
     if (snapshot && (snapshot.phase === 'PLAYING' || snapshot.phase === 'CUTSCENE')) {
       for (const enemy of snapshot.enemies) {
+        const pos = this.smoothedPos.get(`e:${enemy.id}`);
+        const drawEn = pos ? { ...enemy, x: pos.x, y: pos.y } : enemy;
         drawList.push({
-          sortY: enemy.y + enemy.radius * 0.5,
-          draw: () => this.drawEnemy(ctx, enemy),
+          sortY: drawEn.y + drawEn.radius * 0.5,
+          draw: () => this.drawEnemy(ctx, drawEn),
         });
       }
 
       const showPlayerTag = snapshot.players.length > 1;
       for (const player of snapshot.players) {
+        const pos = this.smoothedPos.get(`p:${player.id}`);
+        const isLocal = player.id === localPlayerId;
+        const predFacing: -1 | 1 =
+          isLocal && snapshot.mode === 'coop' && !player.downed && Math.abs(this.localInputDx) > 0.05
+            ? this.localInputDx < 0
+              ? -1
+              : 1
+            : player.facing;
+        const drawPl = pos ? { ...player, x: pos.x, y: pos.y, facing: predFacing } : player;
         drawList.push({
-          sortY: player.y + 8,
-          draw: () => this.drawPlayer(ctx, player, showPlayerTag, player.id === localPlayerId),
+          sortY: drawPl.y + 8,
+          draw: () => this.drawPlayer(ctx, drawPl, showPlayerTag, isLocal),
         });
       }
     }
@@ -586,8 +637,8 @@ export class GameCanvas {
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawBeams(ctx, snapshot);
       this.drawOrbitOrbs(ctx, snapshot);
-      this.drawProjectiles(ctx, snapshot);
-      this.drawEnemyProjectiles(ctx, snapshot);
+      this.drawProjectiles(ctx, snapshot, snapAgeSec);
+      this.drawEnemyProjectiles(ctx, snapshot, snapAgeSec);
       this.drawFallingWaterOrbs(ctx, snapshot);
       this.drawFallingIcicles(ctx, snapshot);
     }
@@ -609,6 +660,124 @@ export class GameCanvas {
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawOffscreenPointers(ctx, snapshot, Math.round(this.camX), Math.round(this.camY), localPlayerId);
       this.drawMinimap(ctx, snapshot, stage, localPlayerId);
+    }
+  }
+
+  private updateSmoothedPositions(
+    snapshot: RoomSnapshot,
+    stage: StageConfig,
+    localPlayerId: string,
+    dtSec: number,
+    snapAgeSec: number,
+  ): void {
+    const activeKeys = new Set<string>();
+    const minX = stage.wallThickness + 8;
+    const maxX = stage.width - stage.wallThickness - 8;
+    const minY = stage.wallThickness + 8;
+    const maxY = stage.height - stage.wallThickness - 8;
+
+    const blendRemote = 1 - Math.exp(-24 * dtSec);
+    const blendSoloLocal = 1 - Math.exp(-34 * dtSec);
+    const blendReconcile = 1 - Math.exp(-12 * dtSec);
+
+    for (const p of snapshot.players) {
+      const key = `p:${p.id}`;
+      activeKeys.add(key);
+      const isLocal = p.id === localPlayerId;
+      const cur = this.smoothedPos.get(key);
+
+      if (!cur) {
+        this.smoothedPos.set(key, { x: p.x, y: p.y });
+        continue;
+      }
+
+      if (isLocal && snapshot.mode === 'coop' && !p.downed) {
+        // Lightweight client-side movement prediction for zero-lag WASD feel in online co-op
+        const base = CHARACTERS[p.characterId].baseSpeed;
+        const rushMult = p.rushTimer > 0 ? 1.18 : 1.0;
+        const inFrost = snapshot.acidPools.some(
+          (ap) => ap.variant === 'frost' && Math.hypot(cur.x - ap.x, cur.y - ap.y) <= ap.radius + 4,
+        );
+        const speed =
+          base *
+          (1 + p.stats.speed * 0.04 + p.stageBonuses.speedPct) *
+          rushMult *
+          (inFrost ? 0.66 : 1.0);
+
+        let nx = cur.x + this.localInputDx * speed * dtSec;
+        let ny = cur.y + this.localInputDy * speed * dtSec;
+        nx = Math.max(minX, Math.min(maxX, nx));
+        ny = Math.max(minY, Math.min(maxY, ny));
+
+        // Gentle obstacle push-out so predicted movement never clips through walls/pillars
+        for (const obs of stage.obstacles) {
+          if (obs.shape === 'circle' && obs.r) {
+            const dx = nx - obs.x;
+            const dy = ny - obs.y;
+            const dist = Math.hypot(dx, dy);
+            const minD = obs.r + 8;
+            if (dist < minD && dist > 0.001) {
+              nx = obs.x + (dx / dist) * minD;
+              ny = obs.y + (dy / dist) * minD;
+            }
+          } else if (obs.shape === 'rect' && obs.w && obs.h) {
+            const halfW = obs.w / 2 + 8;
+            const halfH = obs.h / 2 + 8;
+            const dx = nx - obs.x;
+            const dy = ny - obs.y;
+            if (Math.abs(dx) < halfW && Math.abs(dy) < halfH) {
+              const penX = halfW - Math.abs(dx);
+              const penY = halfH - Math.abs(dy);
+              if (penX < penY) nx += dx >= 0 ? penX : -penX;
+              else ny += dy >= 0 ? penY : -penY;
+            }
+          }
+        }
+
+        const authX = p.x + p.vx * snapAgeSec;
+        const authY = p.y + p.vy * snapAgeSec;
+        const err = Math.hypot(authX - nx, authY - ny);
+        if (err > 38) {
+          cur.x = authX;
+          cur.y = authY;
+        } else {
+          cur.x = nx + (authX - nx) * blendReconcile;
+          cur.y = ny + (authY - ny) * blendReconcile;
+        }
+      } else {
+        const tx = p.downed ? p.x : p.x + p.vx * snapAgeSec;
+        const ty = p.downed ? p.y : p.y + p.vy * snapAgeSec;
+        if (Math.hypot(tx - cur.x, ty - cur.y) > 48) {
+          cur.x = tx;
+          cur.y = ty;
+        } else {
+          const b = isLocal ? blendSoloLocal : blendRemote;
+          cur.x += (tx - cur.x) * b;
+          cur.y += (ty - cur.y) * b;
+        }
+      }
+    }
+
+    for (const e of snapshot.enemies) {
+      const key = `e:${e.id}`;
+      activeKeys.add(key);
+      const cur = this.smoothedPos.get(key);
+      const frozenOrStunned = e.freezeTimer > 0 || e.stunTimer > 0;
+      const tx = frozenOrStunned ? e.x : e.x + e.vx * snapAgeSec;
+      const ty = frozenOrStunned ? e.y : e.y + e.vy * snapAgeSec;
+
+      if (!cur || Math.hypot(tx - cur.x, ty - cur.y) > 48) {
+        this.smoothedPos.set(key, { x: tx, y: ty });
+      } else {
+        cur.x += (tx - cur.x) * blendRemote;
+        cur.y += (ty - cur.y) * blendRemote;
+      }
+    }
+
+    for (const key of this.smoothedPos.keys()) {
+      if (!activeKeys.has(key)) {
+        this.smoothedPos.delete(key);
+      }
     }
   }
 
@@ -2011,10 +2180,14 @@ export class GameCanvas {
     }
   }
 
-  private drawProjectiles(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+  private drawProjectiles(
+    ctx: CanvasRenderingContext2D,
+    snapshot: RoomSnapshot,
+    snapAgeSec = 0,
+  ): void {
     for (const p of snapshot.projectiles) {
-      const x = Math.round(p.x);
-      const y = Math.round(p.y);
+      const x = Math.round(p.x + p.vx * snapAgeSec);
+      const y = Math.round(p.y + p.vy * snapAgeSec);
       if (p.skillId === 'ice_arrow') {
         const ang = Math.atan2(p.vy, p.vx);
         ctx.save();
@@ -2060,10 +2233,14 @@ export class GameCanvas {
     }
   }
 
-  private drawEnemyProjectiles(ctx: CanvasRenderingContext2D, snapshot: RoomSnapshot): void {
+  private drawEnemyProjectiles(
+    ctx: CanvasRenderingContext2D,
+    snapshot: RoomSnapshot,
+    snapAgeSec = 0,
+  ): void {
     for (const ep of snapshot.enemyProjectiles) {
-      const x = Math.round(ep.x);
-      const y = Math.round(ep.y);
+      const x = Math.round(ep.x + ep.vx * snapAgeSec);
+      const y = Math.round(ep.y + ep.vy * snapAgeSec);
       const r = Math.max(4, Math.round(ep.radius));
       if (ep.variant === 'frost') {
         // Razor-sharp crystalline Frost Wyrm shard rotated along its velocity vector!

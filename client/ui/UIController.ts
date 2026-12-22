@@ -108,10 +108,12 @@ export class UIController {
   private hudHintToggleBtn!: HTMLButtonElement;
   private hudLobbyBtn!: HTMLButtonElement;
   private hudLangBtn!: HTMLButtonElement;
+  private hudPingBadge!: HTMLElement;
   private hudSkills!: HTMLElement;
   private hudQuickPerks!: HTMLElement;
 
   private lastSnapshot: RoomSnapshot | null = null;
+  private currentPingMs: number | null = null;
   private lastOverlayKey = '';
   private lastHudSkillsKey = '';
   private lastQuickPerkKey = '';
@@ -207,6 +209,10 @@ export class UIController {
     }
   }
 
+  public setPingMs(pingMs: number | null): void {
+    this.currentPingMs = pingMs;
+  }
+
   private mountHudSkeleton(): void {
     const ui = getUiStrings();
     this.hudEl.innerHTML = `
@@ -282,6 +288,7 @@ export class UIController {
         <div class="hud-right-col">
           <div class="hud-skills-box pixel-box" id="hud-skills"></div>
           <div class="hud-right-btns">
+            <span class="hud-ping-pill hidden" id="hud-ping">0ms</span>
             ${renderLangToggleButton('hud-lang-btn', true)}
             <button class="pixel-btn tiny-btn" id="hud-hint-toggle" type="button">${ui.hudHintsOn}</button>
             <button class="pixel-btn tiny-btn" id="hud-lobby-btn" type="button">${ui.hudLobbyBtn}</button>
@@ -341,6 +348,7 @@ export class UIController {
     this.hudHintToggleBtn = this.hudEl.querySelector('#hud-hint-toggle')!;
     this.hudLobbyBtn = this.hudEl.querySelector('#hud-lobby-btn')!;
     this.hudLangBtn = this.hudEl.querySelector('#hud-lang-btn')!;
+    this.hudPingBadge = this.hudEl.querySelector('#hud-ping')!;
 
     this.hudLangBtn.addEventListener('click', () => {
       toggleLocale();
@@ -455,6 +463,15 @@ export class UIController {
       this.hudWaterBadge.classList.remove('carrying');
     }
     this.hudRushBadge.classList.toggle('hidden', player.rushTimer <= 0);
+
+    if (snap.mode === 'coop' && this.currentPingMs !== null) {
+      this.hudPingBadge.classList.remove('hidden');
+      this.hudPingBadge.textContent = `${this.currentPingMs}ms`;
+      this.hudPingBadge.classList.toggle('warn', this.currentPingMs >= 65 && this.currentPingMs < 130);
+      this.hudPingBadge.classList.toggle('bad', this.currentPingMs >= 130);
+    } else {
+      this.hudPingBadge.classList.add('hidden');
+    }
 
     // Compact Partner HUD card in 2P co-op
     const partner = snap.players.find((p) => p.id !== player.id) ?? null;
