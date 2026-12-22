@@ -173,6 +173,69 @@ body {
   font-size: 11px;
 }
 
+.audio-toggle-btn {
+  border-color: #7ea3cf;
+  background: rgba(24, 30, 54, 0.9);
+  padding: 5px 8px;
+  line-height: 1;
+}
+
+.audio-toggle-btn.compact {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.audio-toggle-btn.muted {
+  border-color: #706078;
+  opacity: 0.78;
+}
+
+.audio-popover {
+  position: fixed;
+  z-index: 40;
+  width: 220px;
+  padding: 10px 12px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: rgba(16, 19, 36, 0.96);
+  border-color: #8ab8e6;
+}
+
+.audio-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #ffe484;
+}
+
+.audio-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #cfd8f2;
+}
+
+.audio-slider-row span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.audio-slider-row strong {
+  font-family: monospace;
+  color: #8ee6ff;
+}
+
+.audio-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: #4ed4ff;
+  cursor: pointer;
+}
+
 /* ==================== HUD (Slim & Translucent Sightlines) ==================== */
 .hud-layer {
   position: absolute;
@@ -716,6 +779,9 @@ body {
   position: absolute;
   top: 10px;
   right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .title-kicker {
@@ -1285,6 +1351,9 @@ body {
   position: absolute;
   top: 10px;
   right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .end-portrait {

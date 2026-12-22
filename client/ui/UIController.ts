@@ -11,6 +11,7 @@ import {
   type RoomSnapshot,
 } from '@shared/types.js';
 import { getSpriteAtlas } from '../art/sprites.js';
+import type { AudioBus } from '../audio/AudioBus.js';
 import {
   getCharacterText,
   getCutsceneText,
@@ -56,6 +57,7 @@ export class UIController {
   private readonly root: HTMLElement;
   private readonly sendCmd: (cmd: ClientCommand) => void;
   private readonly coopActions: CoopUiActions;
+  private readonly audio: AudioBus;
   private readonly atlas = getSpriteAtlas();
 
   private localPlayerId: string;
@@ -66,6 +68,8 @@ export class UIController {
   private overlayEl: HTMLElement;
   private hudEl: HTMLElement;
   private modalEl: HTMLElement;
+  private audioPopoverEl!: HTMLElement;
+  private audioPopoverOpen = false;
 
   // Cached HUD element refs for flicker-free 30Hz updates
   private hudHpFill!: HTMLElement;
@@ -108,6 +112,7 @@ export class UIController {
   private hudHintToggleBtn!: HTMLButtonElement;
   private hudLobbyBtn!: HTMLButtonElement;
   private hudLangBtn!: HTMLButtonElement;
+  private hudAudioBtn!: HTMLButtonElement;
   private hudPingBadge!: HTMLElement;
   private hudSkills!: HTMLElement;
   private hudQuickPerks!: HTMLElement;
@@ -135,11 +140,13 @@ export class UIController {
     localPlayerId: string,
     sendCmd: (cmd: ClientCommand) => void,
     coopActions: CoopUiActions,
+    audio: AudioBus,
   ) {
     this.root = root;
     this.localPlayerId = localPlayerId;
     this.sendCmd = sendCmd;
     this.coopActions = coopActions;
+    this.audio = audio;
     this.activeServerUrl = coopActions.defaultServerUrl;
 
     let savedName = '';
@@ -160,16 +167,35 @@ export class UIController {
       <div class="hud-layer hidden" id="hud-layer"></div>
       <div class="overlay-layer" id="overlay-layer"></div>
       <div class="modal-layer hidden" id="modal-layer"></div>
+      <div class="audio-popover pixel-box hidden" id="audio-popover"></div>
     `;
 
     this.hudEl = this.root.querySelector('#hud-layer')!;
     this.overlayEl = this.root.querySelector('#overlay-layer')!;
     this.modalEl = this.root.querySelector('#modal-layer')!;
+    this.audioPopoverEl = this.root.querySelector('#audio-popover')!;
 
     this.mountHudSkeleton();
+    this.renderAudioPopover();
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.audioPopoverOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (this.audioPopoverEl.contains(target) || target.closest('.audio-toggle-btn')) {
+        return;
+      }
+      this.closeAudioPopover();
+    });
+
+    this.audio.onChange(() => {
+      this.syncAudioButtons();
+      this.syncAudioPopoverValues();
+    });
 
     onLocaleChange(() => {
       this.refreshStaticHudLabels();
+      this.renderAudioPopover();
       this.lastOverlayKey = '';
       this.lastHudSkillsKey = '';
       this.lastQuickPerkKey = '';
@@ -211,6 +237,117 @@ export class UIController {
 
   public setPingMs(pingMs: number | null): void {
     this.currentPingMs = pingMs;
+  }
+
+  private renderAudioBtnHtml(id: string, compact = false): string {
+    const prefs = this.audio.getPrefs();
+    const isMuted = prefs.muted || (prefs.bgmVolume <= 0.001 && prefs.sfxVolume <= 0.001);
+    const ui = getUiStrings();
+    return `<button class="pixel-btn tiny-btn audio-toggle-btn ${compact ? 'compact' : ''} ${isMuted ? 'muted' : ''}" id="${id}" type="button" title="${ui.audioTitle}" aria-label="${ui.audioTitle}">${isMuted ? '🔇' : '🔊'}</button>`;
+  }
+
+  private bindAudioButton(btn: HTMLElement | null): void {
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.audio.unlock();
+      this.audio.playUiClick();
+      if (this.audioPopoverOpen) {
+        this.closeAudioPopover();
+        return;
+      }
+      const rect = btn.getBoundingClientRect();
+      this.audioPopoverOpen = true;
+      this.audioPopoverEl.classList.remove('hidden');
+      const popW = 220;
+      const left = Math.max(10, Math.min(window.innerWidth - popW - 10, rect.right - popW));
+      const top = Math.min(window.innerHeight - 150, rect.bottom + 6);
+      this.audioPopoverEl.style.left = `${Math.round(left)}px`;
+      this.audioPopoverEl.style.top = `${Math.round(top)}px`;
+      this.renderAudioPopover();
+    });
+  }
+
+  private closeAudioPopover(): void {
+    this.audioPopoverOpen = false;
+    this.audioPopoverEl.classList.add('hidden');
+  }
+
+  private syncAudioButtons(): void {
+    const prefs = this.audio.getPrefs();
+    const isMuted = prefs.muted || (prefs.bgmVolume <= 0.001 && prefs.sfxVolume <= 0.001);
+    this.root.querySelectorAll<HTMLButtonElement>('.audio-toggle-btn').forEach((btn) => {
+      btn.textContent = isMuted ? '🔇' : '🔊';
+      btn.classList.toggle('muted', isMuted);
+    });
+  }
+
+  private syncAudioPopoverValues(): void {
+    const ui = getUiStrings();
+    const prefs = this.audio.getPrefs();
+    const bgmPct = Math.round(prefs.bgmVolume * 100);
+    const sfxPct = Math.round(prefs.sfxVolume * 100);
+    const muteBtn = this.audioPopoverEl.querySelector<HTMLButtonElement>('#audio-mute-toggle');
+    if (muteBtn) {
+      muteBtn.textContent = prefs.muted ? ui.audioUnmuteBtn : ui.audioMuteBtn;
+      muteBtn.classList.toggle('secondary-btn', prefs.muted);
+    }
+    const bgmSlider = this.audioPopoverEl.querySelector<HTMLInputElement>('#audio-bgm-slider');
+    const bgmVal = this.audioPopoverEl.querySelector<HTMLElement>('#audio-bgm-val');
+    if (bgmSlider && document.activeElement !== bgmSlider) bgmSlider.value = String(bgmPct);
+    if (bgmVal) bgmVal.textContent = `${bgmPct}%`;
+    const sfxSlider = this.audioPopoverEl.querySelector<HTMLInputElement>('#audio-sfx-slider');
+    const sfxVal = this.audioPopoverEl.querySelector<HTMLElement>('#audio-sfx-val');
+    if (sfxSlider && document.activeElement !== sfxSlider) sfxSlider.value = String(sfxPct);
+    if (sfxVal) sfxVal.textContent = `${sfxPct}%`;
+  }
+
+  private renderAudioPopover(): void {
+    const ui = getUiStrings();
+    const prefs = this.audio.getPrefs();
+    const bgmPct = Math.round(prefs.bgmVolume * 100);
+    const sfxPct = Math.round(prefs.sfxVolume * 100);
+
+    this.audioPopoverEl.innerHTML = `
+      <div class="audio-pop-head">
+        <strong>${ui.audioTitle}</strong>
+        <button class="pixel-btn tiny-btn ${prefs.muted ? 'secondary-btn' : ''}" id="audio-mute-toggle" type="button">
+          ${prefs.muted ? ui.audioUnmuteBtn : ui.audioMuteBtn}
+        </button>
+      </div>
+      <label class="audio-slider-row">
+        <span>${ui.audioBgmLabel} <strong id="audio-bgm-val">${bgmPct}%</strong></span>
+        <input id="audio-bgm-slider" type="range" min="0" max="100" step="1" value="${bgmPct}" />
+      </label>
+      <label class="audio-slider-row">
+        <span>${ui.audioSfxLabel} <strong id="audio-sfx-val">${sfxPct}%</strong></span>
+        <input id="audio-sfx-slider" type="range" min="0" max="100" step="1" value="${sfxPct}" />
+      </label>
+    `;
+
+    this.audioPopoverEl.querySelector('#audio-mute-toggle')!.addEventListener('click', () => {
+      this.audio.toggleMuted();
+      this.audio.playUiClick();
+    });
+
+    const bgmSlider = this.audioPopoverEl.querySelector<HTMLInputElement>('#audio-bgm-slider')!;
+    const bgmVal = this.audioPopoverEl.querySelector<HTMLElement>('#audio-bgm-val')!;
+    bgmSlider.addEventListener('input', () => {
+      const v = Number(bgmSlider.value);
+      bgmVal.textContent = `${v}%`;
+      this.audio.setBgmVolume(v / 100);
+    });
+
+    const sfxSlider = this.audioPopoverEl.querySelector<HTMLInputElement>('#audio-sfx-slider')!;
+    const sfxVal = this.audioPopoverEl.querySelector<HTMLElement>('#audio-sfx-val')!;
+    sfxSlider.addEventListener('input', () => {
+      const v = Number(sfxSlider.value);
+      sfxVal.textContent = `${v}%`;
+      this.audio.setSfxVolume(v / 100);
+    });
+    sfxSlider.addEventListener('change', () => {
+      this.audio.playUiClick();
+    });
   }
 
   private mountHudSkeleton(): void {
@@ -289,6 +426,7 @@ export class UIController {
           <div class="hud-skills-box pixel-box" id="hud-skills"></div>
           <div class="hud-right-btns">
             <span class="hud-ping-pill hidden" id="hud-ping">0ms</span>
+            ${this.renderAudioBtnHtml('hud-audio-btn', true)}
             ${renderLangToggleButton('hud-lang-btn', true)}
             <button class="pixel-btn tiny-btn" id="hud-hint-toggle" type="button">${ui.hudHintsOn}</button>
             <button class="pixel-btn tiny-btn" id="hud-lobby-btn" type="button">${ui.hudLobbyBtn}</button>
@@ -348,7 +486,10 @@ export class UIController {
     this.hudHintToggleBtn = this.hudEl.querySelector('#hud-hint-toggle')!;
     this.hudLobbyBtn = this.hudEl.querySelector('#hud-lobby-btn')!;
     this.hudLangBtn = this.hudEl.querySelector('#hud-lang-btn')!;
+    this.hudAudioBtn = this.hudEl.querySelector('#hud-audio-btn')!;
     this.hudPingBadge = this.hudEl.querySelector('#hud-ping')!;
+
+    this.bindAudioButton(this.hudAudioBtn);
 
     this.hudLangBtn.addEventListener('click', () => {
       toggleLocale();
@@ -795,7 +936,10 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
-          <div class="title-header-lang">${renderLangToggleButton('lobby-lang-btn')}</div>
+          <div class="title-header-lang">
+            ${this.renderAudioBtnHtml('lobby-audio-btn')}
+            ${renderLangToggleButton('lobby-lang-btn')}
+          </div>
           <div class="title-kicker">${ui.lobbyKicker}</div>
           <h1 class="game-title">${ui.lobbyTitle}</h1>
           <p class="game-subtitle">${ui.lobbySubtitle}</p>
@@ -825,7 +969,9 @@ export class UIController {
       </div>
     `;
 
+    this.bindAudioButton(this.overlayEl.querySelector('#lobby-audio-btn'));
     this.overlayEl.querySelector('#lobby-lang-btn')!.addEventListener('click', () => {
+      this.audio.playUiClick();
       toggleLocale();
     });
 
@@ -1072,6 +1218,7 @@ export class UIController {
         <div class="cutscene-top-bar">
           <span class="cutscene-title pixel-box">${loc.title}</span>
           <div class="cutscene-top-actions">
+            ${this.renderAudioBtnHtml('cutscene-audio-btn')}
             ${renderLangToggleButton('cutscene-lang-btn')}
             <button class="pixel-btn tiny-btn" id="cutscene-skip-btn" type="button">${ui.skipCutsceneBtn}${skipVoteTag}</button>
           </div>
@@ -1107,7 +1254,9 @@ export class UIController {
       </div>
     `;
 
+    this.bindAudioButton(this.overlayEl.querySelector('#cutscene-audio-btn'));
     this.overlayEl.querySelector('#cutscene-lang-btn')!.addEventListener('click', () => {
+      this.audio.playUiClick();
       toggleLocale();
     });
 
@@ -1251,6 +1400,7 @@ export class UIController {
           <div class="prep-wallet">
             <div class="wallet-pill sp">${ui.prepSpWallet} <strong>${player.sp}</strong></div>
             <div class="wallet-pill ap">${ui.prepApWallet} <strong>${player.ap}</strong></div>
+            ${this.renderAudioBtnHtml('prep-audio-btn')}
             ${renderLangToggleButton('prep-lang-btn')}
           </div>
         </div>
@@ -1284,7 +1434,9 @@ export class UIController {
       </div>
     `;
 
+    this.bindAudioButton(this.overlayEl.querySelector('#prep-audio-btn'));
     this.overlayEl.querySelector('#prep-lang-btn')!.addEventListener('click', () => {
+      this.audio.playUiClick();
       toggleLocale();
     });
 
@@ -1359,7 +1511,10 @@ export class UIController {
 
     this.overlayEl.innerHTML = `
       <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
-        <div class="end-shell-lang">${renderLangToggleButton('end-lang-btn')}</div>
+        <div class="end-shell-lang">
+          ${this.renderAudioBtnHtml('end-audio-btn')}
+          ${renderLangToggleButton('end-lang-btn')}
+        </div>
         <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charTxt.name}" />
         <div class="end-kicker">${victory ? 'CHAPTER COMPLETE' : 'TRIAL FAILED'}</div>
         <h2 class="end-title">${victory ? ui.endVictoryTitle : ui.endDefeatTitle}</h2>
@@ -1383,7 +1538,9 @@ export class UIController {
       </div>
     `;
 
+    this.bindAudioButton(this.overlayEl.querySelector('#end-audio-btn'));
     this.overlayEl.querySelector('#end-lang-btn')!.addEventListener('click', () => {
+      this.audio.playUiClick();
       toggleLocale();
     });
 

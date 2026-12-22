@@ -166,6 +166,11 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
   assertPureEnglish(ui.coopErrorByCode('RATE_LIMITED', 30), 'ui.coopErrorByCode.RATE_LIMITED');
   assertPureEnglish(ui.coopErrorByCode('ROOM_NOT_FOUND'), 'ui.coopErrorByCode.ROOM_NOT_FOUND');
   assertPureEnglish(ui.prepTitle, 'ui.prepTitle');
+  assertPureEnglish(ui.audioTitle, 'ui.audioTitle');
+  assertPureEnglish(ui.audioMuteBtn, 'ui.audioMuteBtn');
+  assertPureEnglish(ui.audioUnmuteBtn, 'ui.audioUnmuteBtn');
+  assertPureEnglish(ui.audioBgmLabel, 'ui.audioBgmLabel');
+  assertPureEnglish(ui.audioSfxLabel, 'ui.audioSfxLabel');
   assertPureEnglish(ui.prepBountyPill(4600), 'ui.prepBountyPill');
   assertPureEnglish(ui.prepDepartBtn('Azure Frost Ruins'), 'ui.prepDepartBtn');
   assertPureEnglish(ui.hudWaterActive(30), 'ui.hudWaterActive');

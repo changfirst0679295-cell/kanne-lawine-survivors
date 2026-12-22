@@ -1159,6 +1159,13 @@ export interface UiStrings {
   hudLobbyBtn: string;
   hudQuickPerkHeader: string;
 
+  // Audio widget
+  audioTitle: string;
+  audioMuteBtn: string;
+  audioUnmuteBtn: string;
+  audioBgmLabel: string;
+  audioSfxLabel: string;
+
   // End Screen
   endVictoryTitle: string;
   endDefeatTitle: string;
@@ -1305,6 +1312,12 @@ const UI_ZH: UiStrings = {
   hudHintsOff: '提示:關',
   hudLobbyBtn: '返回大廳',
   hudQuickPerkHeader: '★ 升級！已獲得 +1 SP / +1 AP — 不暫停秒選本關戰術增益（按 1 / 2 / 3）',
+
+  audioTitle: '音效設定',
+  audioMuteBtn: '🔇 靜音',
+  audioUnmuteBtn: '🔊 開啟聲音',
+  audioBgmLabel: '配樂 BGM',
+  audioSfxLabel: '音效 SFX',
 
   endVictoryTitle: '三級魔法使認證合格！',
   endDefeatTitle: '魔力耗盡・試煉中止',
@@ -1456,6 +1469,12 @@ const UI_EN: UiStrings = {
   hudHintsOff: 'Hints: OFF',
   hudLobbyBtn: 'Lobby',
   hudQuickPerkHeader: '★ LEVEL UP! +1 SP / +1 AP — Pick a Stage Perk Live (Press 1 / 2 / 3)',
+
+  audioTitle: 'Audio',
+  audioMuteBtn: '🔇 Mute',
+  audioUnmuteBtn: '🔊 Unmute',
+  audioBgmLabel: 'Music BGM',
+  audioSfxLabel: 'Effects SFX',
 
   endVictoryTitle: 'Third-Class Mage Certified!',
   endDefeatTitle: 'Mana Depleted · Trial Ended',

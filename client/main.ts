@@ -105,7 +105,8 @@ async function bootstrap(): Promise<void> {
     unsubSnapshot = nextTransport.onSnapshot((snap) => {
       latestSnapshot = snap;
       renderer.ingestSnapshot(snap);
-      audio.handleEvents(snap.events);
+      audio.syncSnapshot(snap, nextTransport.localPlayerId);
+      audio.handleEvents(snap.events, nextTransport.localPlayerId);
       ui.setPingMs(nextTransport.getPingMs?.() ?? null);
       ui.update(snap);
     });
@@ -168,13 +169,22 @@ async function bootstrap(): Promise<void> {
       initialRoomCode: initialCoop.roomCode,
       openCoopOnBoot: initialCoop.openModal,
     },
+    audio,
   );
+
+  // Unlock Web Audio cleanly on first user interaction (browser autoplay policy)
+  const unlockOnce = () => {
+    audio.unlock();
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true });
 
   // Connect initial offline solo transport
   unsubSnapshot = activeTransport.onSnapshot((snap) => {
     latestSnapshot = snap;
     renderer.ingestSnapshot(snap);
-    audio.handleEvents(snap.events);
+    audio.syncSnapshot(snap, activeTransport.localPlayerId);
+    audio.handleEvents(snap.events, activeTransport.localPlayerId);
     ui.update(snap);
   });
   await activeTransport.connect();
