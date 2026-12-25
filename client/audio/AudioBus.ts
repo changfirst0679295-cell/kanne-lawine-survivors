@@ -21,6 +21,7 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'none'>, string> = {
 // tracks cause zero 404 network requests and bundled tracks start synchronously on click.
 const BUNDLED_BGM_TRACKS: ReadonlySet<Exclude<BgmTrackId, 'none'>> = new Set([
   'peaceful',
+  'field',
 ]);
 
 // D-major Celtic pentatonic scale (Hz) for musical XP crystal pickup climbs
