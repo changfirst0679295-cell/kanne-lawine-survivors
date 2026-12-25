@@ -22,6 +22,7 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'none'>, string> = {
 const BUNDLED_BGM_TRACKS: ReadonlySet<Exclude<BgmTrackId, 'none'>> = new Set([
   'peaceful',
   'field',
+  'frontier',
 ]);
 
 // D-major Celtic pentatonic scale (Hz) for musical XP crystal pickup climbs
