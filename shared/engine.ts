@@ -195,6 +195,16 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     isElite: true,
     isBoss: true,
   },
+  boss_earth_mage: {
+    radius: 19,
+    maxHp: 15500,
+    speed: 56,
+    contactDamage: 24,
+    xpValue: 0,
+    armorPct: 0,
+    isElite: true,
+    isBoss: true,
+  },
 };
 
 function pointToSegmentDist(
@@ -360,6 +370,7 @@ export class GameEngine {
   private canyonRockfallTimer = 3.2;
   private floodActive = false;
   private floodRemaining = 0;
+  private barrierBroken = false;
   private nextFloodAtSec = Infinity;
   private bossSpawned = false;
   private bossDefeated = false;
@@ -381,7 +392,12 @@ export class GameEngine {
   private bossSlideTimer = 0;
   private bossSlideDirX = 0;
   private bossSlideDirY = 0;
-  private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' | 'frost_fan' | 'frost_nova' } | null = null;
+  private bossSecondVolleyOrigin: {
+    x: number;
+    y: number;
+    ang: number;
+    kind: 'fan' | 'nova' | 'frost_fan' | 'frost_nova' | 'earth_fan' | 'earth_nova';
+  } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
   private activeBanner: { title: string; subtitle: string; ttl: number } | null = null;
@@ -766,6 +782,7 @@ export class GameEngine {
     this.canyonRockfallTimer = 3.2;
     this.floodActive = false;
     this.floodRemaining = 0;
+    this.barrierBroken = false;
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
     this.bossSpawned = false;
     this.bossDefeated = false;
@@ -1097,6 +1114,10 @@ export class GameEngine {
           this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'frost', 148, 24);
         } else if (kind === 'frost_fan') {
           this.fireBossFanVolley(x, y, ang, 7, 0.16, 'frost', 164, 24);
+        } else if (kind === 'earth_nova') {
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 14, 14, 'earth', 146, 22);
+        } else if (kind === 'earth_fan') {
+          this.fireBossFanVolley(x, y, ang, 6, 0.17, 'earth', 162, 22);
         } else {
           this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
@@ -1133,11 +1154,13 @@ export class GameEngine {
   }
 
   /**
-   * Stage 5 Northern Redstone Canyon signature hazard: periodic falling boulders targeting players'
-   * footing/path (reuses existing hazardZones with zero extra wire or rendering overhead!).
+   * Stage 5 canyon rockfalls & Stage 9 exam-forest rival earth-spike ambushes
+   * (reuses existing hazardZones with zero extra wire or rendering overhead!).
    */
   private updateCanyonRockfall(stage: StageConfig): void {
-    if (stage.id !== 'stage_5_canyon') return;
+    const isCanyon = stage.id === 'stage_5_canyon';
+    const isExamForest = stage.id === 'stage_9_exam_forest';
+    if (!isCanyon && !isExamForest) return;
     this.canyonRockfallTimer -= SIM_DT;
     if (this.canyonRockfallTimer > 0) return;
 
@@ -1149,12 +1172,23 @@ export class GameEngine {
 
     const lateWave = this.stageElapsed >= 65;
     const midWave = this.stageElapsed >= 30;
-    this.canyonRockfallTimer = lateWave ? 3.2 : midWave ? 3.8 : 4.4;
+    this.canyonRockfallTimer = isExamForest
+      ? lateWave
+        ? 2.9
+        : midWave
+          ? 3.5
+          : 4.2
+      : lateWave
+        ? 3.2
+        : midWave
+          ? 3.8
+          : 4.4;
 
     const pad = stage.wallThickness + 34;
     const baseCount = lateWave ? 3 : midWave ? 3 : 2;
     const totalRocks = alivePlayers.length > 1 ? baseCount + 1 : baseCount;
-    const dmg = lateWave ? 22 : 18;
+    const dmg = isExamForest ? (lateWave ? 24 : 20) : lateWave ? 22 : 18;
+    const radius = isExamForest ? 38 : 36;
 
     for (let i = 0; i < totalRocks; i++) {
       const p = alivePlayers[i % alivePlayers.length];
@@ -1169,7 +1203,7 @@ export class GameEngine {
         id: this.nextEntityId++,
         x: Math.max(pad, Math.min(stage.width - pad, rx)),
         y: Math.max(pad, Math.min(stage.height - pad, ry)),
-        radius: 36,
+        radius,
         damage: dmg,
         delay,
         maxDelay: delay,
@@ -1186,7 +1220,9 @@ export class GameEngine {
         const bossTip =
           stage.boss.type === 'boss_frost_wyrm'
             ? '小心冰翼突襲與召喚魔物潮，蓄力時優先擊碎雙冰核！'
-            : '引導衝撞石牆可造成破防暈眩！';
+            : stage.boss.type === 'boss_earth_mage'
+              ? '先在乾涸石谷中閃避飛岩與地裂，撐到天際結界破碎迎來暴雨逆轉！'
+              : '引導衝撞石牆可造成破防暈眩！';
         this.activeBanner = {
           title: `⚠ BOSS 降臨 — ${stage.boss.name}！`,
           subtitle: `${stage.boss.title}（${bossTip}）`,
@@ -1206,29 +1242,32 @@ export class GameEngine {
         const activeBoss = this.enemies.find((e) => e.isBoss && e.hp > 0);
         const phase = activeBoss?.bossPhase ?? 1;
         const isFrostWyrm = stage.boss.type === 'boss_frost_wyrm';
-        const cap = isFrostWyrm
-          ? phase >= 3
-            ? 9
-            : phase === 2
-              ? 7
-              : 5
-          : phase >= 3
-            ? 13
-            : phase === 2
-              ? 11
-              : 9;
-        if (this.spawnTimer <= 0 && nonCoreCount < cap) {
-          const baseInterval = isFrostWyrm
+        const isEarthMage = stage.boss.type === 'boss_earth_mage';
+        const cap =
+          isFrostWyrm || isEarthMage
             ? phase >= 3
-              ? 2.8
+              ? 9
               : phase === 2
-                ? 3.8
-                : 5.0
+                ? 7
+                : 5
             : phase >= 3
-              ? 1.65
+              ? 13
               : phase === 2
-                ? 2.0
-                : 2.5;
+                ? 11
+                : 9;
+        if (this.spawnTimer <= 0 && nonCoreCount < cap) {
+          const baseInterval =
+            isFrostWyrm || isEarthMage
+              ? phase >= 3
+                ? 2.8
+                : phase === 2
+                  ? 3.8
+                  : 5.0
+              : phase >= 3
+                ? 1.65
+                : phase === 2
+                  ? 2.0
+                  : 2.5;
           this.spawnTimer = this.players.size > 1 ? baseInterval * 0.78 : baseInterval;
           let supportType: EnemyType;
           if (isFrostWyrm) {
@@ -1239,6 +1278,14 @@ export class GameEngine {
                 : roll < 0.75
                   ? 'canyon_hawk'
                   : 'dash_wolf';
+          } else if (isEarthMage) {
+            const roll = this.rng.next();
+            supportType =
+              roll < 0.50
+                ? 'rock_beetle'
+                : roll < 0.80
+                  ? 'canyon_hawk'
+                  : 'phantom_eye';
           } else {
             const roll = this.rng.next();
             supportType = roll < 0.50 ? 'aqueduct_wisp' : roll < 0.80 ? 'dash_wolf' : 'slime';
@@ -1362,7 +1409,9 @@ export class GameEngine {
                 ? 3.5
                 : stage.index === 6
                   ? 3.8
-                  : 4.5;
+                  : stage.index >= 9
+                    ? 4.8
+                    : 4.5;
     const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : stage.index === 6 ? 1.4 : 1.55;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
     // Anti-XP-farm: support mobs spawned AFTER the Boss arrives drop 0 XP and are lighter (0.6x HP) so they don't sponge Boss DPS!
@@ -1669,7 +1718,7 @@ export class GameEngine {
 
       // Check ONLY real environmental water sources (flood surge, fountains, flowing creeks, aqueduct canals).
       // Kanne cannot conjure water out of thin air; stepping into natural water infuses 5s of drawn-water momentum!
-      let nearWater = this.floodActive;
+      let nearWater = this.floodActive || this.barrierBroken;
       if (!nearWater) {
         for (const wz of stage.waterZones) {
           if (wz.id === this.frozenWaterZoneId) continue;
@@ -2147,7 +2196,7 @@ export class GameEngine {
     centerAngle: number,
     count: number,
     stepAngle: number,
-    variant: 'wisp' | 'frost' = 'wisp',
+    variant: 'wisp' | 'frost' | 'earth' = 'wisp',
     orbSpeed = 114,
     damage = 11,
   ): void {
@@ -2159,7 +2208,7 @@ export class GameEngine {
         y,
         vx: Math.cos(ang) * orbSpeed,
         vy: Math.sin(ang) * orbSpeed,
-        radius: 5,
+        radius: variant === 'earth' ? 5.5 : 5,
         damage,
         ttl: 3.2,
         variant,
@@ -2172,12 +2221,12 @@ export class GameEngine {
     y: number,
     baseAngle: number,
     count: number,
-    variant: 'wisp' | 'frost' = 'wisp',
+    variant: 'wisp' | 'frost' | 'earth' = 'wisp',
     orbSpeedOverride?: number,
     damageOverride?: number,
   ): void {
-    const orbSpeed = orbSpeedOverride ?? (variant === 'frost' ? 132 : 102);
-    const damage = damageOverride ?? (variant === 'frost' ? 22 : 10);
+    const orbSpeed = orbSpeedOverride ?? (variant === 'frost' ? 132 : variant === 'earth' ? 140 : 102);
+    const damage = damageOverride ?? (variant === 'frost' || variant === 'earth' ? 22 : 10);
     for (let i = 0; i < count; i++) {
       const ang = baseAngle + (i * Math.PI * 2) / count;
       this.enemyProjectiles.push({
@@ -2374,10 +2423,12 @@ export class GameEngine {
     const waterEmp = element === 'water' ? this.getPlayerWaterEmpower(attacker) : null;
     const rawArmor = enemy.isBoss
       ? enemy.channelTimer > 0
-        ? this.bossChannelCoresBroken >= 1
-          ? 0.25
-          : 0.55
-        : enemy.type === 'boss_frost_wyrm'
+        ? enemy.type === 'boss_earth_mage'
+          ? 0.45
+          : this.bossChannelCoresBroken >= 1
+            ? 0.25
+            : 0.55
+        : enemy.type === 'boss_frost_wyrm' || enemy.type === 'boss_earth_mage'
           ? enemy.bossPhase >= 3
             ? 0.30
             : enemy.bossPhase === 2
@@ -2686,8 +2737,8 @@ export class GameEngine {
         continue;
       }
 
-      // Splash wet onto enemies during flood surge, near fountain rim, or wading in creek/canal!
-      if (this.floodActive) {
+      // Splash wet onto enemies during flood surge, Stage 10 rainstorm, near fountain rim, or wading in creek/canal!
+      if (this.floodActive || this.barrierBroken) {
         e.wetTimer = Math.max(e.wetTimer, 2.2);
       }
       for (const wz of stage.waterZones) {
@@ -2733,9 +2784,48 @@ export class GameEngine {
         continue;
       }
 
+      // Stage 10 Climax: Sky Barrier Shatters at <= 65% Boss HP OR after 38s of holding out in the parched gorge!
+      if (
+        e.isBoss &&
+        e.type === 'boss_earth_mage' &&
+        !this.barrierBroken &&
+        (e.hp <= e.maxHp * 0.65 || this.bossBattleElapsed >= 38)
+      ) {
+        this.barrierBroken = true;
+        e.wetTimer = Math.max(e.wetTimer, 2.2);
+        e.bossPhase = 2;
+        e.phaseInvulnTimer = 0.85;
+        e.bossAttackKind = 'none';
+        e.telegraphTimer = 0;
+        e.channelTimer = 0;
+        e.channelMax = 0;
+        e.attackCooldown = 0.85;
+        this.spawnEnemy(stage, 'rock_beetle');
+        this.spawnEnemy(stage, 'canyon_hawk');
+        this.pickups.push({
+          id: this.nextEntityId++,
+          kind: 'herb',
+          x: Math.round(stage.width / 2),
+          y: Math.round(stage.height / 2),
+          value: 25,
+          magnetTargetId: null,
+        });
+        this.activeBanner = {
+          title: '★ 蒼白結界破碎！傾盆大雨傾瀉而下！',
+          subtitle: '全場化為無盡活水領域！康涅水源全解放、全敵持續潮濕！',
+          ttl: 3.4,
+        };
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
+        continue;
+      }
+
       // Boss 3-Phase Escalation (65% HP -> Phase 2 Armor, 30%/35% HP -> Phase 3 Final Overload / Berserk!)
       // No free full-map floods: enraging makes the Boss MORE dangerous rather than handing players global buffs!
-      if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
+      if (e.isBoss && e.type !== 'boss_earth_mage' && e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
         e.bossPhase = 2;
         e.phaseInvulnTimer = 1.0;
         e.bossAttackKind = 'none';
@@ -2776,7 +2866,8 @@ export class GameEngine {
         continue;
       }
 
-      const phase3Threshold = e.type === 'boss_frost_wyrm' ? 0.35 : 0.30;
+      const phase3Threshold =
+        e.type === 'boss_frost_wyrm' || e.type === 'boss_earth_mage' ? 0.35 : 0.30;
       if (e.isBoss && e.bossPhase === 2 && e.hp <= e.maxHp * phase3Threshold) {
         e.bossPhase = 3;
         e.phaseInvulnTimer = 1.0;
@@ -2803,6 +2894,14 @@ export class GameEngine {
             subtitle: '解鎖 14 向極寒星環、高速連段翼襲與暴走魔物潮！',
             ttl: 2.6,
           };
+        } else if (e.type === 'boss_earth_mage') {
+          this.spawnEnemy(stage, 'rock_beetle');
+          this.spawnEnemy(stage, 'canyon_hawk');
+          this.activeBanner = {
+            title: '🔥 石谷大地魔導士・背水一戰！',
+            subtitle: '巨岩風暴與連環裂地全面加速——在暴雨中一鼓作氣決勝負！',
+            ttl: 2.6,
+          };
         } else {
           this.spawnEnemy(stage, 'aqueduct_wisp');
           this.spawnEnemy(stage, 'aqueduct_wisp');
@@ -2817,6 +2916,57 @@ export class GameEngine {
           title: this.activeBanner.title,
           subtitle: this.activeBanner.subtitle,
         });
+        continue;
+      }
+
+      // Stage 10 Earth Mage rhythmic quake channel (Earth Bastion: drops quake rings -> stone burst -> brief punish opening!)
+      if (e.isBoss && e.type === 'boss_earth_mage' && e.channelTimer > 0) {
+        e.channelTimer = Math.max(0, e.channelTimer - SIM_DT);
+        e.vx = 0;
+        e.vy = 0;
+        e.animPhase += SIM_DT * 5.5;
+        if (alivePlayers.length > 0 && e.channelTimer > 0.6) {
+          this.bossChannelHarassTimer -= SIM_DT;
+          if (this.bossChannelHarassTimer <= 0) {
+            this.bossChannelHarassTimer = 1.3;
+            const pad = stage.wallThickness + 34;
+            for (let r = 0; r < 3; r++) {
+              const pT = alivePlayers[r % alivePlayers.length];
+              const oa = this.rng.range(0, Math.PI * 2);
+              const od = r === 0 ? 10 : 54;
+              this.hazardZones.push({
+                id: this.nextEntityId++,
+                x: Math.max(pad, Math.min(stage.width - pad, pT.x + pT.vx * 0.25 + Math.cos(oa) * od)),
+                y: Math.max(pad, Math.min(stage.height - pad, pT.y + pT.vy * 0.25 + Math.sin(oa) * od)),
+                radius: 42,
+                damage: e.bossPhase >= 3 ? 24 : 20,
+                delay: 0.66 + r * 0.14,
+                maxDelay: 0.66 + r * 0.14,
+              });
+            }
+          }
+        }
+        if (e.channelTimer <= 0) {
+          e.channelMax = 0;
+          e.bossAttackKind = 'none';
+          const count = e.bossPhase >= 3 ? 14 : 12;
+          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 142, e.bossPhase >= 3 ? 24 : 20);
+          // Brief post-bastion recovery window (guard-break punish + herb on cooldown!)
+          e.stunTimer = 1.25;
+          e.attackCooldown = e.bossPhase >= 3 ? 0.95 : 1.25;
+          this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
+          if (this.bossStunRewardCooldown <= 0) {
+            this.bossStunRewardCooldown = 24;
+            this.pickups.push({
+              id: this.nextEntityId++,
+              kind: 'herb',
+              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
+              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 18)),
+              value: 22,
+              magnetTargetId: null,
+            });
+          }
+        }
         continue;
       }
 
@@ -3196,6 +3346,27 @@ export class GameEngine {
                   maxDelay: 0.76 + r * 0.22,
                 });
               }
+            } else if (e.bossAttackKind === 'stone_volley') {
+              const stoneDmg = e.bossPhase >= 3 ? 25 : e.bossPhase === 2 ? 22 : 19;
+              const shardCnt = e.bossPhase >= 3 ? 8 : e.bossPhase === 2 ? 7 : 5;
+              const stoneSpd = e.bossPhase >= 3 ? 168 : 156;
+              this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.17, 'earth', stoneSpd, stoneDmg);
+              if (e.bossPhase >= 2) {
+                this.bossSecondVolleyTimer = 0.28;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.09, kind: 'earth_fan' };
+              }
+            } else if (e.bossAttackKind === 'boulder_ring') {
+              const count = e.bossPhase >= 3 ? 16 : 12;
+              this.fireBossNovaVolley(e.x, e.y, ang, count, 'earth', 142, e.bossPhase >= 3 ? 24 : 21);
+              if (e.bossPhase >= 3) {
+                this.bossSecondVolleyTimer = 0.34;
+                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'earth_nova' };
+              }
+            } else if (e.bossAttackKind === 'earth_bastion') {
+              const dur = e.bossPhase >= 3 ? 2.8 : 3.2;
+              e.channelTimer = dur;
+              e.channelMax = dur;
+              this.bossChannelHarassTimer = 0.25;
             } else if (e.bossAttackKind === 'charge') {
               const chargeSpd = e.bossPhase >= 3 ? 286 : e.bossPhase === 2 ? 268 : 242;
               e.dashTimer = 0.70;
@@ -3431,6 +3602,49 @@ export class GameEngine {
                           : e.bossPhase >= 3
                             ? 0.40
                             : 0.52;
+                  e.telegraphTimer = telegraphDur;
+                  e.telegraphMax = telegraphDur;
+                  e.telegraphTargetX = target.x;
+                  e.telegraphTargetY = target.y;
+                }
+              } else if (e.type === 'boss_earth_mage') {
+                const patterns: Array<'stone_volley' | 'earth_spikes' | 'boulder_ring' | 'earth_bastion'> =
+                  e.bossPhase >= 3
+                    ? ['earth_spikes', 'stone_volley', 'boulder_ring', 'earth_spikes', 'earth_bastion']
+                    : e.bossPhase === 2
+                      ? ['stone_volley', 'earth_spikes', 'boulder_ring', 'earth_spikes', 'earth_bastion']
+                      : ['stone_volley', 'earth_spikes', 'stone_volley', 'earth_spikes'];
+                let pick = patterns[e.bossPatternIdx % patterns.length];
+                e.bossPatternIdx += 1;
+                // Anti-wall-cheese: if player hides behind a gorge pillar, swap stone_volley -> over-pillar earth_spikes!
+                if (pick === 'stone_volley' && isLineBlockedByWall(e.x, e.y, target.x, target.y, stage)) {
+                  pick = 'earth_spikes';
+                }
+                e.attackCooldown = e.bossPhase >= 3 ? 0.85 : e.bossPhase === 2 ? 1.15 : 1.45;
+                if (pick === 'earth_spikes') {
+                  // Cast earth_spikes ON THE MOVE (fluid combat, zero awkward stopping!)
+                  e.bossAttackKind = 'none';
+                  const pad = stage.wallThickness + 30;
+                  const ringCount = e.bossPhase >= 3 ? 6 : e.bossPhase === 2 ? 5 : 4;
+                  const ringDmg = e.bossPhase >= 3 ? 26 : e.bossPhase === 2 ? 22 : 19;
+                  const baseDelay = e.bossPhase >= 3 ? 0.58 : 0.66;
+                  for (let r = 0; r < ringCount; r++) {
+                    const leadX = target.x + target.vx * (0.25 * r);
+                    const leadY = target.y + target.vy * (0.25 * r);
+                    this.hazardZones.push({
+                      id: this.nextEntityId++,
+                      x: Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-18, 18))),
+                      y: Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-18, 18))),
+                      radius: e.bossPhase >= 3 ? 44 : 40,
+                      damage: ringDmg,
+                      delay: baseDelay + r * 0.14,
+                      maxDelay: baseDelay + r * 0.14,
+                    });
+                  }
+                } else {
+                  e.bossAttackKind = pick;
+                  const telegraphDur =
+                    pick === 'earth_bastion' ? 0.45 : pick === 'boulder_ring' ? 0.52 : 0.50;
                   e.telegraphTimer = telegraphDur;
                   e.telegraphMax = telegraphDur;
                   e.telegraphTargetX = target.x;
@@ -3952,6 +4166,7 @@ export class GameEngine {
       lastBossBountyXp: this.lastBossBountyXp,
       floodActive: this.floodActive,
       floodRemaining: this.floodRemaining,
+      barrierBroken: this.barrierBroken,
       storyEnabled: this.storyEnabled,
       cutscene: this.cutscene
         ? {

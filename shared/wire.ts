@@ -36,6 +36,7 @@ const ENEMY_TYPES: readonly EnemyType[] = [
   'elite_golem',
   'boss_aqueduct',
   'boss_frost_wyrm',
+  'boss_earth_mage',
 ];
 const ENEMY_TYPE_TO_IDX = new Map<EnemyType, number>(ENEMY_TYPES.map((t, i) => [t, i]));
 
@@ -49,6 +50,10 @@ const BOSS_ATTACKS: readonly EnemyState['bossAttackKind'][] = [
   'ice_barrage',
   'frost_dive',
   'crystal_channel',
+  'stone_volley',
+  'earth_spikes',
+  'boulder_ring',
+  'earth_bastion',
 ];
 const BOSS_ATTACK_TO_IDX = new Map<EnemyState['bossAttackKind'], number>(
   BOSS_ATTACKS.map((k, i) => [k, i]),
@@ -74,6 +79,7 @@ const EPROJ_VARIANTS: readonly EnemyProjectileState['variant'][] = [
   'wisp',
   'homing',
   'frost',
+  'earth',
 ];
 const EPROJ_TO_IDX = new Map<EnemyProjectileState['variant'], number>(
   EPROJ_VARIANTS.map((v, i) => [v, i]),
@@ -383,6 +389,7 @@ export function encodeWireSnapshot(snap: RoomSnapshot): WireSnapshot {
   if (snap.stageSweepActive) fl |= 8;
   if (snap.floodActive) fl |= 16;
   if (snap.storyEnabled) fl |= 32;
+  if (snap.barrierBroken) fl |= 64;
 
   const out: WireSnapshot = {
     v: 1,
@@ -627,6 +634,7 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     lastBossBountyXp: w.bx ?? 0,
     floodActive: Boolean(w.fl & 16),
     floodRemaining: w.fr ?? 0,
+    barrierBroken: Boolean(w.fl & 64),
     storyEnabled: Boolean(w.fl & 32),
     cutscene: w.cs ?? null,
     players: w.p.map(decodePlayer),

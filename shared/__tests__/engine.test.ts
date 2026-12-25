@@ -888,12 +888,16 @@ test('Stage 8 Frost Ruins Boss Gate: 30s vanguard -> Frost Wyrm, Crystal Channel
     if (s.bossVictoryActive && s.pickups.filter((pk) => pk.kind === 'xp_large').length >= 14) {
       sawSixteenCrystals = true;
     }
-    if (s.phase === 'VICTORY') break;
+    if (s.phase === 'STAGE_PREP') break;
   }
 
   const finalSnap = engine.getSnapshot();
   assert.equal(sawSixteenCrystals, true, 'Defeating Frost Wyrm must erupt 16 golden Boss Mana Crystals');
-  assert.equal(finalSnap.phase, 'VICTORY', 'Defeating Stage 8 Boss should reach VICTORY (3rd-Class Mage certified!)');
+  assert.equal(
+    finalSnap.phase,
+    'STAGE_PREP',
+    'Defeating Stage 8 Boss should advance to STAGE_PREP heading into Stage 9 (Äußerst Exam Forest)',
+  );
   assert.equal(finalSnap.lastBossBountyXp, 4600);
   assert.ok(
     finalSnap.players[0].level >= lvBeforeKill + 2,
@@ -1201,4 +1205,117 @@ test('Boss AI polish: Zoltraak respects solid walls, Stage 4 Boss counters wall-
 
   const s8 = eng8.step();
   assert.ok(s8.hazardZones.length >= 2, `Frost Wyrm must emit periodic ice-ring harass during channel, got ${s8.hazardZones.length}`);
+});
+
+test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Finale (rainstorm reversal, wire bit-64, VICTORY)', () => {
+  // 1. Stage 9 configuration & earth-spike ambush check
+  assert.equal(STAGES.stage_9_exam_forest.theme, 'exam_forest');
+  assert.equal(STAGES.stage_9_exam_forest.waterZones.length, 2, 'Stage 9 should have 2 scarce forest pools');
+  assert.equal(STAGES.stage_9_exam_forest.nextStageId, 'stage_10_broken_barrier');
+
+  const eng9 = new GameEngine({
+    mode: 'solo',
+    seed: 9001,
+    storyEnabled: false,
+    initialStageId: 'stage_9_exam_forest',
+  });
+  eng9.addPlayer('p1', 'Kanne', 'kanne');
+  eng9.handleCommand('p1', { type: 'start_game' });
+  let sawStage9Ambush = false;
+  for (let i = 0; i < 6 * SIM_TICK_RATE; i++) {
+    const s9 = eng9.step();
+    if (s9.hazardZones.length > 0) {
+      sawStage9Ambush = true;
+      break;
+    }
+  }
+  assert.equal(sawStage9Ambush, true, 'Stage 9 Exam Forest should trigger periodic rival earth-spike ambushes');
+
+  // 2. Stage 10: dry Phase 1 -> Barrier Shatter at <= 65% HP -> full-arena rainstorm empower + wet enemies + wire sync -> VICTORY
+  const eng10 = new GameEngine({
+    mode: 'solo',
+    seed: 1010,
+    storyEnabled: false,
+    initialStageId: 'stage_10_broken_barrier',
+  });
+  eng10.addPlayer('p1', 'Kanne', 'kanne');
+  eng10.handleCommand('p1', { type: 'start_game' });
+
+  const i10 = eng10 as unknown as {
+    stageElapsed: number;
+    bossBattleElapsed: number;
+    players: Map<string, { x: number; y: number; hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
+    enemies: Array<{ id: number; type: string; isBoss: boolean; hp: number; maxHp: number; bossPhase: number; x: number; y: number; wetTimer: number }>;
+  };
+  const p10 = i10.players.get('p1')!;
+  p10.maxHp = 600;
+  p10.hp = 600;
+  p10.level = 16;
+  p10.stats.power = 12;
+
+  // Spawn Earth Mage Boss
+  i10.enemies = [];
+  i10.stageElapsed = 24.95;
+  for (let t = 0; t < 6; t++) eng10.step();
+
+  // Move Kanne far from the tiny corner seep puddle (164, 154) into dry center gorge
+  p10.x = 700;
+  p10.y = 420;
+  const drySnap = eng10.step();
+  assert.equal(drySnap.bossActive, true, 'Earth Mage Boss must spawn after 25s vanguard');
+  assert.equal(drySnap.barrierBroken, false, 'Sky barrier must still be intact in early Phase 1');
+  assert.equal(drySnap.players[0].inWaterSource, false, 'Kanne must NOT have natural water in dry center gorge before shatter');
+
+  // Drop Boss HP to <= 65% to trigger Barrier Shatter climax!
+  const earthBoss = i10.enemies.find((e) => e.isBoss)!;
+  assert.equal(earthBoss.type, 'boss_earth_mage');
+  earthBoss.hp = Math.floor(earthBoss.maxHp * 0.64);
+  const shatterSnap = eng10.step();
+  assert.equal(shatterSnap.barrierBroken, true, 'Barrier must shatter when Earth Mage drops to <= 65% HP');
+  assert.equal(shatterSnap.bossPhase, 2, 'Barrier shatter must escalate Earth Mage to Phase 2');
+  assert.equal(shatterSnap.activeBanner?.title, '★ 蒼白結界破碎！傾盆大雨傾瀉而下！');
+
+  // Step once more so player water check + continuous rain wet status update
+  const rainSnap = eng10.step();
+  assert.equal(rainSnap.players[0].inWaterSource, true, 'Torrential rain must grant Kanne permanent natural water anywhere');
+  const rainBoss = rainSnap.enemies.find((e) => e.isBoss)!;
+  assert.ok(rainBoss.wetTimer > 0, 'Torrential rain must keep Earth Mage continuously Wet for Lawine Frost crits');
+
+  // Wire codec round-trip must preserve barrierBroken via bit 64!
+  const decodedRain = decodeWireSnapshot(encodeWireSnapshot(rainSnap));
+  assert.equal(decodedRain.barrierBroken, true, 'Wire codec must preserve barrierBroken=true');
+  assert.equal(decodeWireSnapshot(encodeWireSnapshot(drySnap)).barrierBroken, false, 'Wire codec must preserve barrierBroken=false');
+
+  // Defeat Earth Mage -> 16 golden crystals -> True Finale VICTORY!
+  earthBoss.hp = 1;
+  earthBoss.x = p10.x + 28;
+  earthBoss.y = p10.y;
+  let reachedVictory = false;
+  for (let t = 0; t < 16 * SIM_TICK_RATE; t++) {
+    p10.hp = p10.maxHp;
+    const s = eng10.step();
+    if (s.phase === 'VICTORY') {
+      reachedVictory = true;
+      break;
+    }
+  }
+  assert.equal(reachedVictory, true, 'Defeating Stage 10 Earth Mage must reach True Finale VICTORY');
+  assert.equal(eng10.getSnapshot().lastBossBountyXp, 6000);
+
+  // 3. Also verify fallback 38s time trigger for Barrier Shatter (so dry low-DPS builds never soft-lock!)
+  const eng10Time = new GameEngine({
+    mode: 'solo',
+    seed: 1011,
+    storyEnabled: false,
+    initialStageId: 'stage_10_broken_barrier',
+  });
+  eng10Time.addPlayer('p1', 'KanneSlow', 'kanne');
+  eng10Time.handleCommand('p1', { type: 'start_game' });
+  const i10t = eng10Time as unknown as { stageElapsed: number; bossBattleElapsed: number };
+  i10t.stageElapsed = 24.95;
+  for (let t = 0; t < 6; t++) eng10Time.step();
+  assert.equal(eng10Time.getSnapshot().barrierBroken, false);
+  i10t.bossBattleElapsed = 38.0;
+  const timeSnap = eng10Time.step();
+  assert.equal(timeSnap.barrierBroken, true, 'Barrier must also shatter automatically at 38s Boss battle elapsed');
 });

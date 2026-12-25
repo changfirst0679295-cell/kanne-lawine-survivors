@@ -73,7 +73,7 @@ const COURTYARD_THEMES: Record<'courtyard_day' | 'courtyard_dusk', CourtyardThem
   },
 };
 
-const FOREST_THEMES: Record<'creek_woods_day' | 'creek_woods_dusk', ForestThemeColors> = {
+const FOREST_THEMES: Record<'creek_woods_day' | 'creek_woods_dusk' | 'exam_forest', ForestThemeColors> = {
   creek_woods_day: {
     grassA: '#33543d',
     grassB: '#3b6145',
@@ -111,6 +111,25 @@ const FOREST_THEMES: Record<'creek_woods_day' | 'creek_woods_dusk', ForestThemeC
     boulderDark: '#333145',
     boulderMid: '#54506b',
     boulderLight: '#837aa1',
+  },
+  exam_forest: {
+    grassA: '#2e3c42',
+    grassB: '#36474e',
+    grassC: '#253137',
+    blade: '#516970',
+    dirt: '#544e4a',
+    flowerA: '#d4e9ff',
+    flowerB: '#b4c9e0',
+    canopyDark: '#1b2630',
+    canopyMid: '#2c3d4a',
+    canopyLight: '#4f687a',
+    bankSand: '#5e646e',
+    waterDeep: '#24588a',
+    waterMid: '#377eb8',
+    waterShallow: '#7dc0e8',
+    boulderDark: '#353b47',
+    boulderMid: '#5a6375',
+    boulderLight: '#8b96ab',
   },
 };
 
@@ -1366,16 +1385,23 @@ export function getBakedStageMap(stage: StageConfig): BakedStageMap {
   const existing = mapCache.get(stage.id);
   if (existing) return existing;
 
-  const isForest = stage.theme === 'creek_woods_day' || stage.theme === 'creek_woods_dusk';
+  const isForest =
+    stage.theme === 'creek_woods_day' ||
+    stage.theme === 'creek_woods_dusk' ||
+    stage.theme === 'exam_forest';
   const isAqueduct = stage.theme === 'aqueduct_ruins';
-  const isCanyon = stage.theme === 'canyon_day';
+  const isCanyon = stage.theme === 'canyon_day' || stage.theme === 'broken_barrier';
   const isDryRiverbed = stage.theme === 'dry_riverbed';
   const isFortress = stage.theme === 'fortress_hall';
   const isFrostRuins = stage.theme === 'frost_ruins';
   const courtyardTheme =
     stage.theme === 'courtyard_dusk' ? COURTYARD_THEMES.courtyard_dusk : COURTYARD_THEMES.courtyard_day;
   const forestTheme =
-    stage.theme === 'creek_woods_dusk' ? FOREST_THEMES.creek_woods_dusk : FOREST_THEMES.creek_woods_day;
+    stage.theme === 'exam_forest'
+      ? FOREST_THEMES.exam_forest
+      : stage.theme === 'creek_woods_dusk'
+        ? FOREST_THEMES.creek_woods_dusk
+        : FOREST_THEMES.creek_woods_day;
 
   const baked: BakedStageMap = {
     stageId: stage.id,

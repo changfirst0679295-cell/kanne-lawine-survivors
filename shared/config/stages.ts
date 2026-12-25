@@ -209,6 +209,42 @@ const FROST_RUINS_VENTS = [
   { id: 'frost_vent_s', x: 510, y: 465, buffRadius: 38, wetRadius: 30 },
 ];
 
+// Stage 9: First-Class Mage Exam pale-barrier forest (ancient exam trees + moss rocks, scarce ponds under the rainless dome)
+const EXAM_FOREST_OBSTACLES: StageConfig['obstacles'] = [
+  { id: 'ef_tree_nw', kind: 'tree', shape: 'circle', x: 255, y: 185, r: 22 },
+  { id: 'ef_tree_ne', kind: 'tree', shape: 'circle', x: 925, y: 195, r: 22 },
+  { id: 'ef_tree_sw', kind: 'tree', shape: 'circle', x: 270, y: 555, r: 22 },
+  { id: 'ef_tree_se', kind: 'tree', shape: 'circle', x: 910, y: 545, r: 22 },
+  { id: 'ef_tree_w', kind: 'tree', shape: 'circle', x: 170, y: 375, r: 20 },
+  { id: 'ef_tree_e', kind: 'tree', shape: 'circle', x: 1010, y: 370, r: 20 },
+  { id: 'ef_rock_n', kind: 'boulder', shape: 'circle', x: 590, y: 175, r: 17 },
+  { id: 'ef_rock_s', kind: 'boulder', shape: 'circle', x: 590, y: 565, r: 17 },
+  { id: 'ef_pillar_nw', kind: 'pillar', shape: 'rect', x: 425, y: 275, w: 30, h: 36 },
+  { id: 'ef_pillar_se', kind: 'pillar', shape: 'rect', x: 755, y: 465, w: 30, h: 36 },
+];
+
+const EXAM_FOREST_PONDS = [
+  { id: 'exam_pond_w', x: 245, y: 370, buffRadius: 36, wetRadius: 28 },
+  { id: 'exam_pond_ne', x: 845, y: 255, buffRadius: 34, wetRadius: 26 },
+];
+
+// Stage 10: Parched Stone Gorge beneath the sky barrier (turns into a rain-flooded battlefield once the Barrier shatters!)
+const BROKEN_BARRIER_OBSTACLES: StageConfig['obstacles'] = [
+  // Four rugged stone pillars offering cover from earth volleys while keeping wide Boss sightlines
+  { id: 'bb_pillar_nw', kind: 'pillar', shape: 'rect', x: 310, y: 210, w: 34, h: 40 },
+  { id: 'bb_pillar_ne', kind: 'pillar', shape: 'rect', x: 750, y: 210, w: 34, h: 40 },
+  { id: 'bb_pillar_sw', kind: 'pillar', shape: 'rect', x: 310, y: 470, w: 34, h: 40 },
+  { id: 'bb_pillar_se', kind: 'pillar', shape: 'rect', x: 750, y: 470, w: 34, h: 40 },
+  // Flanking dry gorge rocks near the western & eastern edges
+  { id: 'bb_rock_w', kind: 'canyon_rock', shape: 'rect', x: 165, y: 340, w: 46, h: 52 },
+  { id: 'bb_rock_e', kind: 'canyon_rock', shape: 'rect', x: 895, y: 340, w: 46, h: 52 },
+];
+
+// Only ONE tiny desperate rock-crack puddle before the sky barrier shatters into torrential rain!
+const BROKEN_BARRIER_SEEP = [
+  { id: 'gorge_seep_s', x: 530, y: 520, buffRadius: 30, wetRadius: 22 },
+];
+
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -639,9 +675,112 @@ export const STAGES: Record<string, StageConfig> = {
     ],
     introCutsceneId: 'intro_frost_ruins',
     clearCutsceneId: 'clear_frost_ruins',
-    nextStageId: null,
+    nextStageId: 'stage_9_exam_forest',
     tutorialHints: [
       { startSec: 0, endSec: 16, text: '古龍蓄力時擊碎魔力冰核可削弱或中斷大招；低血量時攻勢將大幅加速。' },
+    ],
+  },
+
+  stage_9_exam_forest: {
+    id: 'stage_9_exam_forest',
+    index: 9,
+    name: '歐伊薩斯特・結界深林',
+    subtitle: '一級魔法使第一次測驗・護送隕鐵鳥',
+    objective: 'survive',
+    allowTimedSupplyCrates: false,
+    theme: 'exam_forest',
+    durationSec: 95,
+    width: 1180,
+    height: 740,
+    wallThickness: 36,
+    spawns: [
+      { x: 552, y: 370 },
+      { x: 628, y: 370 },
+    ],
+    obstacles: EXAM_FOREST_OBSTACLES,
+    waterZones: EXAM_FOREST_PONDS,
+    waves: [
+      {
+        startSec: 0,
+        endSec: 32,
+        spawnInterval: 0.34,
+        maxEnemies: 64,
+        weights: { canyon_hawk: 7, dash_wolf: 7, phantom_eye: 6, rock_beetle: 6 },
+        bannerTitle: '結界深林・考場魔群與岩刺伏擊！',
+        bannerSubtitle: '天幕結界隔絕了雨水——留意腳下地裂伏擊並善用林間淺池',
+        spawnEliteAtSec: 16,
+      },
+      {
+        startSec: 32,
+        endSec: 65,
+        spawnInterval: 0.27,
+        maxEnemies: 84,
+        weights: { phantom_eye: 8, canyon_hawk: 8, rock_beetle: 7, swamp_toad: 5, dash_wolf: 6 },
+        bannerTitle: '敵對追兵合圍・林地猛攻！',
+        bannerSubtitle: '高壓魔潮伴隨遠距岩刺襲擊，突破包圍網趕往會合點',
+        spawnEliteAtSec: 44,
+      },
+      {
+        startSec: 65,
+        endSec: 95,
+        spawnInterval: 0.22,
+        maxEnemies: 100,
+        weights: { obsidian_golem: 5, phantom_eye: 8, canyon_hawk: 8, rock_beetle: 7, dash_wolf: 7 },
+        bannerTitle: '深林突圍・最後三十秒死守！',
+        bannerSubtitle: '抱緊隕鐵鳥籠，衝出這片無雨的樹海！',
+        spawnEliteAtSec: 68,
+        spawnEliteCount: 2,
+      },
+    ],
+    introCutsceneId: 'intro_exam_forest',
+    clearCutsceneId: 'clear_exam_forest',
+    nextStageId: 'stage_10_broken_barrier',
+    tutorialHints: [
+      { startSec: 0, endSec: 16, text: '蒼白結界擋住了所有雨水，林中僅存兩處淺池；留意地裂岩刺紅圈並持續走位。' },
+    ],
+  },
+
+  stage_10_broken_barrier: {
+    id: 'stage_10_broken_barrier',
+    index: 10,
+    name: '破碎結界・暴雨石谷',
+    subtitle: '一級魔法使第一次測驗・最終決戰',
+    objective: 'defeat_boss',
+    allowTimedSupplyCrates: false,
+    boss: {
+      type: 'boss_earth_mage',
+      name: '石谷大地魔導士',
+      title: '阻截隕鐵鳥的敵對魔導士',
+      spawnAtSec: 25,
+      bountyXp: 6000,
+    },
+    theme: 'broken_barrier',
+    durationSec: 25,
+    width: 1060,
+    height: 680,
+    wallThickness: 36,
+    spawns: [
+      { x: 492, y: 340 },
+      { x: 568, y: 340 },
+    ],
+    obstacles: BROKEN_BARRIER_OBSTACLES,
+    waterZones: BROKEN_BARRIER_SEEP,
+    waves: [
+      {
+        startSec: 0,
+        endSec: 25,
+        spawnInterval: 0.42,
+        maxEnemies: 46,
+        weights: { rock_beetle: 7, canyon_hawk: 7, phantom_eye: 6, dash_wolf: 6 },
+        bannerTitle: '乾涸石谷・退路已遭岩壁封鎖！',
+        bannerSubtitle: '清理先遣魔物，準備正面迎戰操縱大地的強敵',
+      },
+    ],
+    introCutsceneId: 'intro_exam_finale',
+    clearCutsceneId: 'clear_exam_finale',
+    nextStageId: null,
+    tutorialHints: [
+      { startSec: 0, endSec: 16, text: '石谷乾涸少水——撐過前期絕境或壓低敵人血線，等待天際結界破碎的逆轉之刻！' },
     ],
   },
 };

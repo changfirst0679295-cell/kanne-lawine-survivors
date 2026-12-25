@@ -959,6 +959,80 @@ const FROST_CORE_F2 = [
   '..................',
 ];
 
+const BOSS_EARTH_MAGE_COLORS: Record<string, string> = {
+  o: '#14111a', // crisp dark outline
+  h: '#4a352a', // dark chestnut hair
+  H: '#6b4d3c', // hair highlight
+  s: '#f0c8a8', // pale stoic skin
+  c: '#2a2430', // dark charcoal mage coat
+  m: '#443a4d', // coat mid-fold
+  l: '#6c5d78', // coat lapel highlight
+  g: '#c78936', // bronze/ochre earth trim
+  y: '#ffd978', // glowing amber earth rune
+  w: '#fff5d1', // bright rune glint
+  r: '#7d6352', // floating stone shard dark
+  R: '#b8987e', // floating stone shard light
+  t: '#5c3c24', // staff wood
+};
+
+const BOSS_EARTH_MAGE_F1 = [
+  '.............oooo...........',
+  '...........oohHHhoo.........',
+  '..........ohHHhhHHho........',
+  '..ooo.....ohhsssshoo.....oo.',
+  '.oRRro....ohossssoho....otwo',
+  '.orRro.....oossssoo.....otyo',
+  '..ooo.....oocgggcoo......oto',
+  '.........occmlllmcco.....oto',
+  '........occmlyylmcco....ooto',
+  '.......occcmmggmmccco...oto.',
+  '......occcmmccccmmccco..oto.',
+  '..oo..occmmccccccmmcco..oto.',
+  '.oRro.occmccgyygccmmco..oto.',
+  '.orro.occmccgyygccmmco..oto.',
+  '..oo..ocmmccccccccmmco..oto.',
+  '......ocmccccggccccmco..oto.',
+  '......ocmcccgyygcccmco..oto.',
+  '......ocmccccggccccmco..oto.',
+  '.....ocmmccccccccccmmco.oto.',
+  '.....ocmccccccccccccmco.oto.',
+  '....ocmccccco..occcccmco.oo.',
+  '....ocmcccco....occccmco....',
+  '....ooccccoo....ooccccoo....',
+  '.....ooggoo......ooggoo.....',
+  '.....ooccoo......ooccoo.....',
+  '......oooo........oooo......',
+];
+
+const BOSS_EARTH_MAGE_F2 = [
+  '.............oooo...........',
+  '...........oohHHhoo.........',
+  '..........ohHHhhHHho........',
+  '..........ohhsssshoo....ooo.',
+  '..ooo.....ohossssoho...oRyyo',
+  '.oRRro.....oossssoo....orwto',
+  '.orRro....oocgggcoo......oto',
+  '..ooo....occmlllmcco.....oto',
+  '........occmlyylmcco....ooto',
+  '.......occcmmggmmccco...oto.',
+  '..oo..occcmmccccmmccco..oto.',
+  '.oRro.occmmccccccmmcco..oto.',
+  '.orro.occmccgyygccmmco..oto.',
+  '..oo..occmccgyygccmmco..oto.',
+  '......ocmmccccccccmmco..oto.',
+  '......ocmccccggccccmco..oto.',
+  '......ocmcccgyygcccmco..oto.',
+  '.....ocmmccccggccccmmco.oto.',
+  '.....ocmccccccccccccmco.oto.',
+  '....ocmccccco..occcccmco.oo.',
+  '....ocmcccco....occccmco....',
+  '....ooccccoo....ooccccoo....',
+  '.....ooggoo......ooggoo.....',
+  '.....ooccoo......ooccoo.....',
+  '......oooo........oooo......',
+  '............................',
+];
+
 const BOSS_FROST_WYRM_COLORS: Record<string, string> = {
   o: '#0b1426', // deep midnight outline
   d: '#1b3861', // deep glacial scale
@@ -1655,6 +1729,7 @@ export function getSpriteAtlas(): SpriteAtlas {
       elite_golem: buildEnemySpriteSet([ELITE_F1, ELITE_F2], ELITE_COLORS),
       boss_aqueduct: buildEnemySpriteSet([BOSS_AQUEDUCT_F1, BOSS_AQUEDUCT_F2], BOSS_AQUEDUCT_COLORS),
       boss_frost_wyrm: buildEnemySpriteSet([BOSS_FROST_WYRM_F1, BOSS_FROST_WYRM_F2], BOSS_FROST_WYRM_COLORS),
+      boss_earth_mage: buildEnemySpriteSet([BOSS_EARTH_MAGE_F1, BOSS_EARTH_MAGE_F2], BOSS_EARTH_MAGE_COLORS),
     },
     skillIcons,
     skillIconUrls,

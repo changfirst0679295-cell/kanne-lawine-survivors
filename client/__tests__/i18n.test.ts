@@ -73,7 +73,8 @@ test('all characters, skills (Lv.1-8), quick perks, and stats have complete Engl
   }
 });
 
-test('all 8 stages, wave banners, bosses, and tutorial hints have complete English translations', () => {
+test('all 10 stages, wave banners, bosses, and tutorial hints have complete English translations', () => {
+  assert.equal(Object.keys(STAGES).length, 10, 'Campaign should have all 10 stages');
   for (const stage of Object.values(STAGES)) {
     const en = EN_STAGES[stage.id];
     assert.ok(en, `Missing EN_STAGES.${stage.id}`);
@@ -101,7 +102,8 @@ test('all 8 stages, wave banners, bosses, and tutorial hints have complete Engli
   }
 });
 
-test('all 15 cutscenes and every dialogue node have complete English translations', () => {
+test('all 19 cutscenes and every dialogue node have complete English translations', () => {
+  assert.equal(Object.keys(CUTSCENES).length, 19, 'Campaign should have all 19 cutscenes');
   for (const script of Object.values(CUTSCENES)) {
     assert.ok(EN_CUTSCENES[script.id], `Missing EN_CUTSCENES.${script.id}`);
     for (const nodeId of Object.keys(script.nodes)) {
@@ -134,6 +136,10 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
     ['stage_4_aqueduct', '⚠ 魔力枯竭（50%）！', '久戰耗損魔力！移速 -50%、冷卻 ×2、受擊傷害 ×2！'],
     ['stage_4_aqueduct', '⚠ 魔力枯竭（75%）！', '移速 -75%、冷卻 ×4、受擊傷害 ×4——60 秒後將力竭癱瘓！'],
     ['stage_8_frost_ruins', '✖ 魔力耗盡・力竭癱瘓！', '已無力移動與施放魔法，防禦結界徹底消散！'],
+    ['stage_10_broken_barrier', '⚠ BOSS 降臨 — 石谷大地魔導士！', '阻截隕鐵鳥的敵對魔導士（先在乾涸石谷中閃避飛岩與地裂，撐到天際結界破碎迎來暴雨逆轉！）'],
+    ['stage_10_broken_barrier', '★ 蒼白結界破碎！傾盆大雨傾瀉而下！', '全場化為無盡活水領域！康涅水源全解放、全敵持續潮濕！'],
+    ['stage_10_broken_barrier', '🔥 石谷大地魔導士・背水一戰！', '巨岩風暴與連環裂地全面加速——在暴雨中一鼓作氣決勝負！'],
+    ['stage_10_broken_barrier', '★ 討伐成功 — 石谷大地魔導士 擊破！', '爆出巨額魔力結晶（+6000 XP・額外 +1 SP / +1 AP）— 全圖吸收升級中！'],
   ];
 
   for (const [stageId, title, subtitle] of sampleBanners) {
@@ -178,8 +184,14 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
   assertPureEnglish(ui.prepBountyPill(4600), 'ui.prepBountyPill');
   assertPureEnglish(ui.prepDepartBtn('Azure Frost Ruins'), 'ui.prepDepartBtn');
   assertPureEnglish(ui.hudWaterActive(30), 'ui.hudWaterActive');
+  assertPureEnglish(ui.hudRainstormBadge, 'ui.hudRainstormBadge');
   assertPureEnglish(ui.hudBossChannelOne('4.2'), 'ui.hudBossChannelOne');
+  assertPureEnglish(ui.hudBossEarthBastion('2.4'), 'ui.hudBossEarthBastion');
+  assertPureEnglish(ui.hudBossPhase2Earth, 'ui.hudBossPhase2Earth');
+  assertPureEnglish(ui.hudBossPhase3Earth, 'ui.hudBossPhase3Earth');
+  assertPureEnglish(ui.endVictoryTitle, 'ui.endVictoryTitle');
   assertPureEnglish(ui.endVictorySub('Kanne'), 'ui.endVictorySub');
+  assertPureEnglish(ui.endDefeatEarthSub('Shattered Barrier · Rainstorm Gorge', 62), 'ui.endDefeatEarthSub');
   assertPureEnglish(ui.endDefeatFrostSub('Azure Frost Ruins', 55), 'ui.endDefeatFrostSub');
 });
 

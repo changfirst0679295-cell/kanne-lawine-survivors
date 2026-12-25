@@ -473,6 +473,44 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
       'Shatter Frost Cores while the Wyrm channels to weaken or cancel its cataclysm; it speeds up drastically at low HP.',
     ],
   },
+
+  stage_9_exam_forest: {
+    name: 'Äußerst · Barrier Deepwoods',
+    subtitle: 'First-Class Mage First Exam · Escorting the Stille',
+    waves: [
+      {
+        bannerTitle: 'Barrier Deepwoods · Exam Beasts & Stone Ambush!',
+        bannerSubtitle: 'The sky barrier seals out the rain — dodge ground spikes and use the forest pools',
+      },
+      {
+        bannerTitle: 'Rival Pursuers Closing In · Forest Siege!',
+        bannerSubtitle: 'Heavy beast waves paired with long-range rock spikes — push toward the rendezvous',
+      },
+      {
+        bannerTitle: 'Breakout · Hold the Final Thirty Seconds!',
+        bannerSubtitle: 'Guard the Stille cage and break through the rainless forest!',
+      },
+    ],
+    tutorialHints: [
+      'The pale sky barrier blocks all rain, leaving only two shallow pools — watch for red stone-spike rings underfoot and keep moving.',
+    ],
+  },
+
+  stage_10_broken_barrier: {
+    name: 'Shattered Barrier · Rainstorm Gorge',
+    subtitle: 'First-Class Mage First Exam · Final Duel',
+    bossName: 'Stone Gorge Earth Mage',
+    bossTitle: 'Rival Examinee Hunting the Stille',
+    waves: [
+      {
+        bannerTitle: 'Parched Stone Gorge · Retreat Sealed by Rock Walls!',
+        bannerSubtitle: 'Clear the vanguard beasts and brace for the Earth Mage',
+      },
+    ],
+    tutorialHints: [
+      'Water is scarce in this dry gorge — survive the early onslaught or wear him down until the sky barrier shatters!',
+    ],
+  },
 };
 
 export interface LocalizedCutscene {
@@ -730,7 +768,7 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
   },
 
   clear_frost_ruins: {
-    title: 'Finale · Silver Emblem of the North',
+    title: 'Departure · Silver Emblem of the North',
     nodes: {
       fc8_1: {
         speakerName: 'Kanne',
@@ -743,6 +781,86 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       fc8_3: {
         speakerName: 'Kanne',
         text: 'The First-Class Mage Exam……! Lawine, let\'s go together! No matter what awaits us ahead, as long as we\'re together, we can handle anything!',
+      },
+    },
+  },
+
+  intro_exam_forest: {
+    title: 'Äußerst · Rainless Barrier Woods',
+    nodes: {
+      ef1: {
+        speakerName: 'Kanne',
+        text: 'Look up at that huge pale dome overhead…… Storm clouds are packed thick outside, yet not a single raindrop gets through into the exam grounds. This place feels designed just to bully me……',
+      },
+      ef2: {
+        speakerName: 'Lawine',
+        text: 'Save the complaining and keep a tight grip on the Stille cage. That mana flare just gave away our position — not only are forest beasts closing in, other examinees are moving toward us too.',
+      },
+      ef3: {
+        speakerName: 'Kanne',
+        text: 'That silver-haired elf on our team just wandered off saying she had "something annoying to take care of"…… Fine, until we meet back up with her, we\'ll carve our own way out of these woods!',
+      },
+    },
+  },
+
+  clear_exam_forest: {
+    title: 'Cornered · The Parched Stone Gorge',
+    nodes: {
+      efc1: {
+        speakerName: 'Lawine',
+        text: 'Hold it! That rumble behind us wasn\'t a monster — the entire mountain trail was just sealed shut by rising stone walls! It\'s a rival examinee who commands earth magic.',
+      },
+      efc2: {
+        speakerName: 'Kanne',
+        text: 'This stone gorge is bone-dry — there\'s barely a trickle seeping in the corner…… Lawine, without water around, I don\'t stand a chance against a mage like that……',
+      },
+      efc3: {
+        speakerName: 'Lawine',
+        text: 'Drop that look before you start crying. Remember how that elf stared up at the barrier and called it "in the way" before she left? Until the sky cracks open and the rain pours down, I\'ll hold the line for you!',
+      },
+    },
+  },
+
+  intro_exam_finale: {
+    title: 'Final Duel · Standoff in the Dry Gorge',
+    nodes: {
+      bb1: {
+        speakerName: 'Lawine',
+        text: 'He\'s stepped into the gorge — that earth mana feels heavy enough to crush bone. He intends to take us out and claim the Stille in one sweep.',
+      },
+      bb2: {
+        speakerName: 'Kanne',
+        text: 'Even with barely a drop of water left, I\'m not leaving you to shoulder this alone! As long as we hold on until the sky breaks open——',
+      },
+      bb3: {
+        speakerName: 'Lawine',
+        text: 'Now you\'re talking. Don\'t get flattened by flying boulders, Kanne — weather this storm, and show this whole gorge what your water magic can really do!',
+      },
+    },
+  },
+
+  clear_exam_finale: {
+    title: 'Epilogue · Clear Skies Over Äußerst',
+    nodes: {
+      bbf1: {
+        speakerName: 'Kanne',
+        text: 'Hah, hah…… We won! We actually won right in the middle of that downpour! Look at me, I\'m soaked to the bone, Lawine, yet riding that flood of rainwater…… that was the most exhilarating spell I\'ve ever cast!',
+      },
+      bbf2: {
+        speakerName: 'Lawine',
+        text: '……Idiot. Five minutes ago your knees were shaking, and one rainstorm turns you cocky. Still…… that torrent you unleashed out there was worthy of every tumble you took in the school courtyard.',
+      },
+      bbf3: {
+        speakerName: 'Kanne',
+        text: 'Look — the rain stopped, and sunset light is streaming right through the shattered barrier! Coming all this way from that little courtyard fountain feels like a dream……',
+      },
+      bbf4: {
+        speakerName: 'Lawine',
+        text: 'That\'s only the First Exam passed, you know. Come on, Kanne — grab the Stille cage and let\'s head back to rendezvous. The next trial won\'t always bring a rainstorm on cue.',
+      },
+      bbf5: {
+        speakerName: 'Kanne',
+        text: 'Hehe, then I\'ll just count on the great prodigy Lawine to cover my back — let\'s go pass the rest of the exam together!',
       },
     },
   },
@@ -809,6 +927,14 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
     title: '✖ Mana Depleted · Paralyzed!',
     subtitle: 'Unable to move or cast spells — defense barrier shattered!',
   },
+  '★ 蒼白結界破碎！傾盆大雨傾瀉而下！': {
+    title: '★ The Pale Barrier Shatters! Torrential Rain Pours Down!',
+    subtitle: 'The entire gorge becomes an endless water domain — Kanne empowered & all foes Wet!',
+  },
+  '🔥 石谷大地魔導士・背水一戰！': {
+    title: '🔥 Stone Gorge Earth Mage · Desperate Last Stand!',
+    subtitle: 'Boulder storms & chain earth spikes accelerate — finish the duel in the rain!',
+  },
 };
 
 export function localizeBanner(
@@ -855,9 +981,12 @@ export function localizeBanner(
     const bossName = enStage?.bossName ?? stage?.boss?.name ?? 'Boss';
     const bossTitle = enStage?.bossTitle ?? stage?.boss?.title ?? '';
     const isFrostWyrm = stage?.boss?.type === 'boss_frost_wyrm';
+    const isEarthMage = stage?.boss?.type === 'boss_earth_mage';
     const tip = isFrostWyrm
       ? 'Watch for wing dives & summoned waves — shatter both Frost Cores while it channels!'
-      : 'Lure its charge into stone walls to break its guard and stun it!';
+      : isEarthMage
+        ? 'Evade flying boulders & earth spikes in the dry gorge until the sky barrier breaks!'
+        : 'Lure its charge into stone walls to break its guard and stun it!';
     return {
       title: `⚠ BOSS ARRIVES — ${bossName}!`,
       subtitle: bossTitle ? `${bossTitle} (${tip})` : tip,
@@ -971,6 +1100,7 @@ export function getStageBossName(
     if (EN_STAGES[stageId]?.bossName) return EN_STAGES[stageId].bossName!;
     if (fallback === '古代水道巨獸') return 'Ancient Aqueduct Behemoth';
     if (fallback === '霜鎧古龍') return 'Frost-Armored Wyrm';
+    if (fallback === '石谷大地魔導士') return 'Stone Gorge Earth Mage';
     return 'Boss Monster';
   }
   return fallback ?? STAGES[stageId]?.boss?.name ?? '頭目魔物';
@@ -1163,12 +1293,16 @@ export interface UiStrings {
   hudBossDuel: string;
   hudSweepTimer: string;
   hudFloodBadge: (secs: number) => string;
+  hudRainstormBadge: string;
   hudEliteTitle: (isSchoolStage: boolean) => string;
   hudBossChannelOne: (secs: string) => string;
   hudBossChannelMulti: (secs: string, cores: number) => string;
+  hudBossEarthBastion: (secs: string) => string;
   hudBossPhase3Wyrm: string;
+  hudBossPhase3Earth: string;
   hudBossPhase3Behemoth: string;
   hudBossPhase2Wyrm: string;
+  hudBossPhase2Earth: string;
   hudBossPhase2Behemoth: string;
   hudBossPhase1: string;
   hudBossManaTimer: (mmss: string) => string;
@@ -1190,6 +1324,7 @@ export interface UiStrings {
   endVictoryTitle: string;
   endDefeatTitle: string;
   endVictorySub: (charName: string) => string;
+  endDefeatEarthSub: (stageName: string, secs: number) => string;
   endDefeatFrostSub: (stageName: string, secs: number) => string;
   endDefeatBossSub: (stageName: string, secs: number) => string;
   endDefeatNormalSub: (stageName: string, secs: number) => string;
@@ -1320,12 +1455,16 @@ const UI_ZH: UiStrings = {
   hudBossDuel: '⚠ BOSS 決戰',
   hudSweepTimer: '★ 回收結晶…',
   hudFloodBadge: (secs) => `🌊 水閘漲潮・全圖滿水 ${secs}s`,
+  hudRainstormBadge: '🌧 結界破碎・傾盆暴雨（全場活水！）',
   hudEliteTitle: (isSchoolStage) => (isSchoolStage ? '⚠ 演習菁英魔偶' : '⚠ 菁英魔物'),
   hudBossChannelOne: (secs) => `✦ 詠唱 ${secs}s・剩 1 核（護盾龜裂！）`,
   hudBossChannelMulti: (secs, cores) => `❄ 詠唱 ${secs}s・剩 ${cores} 核！`,
+  hudBossEarthBastion: (secs) => `🪨 岩盾震波 ${secs}s（結束後破防！）`,
   hudBossPhase3Wyrm: '🔥 第 3 階段・極寒暴走！',
+  hudBossPhase3Earth: '🔥 第 3 階段・背水一戰！',
   hudBossPhase3Behemoth: '🔥 第 3 階段・最終過載',
   hudBossPhase2Wyrm: '⚡ 第 2 階段・霜鎧護盾',
+  hudBossPhase2Earth: '🌧 第 2 階段・暴雨逆轉！',
   hudBossPhase2Behemoth: '⚡ 第 2 階段・水壓護膜',
   hudBossPhase1: '第 1 階段',
   hudBossManaTimer: (mmss) => `⏳ ${mmss}`,
@@ -1342,10 +1481,12 @@ const UI_ZH: UiStrings = {
   audioBgmLabel: '配樂 BGM',
   audioSfxLabel: '音效 SFX',
 
-  endVictoryTitle: '三級魔法使認證合格！',
+  endVictoryTitle: '一級魔法使・第一次測驗合格！',
   endDefeatTitle: '魔力耗盡・試煉中止',
   endVictorySub: (charName) =>
-    `${charName}討伐了鎮守冰原的「霜鎧古龍」，親手摘下三級魔法使的銀色證章。遠方的魔法都市歐伊薩斯特正等待著新的旅程——故事未完待續。`,
+    `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了石谷大地魔導士，順利護住隕鐵鳥、通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
+  endDefeatEarthSub: (stageName, secs) =>
+    `在「${stageName}」堅持了 ${secs} 秒。前期善用岩柱遮蔽飛岩並避開地裂紅圈，撐到天際結界破碎迎來暴雨後，全場皆為活水且敵人持續潮濕，是全力反擊的絕佳契機！`,
   endDefeatFrostSub: (stageName, secs) =>
     `在「${stageName}」堅持了 ${secs} 秒。對戰霜鎧古龍時善用冰柱遮蔽吐息，古龍蓄力時優先擊碎場上的「魔力冰核」即可削弱或中斷極寒大招。`,
   endDefeatBossSub: (stageName, secs) =>
@@ -1480,12 +1621,16 @@ const UI_EN: UiStrings = {
   hudBossDuel: '⚠ BOSS DUEL',
   hudSweepTimer: '★ Collecting…',
   hudFloodBadge: (secs) => `🌊 Sluice Surge · Flooded ${secs}s`,
+  hudRainstormBadge: '🌧 Barrier Shattered · Torrential Rain (Arena Flooded!)',
   hudEliteTitle: (isSchoolStage) => (isSchoolStage ? '⚠ Practice Elite Golem' : '⚠ Elite Monster'),
   hudBossChannelOne: (secs) => `✦ Channel ${secs}s · 1 Core Left (Cracked!)`,
   hudBossChannelMulti: (secs, cores) => `❄ Channel ${secs}s · ${cores} Cores Left!`,
+  hudBossEarthBastion: (secs) => `🪨 Earth Bastion ${secs}s (Punish After!)`,
   hudBossPhase3Wyrm: '🔥 Phase 3 · Glacial Berserk!',
+  hudBossPhase3Earth: '🔥 Phase 3 · Desperate Last Stand!',
   hudBossPhase3Behemoth: '🔥 Phase 3 · Final Overdrive',
   hudBossPhase2Wyrm: '⚡ Phase 2 · Frost Shield',
+  hudBossPhase2Earth: '🌧 Phase 2 · Rainstorm Reversal!',
   hudBossPhase2Behemoth: '⚡ Phase 2 · Hydro Armor',
   hudBossPhase1: 'Phase 1',
   hudBossManaTimer: (mmss) => `⏳ ${mmss}`,
@@ -1502,10 +1647,12 @@ const UI_EN: UiStrings = {
   audioBgmLabel: 'Music BGM',
   audioSfxLabel: 'Effects SFX',
 
-  endVictoryTitle: 'Third-Class Mage Certified!',
+  endVictoryTitle: 'First-Class Mage · First Exam Passed!',
   endDefeatTitle: 'Mana Depleted · Trial Ended',
   endVictorySub: (charName) =>
-    `${charName} felled the Frost-Armored Wyrm guarding the glacial wastes and claimed the Third-Class Mage silver emblem. Far ahead, the magic city of Äußerst awaits a new chapter — to be continued.`,
+    `${charName} defeated the Stone Gorge Earth Mage amid the pouring downpour after the sky barrier shattered, protecting the Stille and passing the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
+  endDefeatEarthSub: (stageName, secs) =>
+    `Held out for ${secs}s in "${stageName}". Use gorge rocks to block stone volleys and sidestep earth spikes — once the sky barrier shatters into torrential rain, the whole arena becomes natural water and every foe stays Wet!`,
   endDefeatFrostSub: (stageName, secs) =>
     `Held out for ${secs}s in "${stageName}". Shield behind ice pillars against frost breath, and shatter the Frost Cores while the Wyrm channels to weaken or cancel its cataclysm.`,
   endDefeatBossSub: (stageName, secs) =>

@@ -70,6 +70,8 @@ export class GameCanvas {
   private shakeMagnitude = 0;
   private hurtFlashTimer = 0;
   private lowHpBlend = 0;
+  private prevBarrierBroken = false;
+  private barrierFlashTimer = 0;
   private visualTime = 0;
   private lastProcessedTick = -1;
   private lastSnapTimeMs = 0;
@@ -115,6 +117,8 @@ export class GameCanvas {
 
     if (stageChanged || snapshot.phase !== 'PLAYING') {
       this.smoothedPos.clear();
+      this.prevBarrierBroken = false;
+      this.barrierFlashTimer = 0;
     }
 
     if (snapshot.tick === this.lastProcessedTick && !stageChanged) return;
@@ -126,8 +130,16 @@ export class GameCanvas {
       this.particles = [];
       this.hurtFlashTimer = 0;
       this.lowHpBlend = 0;
+      this.prevBarrierBroken = false;
+      this.barrierFlashTimer = 0;
       return;
     }
+
+    if (!this.prevBarrierBroken && snapshot.barrierBroken) {
+      this.barrierFlashTimer = 0.72;
+      this.triggerShake(0.38, 3.6);
+    }
+    this.prevBarrierBroken = snapshot.barrierBroken;
 
     for (const ev of snapshot.events) {
       this.handleSimEvent(ev, localPlayerId);
@@ -231,7 +243,9 @@ export class GameCanvas {
 
       case 'enemy_death': {
         const isBossDeath =
-          ev.enemyType === 'boss_aqueduct' || ev.enemyType === 'boss_frost_wyrm';
+          ev.enemyType === 'boss_aqueduct' ||
+          ev.enemyType === 'boss_frost_wyrm' ||
+          ev.enemyType === 'boss_earth_mage';
         const isFrostCore = ev.enemyType === 'frost_core';
         const count = isBossDeath ? 36 : isFrostCore ? 18 : ev.isElite ? 22 : 7;
         const color =
@@ -253,11 +267,13 @@ export class GameCanvas {
                           ? '#9b72ff'
                           : isFrostCore
                             ? '#9bf2ff'
-                            : isBossDeath
-                              ? '#78eeff'
-                              : ev.isElite
-                                ? PALETTE.eliteGold
-                                : PALETTE.golemLight;
+                            : ev.enemyType === 'boss_earth_mage'
+                              ? '#ffba59'
+                              : isBossDeath
+                                ? '#78eeff'
+                                : ev.isElite
+                                  ? PALETTE.eliteGold
+                                  : PALETTE.golemLight;
         this.burstParticles(
           ev.x,
           ev.y,
@@ -531,6 +547,9 @@ export class GameCanvas {
     if (snapshot?.floodActive) {
       this.drawFloodSurgeFloor(ctx, stage);
     }
+    if (snapshot?.barrierBroken) {
+      this.drawRainstormFloor(ctx, stage);
+    }
 
     // 4. Giant water orb targets, icicle warnings, enemy telegraphs, pickups & supply crates
     if (snapshot) {
@@ -676,10 +695,26 @@ export class GameCanvas {
 
     ctx.restore();
 
-    // Subtle dusk vignette for dusk stages
+    // Subtle dusk vignette for dusk stages, pale sky-barrier veil for exam stages, OR pouring rainstorm!
     if (stage.theme === 'courtyard_dusk' || stage.theme === 'creek_woods_dusk') {
       ctx.fillStyle = 'rgba(34, 14, 48, 0.16)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    } else if (
+      stage.theme === 'exam_forest' ||
+      (stage.theme === 'broken_barrier' && !snapshot?.barrierBroken)
+    ) {
+      ctx.fillStyle = 'rgba(196, 224, 246, 0.08)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      // Faint silvery dome gleam along the top edge evoking the rainless First-Exam barrier
+      const domePulse = 0.14 + Math.sin(this.visualTime * 2.2) * 0.04;
+      ctx.fillStyle = `rgba(216, 242, 255, ${domePulse.toFixed(3)})`;
+      ctx.fillRect(0, 0, VIEW_W, 2);
+    }
+    if (snapshot?.barrierBroken) {
+      this.drawRainstormOverlay(ctx);
+    }
+    if (this.barrierFlashTimer > 0) {
+      this.drawBarrierShatterFlash(ctx);
     }
 
     // Screen-space local damage flash + single-stage low-HP (<= 30%) crimson edge vignette (center stays 100% clear)
@@ -883,6 +918,9 @@ export class GameCanvas {
     }
     if (this.hurtFlashTimer > 0) {
       this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - dtSec);
+    }
+    if (this.barrierFlashTimer > 0) {
+      this.barrierFlashTimer = Math.max(0, this.barrierFlashTimer - dtSec);
     }
 
     const nextParticles: PixelParticle[] = [];
@@ -1359,6 +1397,93 @@ export class GameCanvas {
     ctx.restore();
   }
 
+  private drawRainstormFloor(ctx: CanvasRenderingContext2D, stage: StageConfig): void {
+    const w = stage.wallThickness;
+    const pulse = 0.14 + Math.sin(this.visualTime * 3.6) * 0.03;
+    ctx.save();
+    // Rain-slicked wet stone gorge floor (signals full-arena natural water!)
+    ctx.fillStyle = `rgba(42, 166, 232, ${pulse.toFixed(3)})`;
+    ctx.fillRect(w, w, stage.width - w * 2, stage.height - w * 2);
+
+    // Zero-allocation deterministic rain puddle ripples across the stone floor
+    ctx.strokeStyle = 'rgba(186, 244, 255, 0.42)';
+    ctx.lineWidth = 1;
+    const step = 92;
+    for (let y = w + 34; y < stage.height - w - 24; y += step) {
+      for (let x = w + 38; x < stage.width - w - 24; x += step) {
+        const seed = (x * 7 + y * 13) % 100;
+        const phase = (this.visualTime * 1.45 + seed * 0.01) % 1;
+        const rx = Math.round(x + ((seed * 3) % 28) - 14);
+        const ry = Math.round(y + ((seed * 5) % 22) - 11);
+        const r = 2 + phase * 8;
+        ctx.globalAlpha = (1 - phase) * 0.52;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, r, r * 0.56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawRainstormOverlay(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    // Cool dramatic storm cast across the stone gorge
+    ctx.fillStyle = 'rgba(18, 48, 86, 0.14)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Zero-allocation crisp diagonal pixel rain streaks sweeping across viewport
+    ctx.strokeStyle = 'rgba(182, 238, 255, 0.52)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const t = this.visualTime;
+    for (let i = 0; i < 44; i++) {
+      const speed = 260 + (i % 4) * 42;
+      const rx = ((i * 53 + Math.floor(t * (speed * 0.28) * -1)) % (VIEW_W + 40) + (VIEW_W + 40)) % (VIEW_W + 40) - 20;
+      const ry = ((i * 37 + Math.floor(t * speed)) % (VIEW_H + 32)) - 16;
+      const len = 8 + (i % 3) * 3;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - Math.round(len * 0.3), ry + len);
+    }
+    ctx.stroke();
+
+    // Subtle specular bright drops
+    ctx.fillStyle = 'rgba(225, 252, 255, 0.58)';
+    for (let i = 0; i < 14; i++) {
+      const phase = (t * 2.6 + i * 0.19) % 1;
+      if (phase > 0.24) continue;
+      const sx = (i * 97 + Math.floor(t * 17) * 29) % (VIEW_W - 24) + 12;
+      const sy = (i * 61 + Math.floor(t * 13) * 31) % (VIEW_H - 24) + 12;
+      ctx.fillRect(sx, sy, 2, 1);
+    }
+    ctx.restore();
+  }
+
+  private drawBarrierShatterFlash(ctx: CanvasRenderingContext2D): void {
+    const ratio = Math.max(0, Math.min(1, this.barrierFlashTimer / 0.72));
+    ctx.save();
+    // Bright sky-cleaving white-cyan flash as the pale barrier shatters!
+    ctx.fillStyle = `rgba(224, 250, 255, ${(ratio * 0.68).toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Radiant crystalline fracture lines across the upper sky during the peak moment
+    if (ratio > 0.35) {
+      const crackAlpha = ((ratio - 0.35) / 0.65) * 0.9;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${crackAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(VIEW_W * 0.5, 0);
+      ctx.lineTo(VIEW_W * 0.43, 62);
+      ctx.lineTo(VIEW_W * 0.22, 118);
+      ctx.moveTo(VIEW_W * 0.43, 62);
+      ctx.lineTo(VIEW_W * 0.64, 96);
+      ctx.lineTo(VIEW_W * 0.84, 52);
+      ctx.moveTo(VIEW_W * 0.64, 96);
+      ctx.lineTo(VIEW_W * 0.76, 152);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   private drawRiverFlowFx(ctx: CanvasRenderingContext2D, river: RiverPathDef): void {
     // Flowing pixel sparkles drifting smoothly along creek segments
     ctx.fillStyle = '#c4f6ff';
@@ -1466,24 +1591,35 @@ export class GameCanvas {
         ctx.fillStyle = isFrostDive ? (flash ? '#9bf2ff' : '#ff6688') : flash ? '#ff4d63' : '#ffe27a';
         ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 32), 2, 6);
         ctx.fillRect(Math.round(enemy.x - 1), Math.round(enemy.y - 24), 2, 2);
-      } else if (enemy.bossAttackKind === 'fan_barrage' || enemy.bossAttackKind === 'frost_breath') {
+      } else if (
+        enemy.bossAttackKind === 'fan_barrage' ||
+        enemy.bossAttackKind === 'frost_breath' ||
+        enemy.bossAttackKind === 'stone_volley'
+      ) {
         const r = Math.max(12, Math.round(38 * (1 - progress * 0.55)));
         ctx.strokeStyle =
           enemy.bossAttackKind === 'frost_breath'
             ? flash
               ? '#c8fbff'
               : '#42b8ff'
-            : flash
-              ? '#7df2ff'
-              : '#c996ff';
+            : enemy.bossAttackKind === 'stone_volley'
+              ? flash
+                ? '#fff0b8'
+                : '#e89b48'
+              : flash
+                ? '#7df2ff'
+                : '#c996ff';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
         ctx.stroke();
-        if (enemy.bossAttackKind === 'frost_breath') {
-          // Aiming frost cone indicator toward target
+        if (enemy.bossAttackKind === 'frost_breath' || enemy.bossAttackKind === 'stone_volley') {
+          // Aiming cone indicator toward target
           const ang = Math.atan2(enemy.telegraphTargetY - enemy.y, enemy.telegraphTargetX - enemy.x);
-          ctx.strokeStyle = 'rgba(130, 232, 255, 0.55)';
+          ctx.strokeStyle =
+            enemy.bossAttackKind === 'stone_volley'
+              ? 'rgba(242, 188, 107, 0.62)'
+              : 'rgba(130, 232, 255, 0.55)';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.moveTo(enemy.x, enemy.y);
@@ -1492,19 +1628,39 @@ export class GameCanvas {
           ctx.lineTo(enemy.x + Math.cos(ang + 0.5) * 95, enemy.y + Math.sin(ang + 0.5) * 95);
           ctx.stroke();
         }
-      } else if (enemy.bossAttackKind === 'crystal_channel') {
+      } else if (
+        enemy.bossAttackKind === 'crystal_channel' ||
+        enemy.bossAttackKind === 'earth_bastion'
+      ) {
         const r = Math.round(28 + progress * 24);
-        ctx.strokeStyle = flash ? '#ffe875' : '#80f2ff';
+        ctx.strokeStyle =
+          enemy.bossAttackKind === 'earth_bastion'
+            ? flash
+              ? '#ffe89a'
+              : '#e0863a'
+            : flash
+              ? '#ffe875'
+              : '#80f2ff';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(Math.round(enemy.x), Math.round(enemy.y), r, 0, Math.PI * 2);
         ctx.stroke();
-      } else if (enemy.bossAttackKind === 'nova_barrage') {
-        // 360-degree radial nova burst warning ring + spoke ticks!
+      } else if (
+        enemy.bossAttackKind === 'nova_barrage' ||
+        enemy.bossAttackKind === 'boulder_ring'
+      ) {
+        // 360-degree radial nova/boulder burst warning ring + spoke ticks!
         const cx = Math.round(enemy.x);
         const cy = Math.round(enemy.y);
         const r = Math.round(20 + progress * 26);
-        ctx.strokeStyle = flash ? '#ff78d8' : '#7df2ff';
+        ctx.strokeStyle =
+          enemy.bossAttackKind === 'boulder_ring'
+            ? flash
+              ? '#ffe588'
+              : '#de823a'
+            : flash
+              ? '#ff78d8'
+              : '#7df2ff';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -1739,8 +1895,8 @@ export class GameCanvas {
       }
     }
 
-    // Flood active tint on minimap!
-    if (snapshot.floodActive) {
+    // Flood or rainstorm active tint on minimap!
+    if (snapshot.floodActive || snapshot.barrierBroken) {
       ctx.fillStyle = 'rgba(56, 186, 245, 0.28)';
       ctx.fillRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
     }
@@ -2212,16 +2368,21 @@ export class GameCanvas {
       ctx.fillRect(ex + enemy.radius, ey - 2 - dropY, 2, 3);
     }
 
-    // Boss Phase 2/3 Water-Pressure Armor shimmer (visibly shatters while stunned!)
+    // Boss Phase 2/3 Armor shimmer (visibly shatters while stunned!)
     if (enemy.isBoss && enemy.bossPhase >= 2 && enemy.stunTimer <= 0) {
       ctx.save();
       const shieldR = enemy.radius + 5;
+      const isEarthMage = enemy.type === 'boss_earth_mage';
       ctx.strokeStyle =
         enemy.phaseInvulnTimer > 0
           ? 'rgba(255, 240, 140, 0.95)'
-          : enemy.bossPhase >= 3
-            ? 'rgba(232, 118, 255, 0.72)'
-            : 'rgba(104, 224, 255, 0.68)';
+          : isEarthMage
+            ? enemy.bossPhase >= 3
+              ? 'rgba(255, 118, 72, 0.85)'
+              : 'rgba(242, 188, 107, 0.78)'
+            : enemy.bossPhase >= 3
+              ? 'rgba(232, 118, 255, 0.72)'
+              : 'rgba(104, 224, 255, 0.68)';
       ctx.lineWidth = enemy.phaseInvulnTimer > 0 ? 2 : 1.2;
       ctx.setLineDash([4, 3]);
       ctx.lineDashOffset = -Math.floor(this.visualTime * 18);
@@ -2416,6 +2577,19 @@ export class GameCanvas {
         ctx.fillStyle = '#d4faff';
         ctx.fillRect(-2, -1, 5, 2);
         ctx.restore();
+      } else if (ep.variant === 'earth') {
+        // Chunky jagged sandstone boulder hurled by the Earth Mage!
+        ctx.fillStyle = '#1c130d';
+        ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+        ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
+        ctx.fillStyle = '#784824';
+        ctx.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
+        ctx.fillStyle = '#d48d46';
+        ctx.fillRect(x - r + 2, y - r + 1, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4));
+        ctx.fillStyle = '#f5ca76';
+        ctx.fillRect(x - r + 2, y - r + 1, Math.max(2, r - 1), 2);
+        ctx.fillStyle = '#fff2c4';
+        ctx.fillRect(x - 1, y - 1, 2, 1);
       } else if (ep.variant === 'wisp') {
         ctx.fillStyle = PALETTE.outline;
         ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);

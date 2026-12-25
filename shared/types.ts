@@ -47,7 +47,8 @@ export type EnemyType =
   | 'frost_core'
   | 'elite_golem'
   | 'boss_aqueduct'
-  | 'boss_frost_wyrm';
+  | 'boss_frost_wyrm'
+  | 'boss_earth_mage';
 
 export type PortraitMood = 'neutral' | 'angry' | 'flustered' | 'smile';
 
@@ -191,7 +192,9 @@ export interface StageConfig {
     | 'canyon_day'
     | 'dry_riverbed'
     | 'fortress_hall'
-    | 'frost_ruins';
+    | 'frost_ruins'
+    | 'exam_forest'
+    | 'broken_barrier';
   durationSec: number;
   width: number;
   height: number;
@@ -306,7 +309,11 @@ export interface EnemyState {
     | 'frost_breath'
     | 'ice_barrage'
     | 'frost_dive'
-    | 'crystal_channel';
+    | 'crystal_channel'
+    | 'stone_volley'
+    | 'earth_spikes'
+    | 'boulder_ring'
+    | 'earth_bastion';
   bossPatternIdx: number;
   phaseInvulnTimer: number;
   channelTimer: number;
@@ -355,7 +362,7 @@ export interface EnemyProjectileState {
   radius: number;
   damage: number;
   ttl: number;
-  variant: 'crimson' | 'wisp' | 'homing' | 'frost';
+  variant: 'crimson' | 'wisp' | 'homing' | 'frost' | 'earth';
   homingTurnRate?: number;
 }
 
@@ -500,6 +507,7 @@ export interface RoomSnapshot {
   lastBossBountyXp: number;
   floodActive: boolean;
   floodRemaining: number;
+  barrierBroken: boolean;
   storyEnabled: boolean;
   cutscene: CutsceneRuntimeState | null;
   players: PlayerState[];

@@ -93,11 +93,13 @@ export class AudioBus {
   private desiredTrack: BgmTrackId = 'peaceful';
   private activeSlot: BgmSlot | null = null;
 
-  // Snapshot edge-detection for ambient cues (water entry, partner downed/revived, boss channel, end jingle)
+  // Snapshot edge-detection for ambient cues (water entry, partner downed/revived, boss channel, barrier shatter, end jingle)
   private lastPhase = '';
+  private lastStageId = '';
   private prevInWater = false;
   private prevPartnerDowned = false;
   private prevBossChanneling = false;
+  private prevBarrierBroken = false;
 
   public getPrefs(): AudioPrefs {
     return { ...this.prefs };
@@ -209,13 +211,17 @@ export class AudioBus {
     // 1. Choose appropriate BGM track for current phase & stage
     let targetTrack: BgmTrackId = 'peaceful';
     if (snap.phase === 'PLAYING') {
-      if (snap.bossActive) {
+      if (snap.stageId === 'stage_10_broken_barrier') {
+        // Dramatic climax audio arc: tense dry-gorge standoff ('frontier') -> swells to 'boss' once the sky barrier shatters!
+        targetTrack = snap.barrierBroken && snap.bossActive ? 'boss' : 'frontier';
+      } else if (snap.bossActive) {
         targetTrack = 'boss';
       } else if (
         snap.stageId === 'stage_5_canyon' ||
         snap.stageId === 'stage_6_dry_riverbed' ||
         snap.stageId === 'stage_7_fortress' ||
-        snap.stageId === 'stage_8_frost_ruins'
+        snap.stageId === 'stage_8_frost_ruins' ||
+        snap.stageId === 'stage_9_exam_forest'
       ) {
         targetTrack = 'frontier';
       } else {
@@ -231,7 +237,11 @@ export class AudioBus {
       this.setBgmTrack(targetTrack);
     }
 
-    // 2. Phase transition jingles
+    // 2. Phase transition jingles & stage-change state resets
+    if (snap.stageId !== this.lastStageId) {
+      this.lastStageId = snap.stageId;
+      this.prevBarrierBroken = false;
+    }
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'VICTORY') {
         this.playEndJingle(true);
@@ -242,9 +252,15 @@ export class AudioBus {
       this.prevInWater = false;
       this.prevPartnerDowned = false;
       this.prevBossChanneling = false;
+      this.prevBarrierBroken = false;
     }
 
     if (snap.phase !== 'PLAYING') return;
+
+    if (snap.barrierBroken && !this.prevBarrierBroken) {
+      this.playBarrierShatterChord();
+    }
+    this.prevBarrierBroken = snap.barrierBroken;
 
     // 3. Ambient state-transition cues (Kanne water entry, 2P partner downed/revived, Boss channel)
     const localPlayer = snap.players.find((p) => p.id === localPlayerId) ?? snap.players[0];
@@ -344,7 +360,11 @@ export class AudioBus {
         case 'enemy_death':
           if (ev.enemyType === 'frost_core') {
             this.playCoreShatter();
-          } else if (ev.enemyType === 'boss_aqueduct' || ev.enemyType === 'boss_frost_wyrm') {
+          } else if (
+            ev.enemyType === 'boss_aqueduct' ||
+            ev.enemyType === 'boss_frost_wyrm' ||
+            ev.enemyType === 'boss_earth_mage'
+          ) {
             this.playBossDefeatedChord();
           }
           break;
@@ -720,6 +740,15 @@ export class AudioBus {
     if (!this.canPlaySfx('boss_dead', 0.5)) return;
     const notes = [293.66, 440.0, 587.33, 739.99, 880.0, 1174.66];
     notes.forEach((hz, i) => this.playBellNote(hz, 0.9, 0.15, i * 0.08));
+  }
+
+  private playBarrierShatterChord(): void {
+    if (!this.canPlaySfx('barrier_shatter', 0.8)) return;
+    // High crystalline dome shatter shimmer + resonant downpour thunder roll
+    const crystalNotes = [1760.0, 1479.98, 1318.51, 1174.66, 880.0, 1479.98];
+    crystalNotes.forEach((hz, i) => this.playBellNote(hz, 0.65, 0.14, i * 0.045));
+    this.playFilteredNoise(0.32, 3600, 1.4, 0.14);
+    this.playFilteredNoise(0.34, 240, 0.8, 0.22);
   }
 
   private playStageClearChime(): void {

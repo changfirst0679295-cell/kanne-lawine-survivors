@@ -691,6 +691,9 @@ export class UIController {
     if (snap.floodActive) {
       this.hudFloodBadge.classList.remove('hidden');
       this.hudFloodBadge.textContent = ui.hudFloodBadge(Math.ceil(snap.floodRemaining));
+    } else if (snap.barrierBroken) {
+      this.hudFloodBadge.classList.remove('hidden');
+      this.hudFloodBadge.textContent = ui.hudRainstormBadge;
     } else {
       this.hudFloodBadge.classList.add('hidden');
     }
@@ -699,11 +702,12 @@ export class UIController {
     if (snap.bossActive && snap.bossMaxHp > 0) {
       const bossEntity = snap.enemies.find((e) => e.isBoss && e.hp > 0);
       const isFrostWyrm = bossEntity?.type === 'boss_frost_wyrm';
+      const isEarthMage = bossEntity?.type === 'boss_earth_mage';
       this.hudStageBox.classList.add('hidden');
       this.hudBossWrap.classList.remove('hidden');
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
-      this.hudBossTickLow.style.left = isFrostWyrm ? '35%' : '30%';
+      this.hudBossTickLow.style.left = isFrostWyrm || isEarthMage ? '35%' : '30%';
       this.hudBossName.textContent = getStageBossName(snap.stageId, snap.bossName, locale);
       const liveCores = isFrostWyrm
         ? snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length
@@ -713,15 +717,21 @@ export class UIController {
           ? liveCores <= 1
             ? ui.hudBossChannelOne(bossEntity.channelTimer.toFixed(1))
             : ui.hudBossChannelMulti(bossEntity.channelTimer.toFixed(1), liveCores)
-          : snap.bossPhase >= 3
-            ? isFrostWyrm
-              ? ui.hudBossPhase3Wyrm
-              : ui.hudBossPhase3Behemoth
-            : snap.bossPhase === 2
+          : isEarthMage && bossEntity && bossEntity.channelTimer > 0
+            ? ui.hudBossEarthBastion(bossEntity.channelTimer.toFixed(1))
+            : snap.bossPhase >= 3
               ? isFrostWyrm
-                ? ui.hudBossPhase2Wyrm
-                : ui.hudBossPhase2Behemoth
-              : ui.hudBossPhase1;
+                ? ui.hudBossPhase3Wyrm
+                : isEarthMage
+                  ? ui.hudBossPhase3Earth
+                  : ui.hudBossPhase3Behemoth
+              : snap.bossPhase === 2
+                ? isFrostWyrm
+                  ? ui.hudBossPhase2Wyrm
+                  : isEarthMage
+                    ? ui.hudBossPhase2Earth
+                    : ui.hudBossPhase2Behemoth
+                : ui.hudBossPhase1;
       const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
       this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
@@ -1530,11 +1540,13 @@ export class UIController {
 
     const endSubText = victory
       ? ui.endVictorySub(charTxt.name)
-      : snap.stageId === 'stage_8_frost_ruins'
-        ? ui.endDefeatFrostSub(stageName, elapsedSec)
-        : snap.objective === 'defeat_boss'
-          ? ui.endDefeatBossSub(stageName, elapsedSec)
-          : ui.endDefeatNormalSub(stageName, elapsedSec);
+      : snap.stageId === 'stage_10_broken_barrier'
+        ? ui.endDefeatEarthSub(stageName, elapsedSec)
+        : snap.stageId === 'stage_8_frost_ruins'
+          ? ui.endDefeatFrostSub(stageName, elapsedSec)
+          : snap.objective === 'defeat_boss'
+            ? ui.endDefeatBossSub(stageName, elapsedSec)
+            : ui.endDefeatNormalSub(stageName, elapsedSec);
 
     this.overlayEl.innerHTML = `
       <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
