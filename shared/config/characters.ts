@@ -11,6 +11,37 @@ export interface WaterEmpowerBonus {
 
 export const KANNE_WATER_CHARGE_DURATION = 5.0;
 
+export interface BossManaExhaustion {
+  tier: 0 | 1 | 2 | 3;
+  speedMult: number;
+  cooldownMult: number;
+  damageTakenMult: number;
+  paralyzed: boolean;
+  nextThresholdSec: number;
+}
+
+export const BOSS_MANA_TIER1_SEC = 180; // 3:00 -> 50% depletion (-50% SPD, 2x CD, 2x DMG taken)
+export const BOSS_MANA_TIER2_SEC = 240; // 4:00 -> 75% depletion (-75% SPD, 4x CD, 4x DMG taken)
+export const BOSS_MANA_TIER3_SEC = 300; // 5:00 -> 100% depleted (paralyzed in place, no casting)
+
+const BOSS_MANA_TIERS: readonly BossManaExhaustion[] = [
+  { tier: 0, speedMult: 1, cooldownMult: 1, damageTakenMult: 1, paralyzed: false, nextThresholdSec: BOSS_MANA_TIER1_SEC },
+  { tier: 1, speedMult: 0.5, cooldownMult: 2, damageTakenMult: 2, paralyzed: false, nextThresholdSec: BOSS_MANA_TIER2_SEC },
+  { tier: 2, speedMult: 0.25, cooldownMult: 4, damageTakenMult: 4, paralyzed: false, nextThresholdSec: BOSS_MANA_TIER3_SEC },
+  { tier: 3, speedMult: 0, cooldownMult: 99, damageTakenMult: 4, paralyzed: true, nextThresholdSec: BOSS_MANA_TIER3_SEC },
+];
+
+/**
+ * Pure zero-allocation lookup for Boss-fight mana exhaustion pacing.
+ * Shared across server sim, client co-op prediction, canvas visuals, and HUD.
+ */
+export function getBossManaExhaustion(bossElapsedSec: number): BossManaExhaustion {
+  if (bossElapsedSec >= BOSS_MANA_TIER3_SEC) return BOSS_MANA_TIERS[3];
+  if (bossElapsedSec >= BOSS_MANA_TIER2_SEC) return BOSS_MANA_TIERS[2];
+  if (bossElapsedSec >= BOSS_MANA_TIER1_SEC) return BOSS_MANA_TIERS[1];
+  return BOSS_MANA_TIERS[0];
+}
+
 /**
  * Canonical Kanne water-manipulation empowerment:
  * Requires real environmental water (fountain, creek, canal, flood, rain);

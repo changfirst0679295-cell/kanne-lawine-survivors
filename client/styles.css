@@ -483,6 +483,49 @@ body {
   margin-bottom: 3px;
 }
 
+.hud-boss-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-boss-mana {
+  font-size: 10px;
+  font-weight: 800;
+  font-family: var(--mono);
+  padding: 0 5px;
+  background: rgba(20, 28, 48, 0.9);
+  border: 1px solid #6b88b8;
+  color: #cfe0ff;
+}
+
+.hud-boss-mana.warn {
+  background: #422b12;
+  border-color: #ffbe55;
+  color: #ffe399;
+  animation: pulseWater 0.9s infinite ease-in-out;
+}
+
+.hud-boss-mana.tier-1 {
+  background: #522414;
+  border-color: #ff944d;
+  color: #ffd3a8;
+  animation: pulseWater 0.8s infinite ease-in-out;
+}
+
+.hud-boss-mana.tier-2 {
+  background: #5c1328;
+  border-color: #ff5978;
+  color: #ffc4cf;
+  animation: pulseWater 0.55s infinite ease-in-out;
+}
+
+.hud-boss-mana.tier-3 {
+  background: #450b16;
+  border-color: #ff3859;
+  color: #ff9ead;
+}
+
 .hud-boss-name {
   font-size: 12px;
   font-weight: 800;

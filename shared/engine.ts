@@ -1,6 +1,7 @@
 import {
   CHARACTERS,
   KANNE_WATER_CHARGE_DURATION,
+  getBossManaExhaustion,
   getKanneWaterEmpowerBonus,
   type WaterEmpowerBonus,
 } from './config/characters.js';
@@ -276,6 +277,8 @@ export class GameEngine {
   private nextFloodAtSec = Infinity;
   private bossSpawned = false;
   private bossDefeated = false;
+  private bossBattleElapsed = 0;
+  private lastManaExhaustTier: 0 | 1 | 2 | 3 = 0;
   private bossClearDelay = 0;
   private bossMagnetDelay = 0;
   private stageClearSweep = false;
@@ -674,6 +677,8 @@ export class GameEngine {
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
     this.bossSpawned = false;
     this.bossDefeated = false;
+    this.bossBattleElapsed = 0;
+    this.lastManaExhaustTier = 0;
     this.bossClearDelay = 0;
     this.bossMagnetDelay = 0;
     this.stageClearSweep = false;
@@ -865,6 +870,42 @@ export class GameEngine {
     // 1. Update periodic aqueduct flood cycle, waves & spawning
     this.updateFloodCycle(stage);
     this.updateWavesAndSpawning(stage);
+
+    // 1b. Track Boss battle mana exhaustion pacing (3:00 -> 50%, 4:00 -> 75%, 5:00 -> paralyzed)
+    if (this.bossSpawned && !this.bossDefeated) {
+      this.bossBattleElapsed += SIM_DT;
+      const exhaust = getBossManaExhaustion(this.bossBattleElapsed);
+      if (exhaust.tier > this.lastManaExhaustTier) {
+        this.lastManaExhaustTier = exhaust.tier;
+        if (exhaust.paralyzed) {
+          for (const p of this.players.values()) {
+            p.shieldActive = false;
+          }
+          this.activeBanner = {
+            title: '✖ 魔力耗盡・力竭癱瘓！',
+            subtitle: '已無力移動與施放魔法，防禦結界徹底消散！',
+            ttl: 4.5,
+          };
+        } else if (exhaust.tier === 2) {
+          this.activeBanner = {
+            title: '⚠ 魔力枯竭（75%）！',
+            subtitle: '移速 -75%、冷卻 ×4、受擊傷害 ×4——60 秒後將力竭癱瘓！',
+            ttl: 3.6,
+          };
+        } else {
+          this.activeBanner = {
+            title: '⚠ 魔力枯竭（50%）！',
+            subtitle: '久戰耗損魔力！移速 -50%、冷卻 ×2、受擊傷害 ×2！',
+            ttl: 3.4,
+          };
+        }
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
+      }
+    }
 
     // 2. Update players (movement, obstacles, water buff, revive, cooldowns, skills)
     this.updatePlayers(stage);
@@ -1393,17 +1434,29 @@ export class GameEngine {
     if (player.rushTimer > 0) {
       mult *= 0.82;
     }
+    const exhaust = getBossManaExhaustion(this.bossBattleElapsed);
+    if (exhaust.cooldownMult > 1) {
+      mult *= exhaust.cooldownMult;
+    }
     return mult;
   }
 
   private getPlayerSpeed(player: PlayerState): number {
+    const exhaust = getBossManaExhaustion(this.bossBattleElapsed);
+    if (exhaust.paralyzed) return 0;
     const base = CHARACTERS[player.characterId].baseSpeed;
     const rushMult = player.rushTimer > 0 ? 1.18 : 1.0;
     const inFrostTrail = this.acidPools.some(
       (ap) => ap.variant === 'frost' && Math.hypot(player.x - ap.x, player.y - ap.y) <= ap.radius + 4,
     );
     const chillMult = inFrostTrail ? 0.66 : 1.0;
-    return base * (1 + player.stats.speed * 0.04 + player.stageBonuses.speedPct) * rushMult * chillMult;
+    return (
+      base *
+      (1 + player.stats.speed * 0.04 + player.stageBonuses.speedPct) *
+      rushMult *
+      chillMult *
+      exhaust.speedMult
+    );
   }
 
   private getPlayerMagnetRadius(player: PlayerState): number {
@@ -1492,6 +1545,12 @@ export class GameEngine {
         }
       } else {
         player.waterChargeTimer = 0;
+      }
+
+      // Paralyzed by total mana depletion (5:00+ Boss fight): cannot cast or maintain barriers
+      if (getBossManaExhaustion(this.bossBattleElapsed).paralyzed) {
+        player.shieldActive = false;
+        continue;
       }
 
       // Update skills & defense barrier
@@ -2064,6 +2123,12 @@ export class GameEngine {
       else this.orbitHitCooldowns.set(key, next);
     }
 
+    const exhaust = getBossManaExhaustion(this.bossBattleElapsed);
+    if (exhaust.paralyzed) {
+      this.orbitOrbs = [];
+      return;
+    }
+
     const orbs: OrbitOrbState[] = [];
     for (const player of this.players.values()) {
       if (player.downed) continue;
@@ -2089,7 +2154,7 @@ export class GameEngine {
           if (this.orbitHitCooldowns.has(cdKey)) continue;
 
           if (Math.hypot(enemy.x - ox, enemy.y - oy) <= enemy.radius + orbRadius) {
-            this.orbitHitCooldowns.set(cdKey, lv.cooldown);
+            this.orbitHitCooldowns.set(cdKey, lv.cooldown * exhaust.cooldownMult);
             this.damageEnemy(enemy, player, damage, 'water', 0);
             // Gentle knockback outward from player
             if (!enemy.isBoss && enemy.type !== 'frost_core') {
@@ -2283,6 +2348,8 @@ export class GameEngine {
       const stage = this.getStage();
       const bountyXp = stage.boss?.bountyXp ?? 2200;
       this.bossDefeated = true;
+      this.bossBattleElapsed = 0;
+      this.lastManaExhaustTier = 0;
       this.bossClearDelay = 3.2;
       this.bossMagnetDelay = 0.55;
       this.lastBossBountyXp = bountyXp;
@@ -3255,13 +3322,15 @@ export class GameEngine {
       return;
     }
 
-    player.hp = Math.max(0, player.hp - amount);
+    const exhaust = getBossManaExhaustion(this.bossBattleElapsed);
+    const scaledAmount = Math.max(1, Math.round(amount * exhaust.damageTakenMult));
+    player.hp = Math.max(0, player.hp - scaledAmount);
     player.invulnTicks = 24;
     player.hurtFlashTicks = 8;
     this.tickEvents.push({
       type: 'player_hurt',
       playerId: player.id,
-      amount,
+      amount: scaledAmount,
       blocked: false,
       x: player.x,
       y: player.y,
@@ -3596,6 +3665,7 @@ export class GameEngine {
       bossPhase: activeBoss ? activeBoss.bossPhase : 1,
       bossHp: activeBoss ? Math.max(0, activeBoss.hp) : 0,
       bossMaxHp: activeBoss ? activeBoss.maxHp : 0,
+      bossElapsedSec: activeBoss ? this.bossBattleElapsed : 0,
       bossVictoryActive: this.bossDefeated && this.bossClearDelay > 0,
       stageSweepActive: this.stageClearSweep,
       frozenWaterZoneId: this.frozenWaterZoneId,

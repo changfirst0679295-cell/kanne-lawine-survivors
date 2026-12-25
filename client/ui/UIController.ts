@@ -1,4 +1,8 @@
-import { CHARACTER_LIST, getKanneWaterEmpowerBonus } from '@shared/config/characters.js';
+import {
+  CHARACTER_LIST,
+  getBossManaExhaustion,
+  getKanneWaterEmpowerBonus,
+} from '@shared/config/characters.js';
 import { CUTSCENES } from '@shared/config/cutscenes.js';
 import { SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from '@shared/config/skills.js';
 import { STAGES } from '@shared/config/stages.js';
@@ -99,6 +103,7 @@ export class UIController {
   private hudBossWrap!: HTMLElement;
   private hudBossName!: HTMLElement;
   private hudBossPhase!: HTMLElement;
+  private hudBossMana!: HTMLElement;
   private hudBossTickLow!: HTMLElement;
   private hudBossFill!: HTMLElement;
   private hudBossHpText!: HTMLElement;
@@ -404,7 +409,10 @@ export class UIController {
           <div class="hud-boss-wrap pixel-box hidden" id="hud-boss-wrap">
             <div class="hud-boss-head">
               <span class="hud-boss-name" id="hud-boss-name"></span>
-              <span class="hud-boss-phase" id="hud-boss-phase"></span>
+              <span class="hud-boss-tags">
+                <span class="hud-boss-mana" id="hud-boss-mana"></span>
+                <span class="hud-boss-phase" id="hud-boss-phase"></span>
+              </span>
             </div>
             <div class="bar-track boss-track">
               <div class="bar-fill boss-fill" id="hud-boss-fill"></div>
@@ -471,6 +479,7 @@ export class UIController {
     this.hudBossWrap = this.hudEl.querySelector('#hud-boss-wrap')!;
     this.hudBossName = this.hudEl.querySelector('#hud-boss-name')!;
     this.hudBossPhase = this.hudEl.querySelector('#hud-boss-phase')!;
+    this.hudBossMana = this.hudEl.querySelector('#hud-boss-mana')!;
     this.hudBossTickLow = this.hudEl.querySelector('#hud-boss-tick-low')!;
     this.hudBossFill = this.hudEl.querySelector('#hud-boss-fill')!;
     this.hudBossHpText = this.hudEl.querySelector('#hud-boss-hp-text')!;
@@ -716,6 +725,23 @@ export class UIController {
       const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
       this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
+
+      const exhaust = getBossManaExhaustion(snap.bossElapsedSec);
+      const remToNext = Math.max(0, Math.ceil(exhaust.nextThresholdSec - snap.bossElapsedSec));
+      const mmss = `${String(Math.floor(remToNext / 60)).padStart(2, '0')}:${String(remToNext % 60).padStart(2, '0')}`;
+      this.hudBossMana.classList.toggle('warn', exhaust.tier === 0 && remToNext <= 30);
+      this.hudBossMana.classList.toggle('tier-1', exhaust.tier === 1);
+      this.hudBossMana.classList.toggle('tier-2', exhaust.tier === 2);
+      this.hudBossMana.classList.toggle('tier-3', exhaust.tier >= 3);
+      this.hudBossMana.textContent =
+        exhaust.tier >= 3
+          ? ui.hudBossManaDepleted
+          : exhaust.tier === 2
+            ? ui.hudBossManaDrain(75, mmss)
+            : exhaust.tier === 1
+              ? ui.hudBossManaDrain(50, mmss)
+              : ui.hudBossManaTimer(mmss);
+
       this.hudEliteWrap.classList.add('hidden');
     } else {
       this.hudStageBox.classList.remove('hidden');

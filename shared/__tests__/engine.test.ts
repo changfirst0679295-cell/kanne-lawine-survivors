@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getKanneWaterEmpowerBonus } from '../config/characters.js';
+import { getBossManaExhaustion, getKanneWaterEmpowerBonus } from '../config/characters.js';
 import { STAGES } from '../config/stages.js';
 import { GameEngine } from '../engine.js';
 import { FlowField } from '../flowField.js';
 import { SIM_TICK_RATE } from '../types.js';
+import { decodeWireSnapshot, encodeWireSnapshot } from '../wire.js';
 
 test('deterministic simulation: identical seeds & inputs produce identical snapshots', () => {
   const a = new GameEngine({ mode: 'solo', seed: 12345, storyEnabled: false });
@@ -1025,4 +1026,90 @@ test('Skill slots allow learning ALL 5 character + shared spells (including Zolt
   assert.equal(learned.length, 5, `Lawine must be able to equip all 5 available spells, got ${learned.join(',')}`);
   assert.ok(learned.includes('zoltraak'), 'Must be able to learn Zoltraak alongside all signature spells + barrier');
   assert.ok(learned.includes('defense_barrier'));
+});
+
+test('Boss mana exhaustion escalates cleanly at 3:00 (50%), 4:00 (75%), and 5:00 (paralyzed) and syncs over wire codec', () => {
+  // 1. Pure formula tiers
+  assert.equal(getBossManaExhaustion(179.9).tier, 0);
+  const t1 = getBossManaExhaustion(180);
+  assert.equal(t1.tier, 1);
+  assert.equal(t1.speedMult, 0.5);
+  assert.equal(t1.cooldownMult, 2);
+  assert.equal(t1.damageTakenMult, 2);
+  const t2 = getBossManaExhaustion(240);
+  assert.equal(t2.tier, 2);
+  assert.equal(t2.speedMult, 0.25);
+  assert.equal(t2.cooldownMult, 4);
+  assert.equal(t2.damageTakenMult, 4);
+  const t3 = getBossManaExhaustion(300);
+  assert.equal(t3.tier, 3);
+  assert.equal(t3.speedMult, 0);
+  assert.equal(t3.paralyzed, true);
+
+  // 2. Live engine behavior on Stage 4 Boss
+  const engine = new GameEngine({
+    mode: 'solo',
+    seed: 7744,
+    storyEnabled: false,
+    initialStageId: 'stage_4_aqueduct',
+  });
+  engine.addPlayer('p1', 'Kanne', 'kanne');
+  engine.handleCommand('p1', { type: 'start_game' });
+  const internal = engine as unknown as {
+    stageElapsed: number;
+    bossBattleElapsed: number;
+    players: Map<string, { hp: number; maxHp: number; x: number; y: number; shieldActive: boolean; invulnTicks: number; skills: Array<{ id: string; level: number; cooldown: number }> }>;
+    hurtPlayer: (p: unknown, amount: number) => void;
+    enemies: Array<{ isBoss: boolean; x: number; y: number; hp: number }>;
+  };
+  internal.stageElapsed = 30;
+  engine.step(); // Spawns Boss
+
+  const p = internal.players.get('p1')!;
+  p.x = 560;
+  p.y = 360;
+  p.maxHp = 200;
+  p.hp = 200;
+
+  // Normal speed check before 3:00
+  engine.handleCommand('p1', { type: 'input', dx: 1, dy: 0 });
+  const snap0 = engine.step();
+  const baseVx = snap0.players[0].vx;
+  assert.ok(baseVx > 90, `Baseline speed should be ~100, got ${baseVx}`);
+
+  // 3:00 -> Tier 1: -50% speed, 2x damage taken
+  internal.bossBattleElapsed = 180;
+  const snap1 = engine.step();
+  assert.ok(Math.abs(snap1.players[0].vx - baseVx * 0.5) < 0.5, `Tier 1 speed must be 50%, got ${snap1.players[0].vx} vs ${baseVx}`);
+  assert.equal(snap1.activeBanner?.title, '⚠ 魔力枯竭（50%）！');
+  p.invulnTicks = 0;
+  p.shieldActive = false;
+  p.hp = 200;
+  internal.hurtPlayer(p, 10);
+  assert.equal(p.hp, 180, 'Tier 1 must double incoming damage (10 -> 20)');
+
+  // Verify wire codec round-trip preserves bossElapsedSec
+  const wireDecoded = decodeWireSnapshot(encodeWireSnapshot(snap1));
+  assert.ok(Math.abs(wireDecoded.bossElapsedSec - snap1.bossElapsedSec) <= 0.11, 'Wire codec must preserve bossElapsedSec');
+
+  // 4:00 -> Tier 2: -75% speed, 4x damage taken
+  internal.bossBattleElapsed = 240;
+  const snap2 = engine.step();
+  assert.ok(Math.abs(snap2.players[0].vx - baseVx * 0.25) < 0.5, `Tier 2 speed must be 25%, got ${snap2.players[0].vx} vs ${baseVx}`);
+  assert.equal(snap2.activeBanner?.title, '⚠ 魔力枯竭（75%）！');
+  p.invulnTicks = 0;
+  p.hp = 200;
+  internal.hurtPlayer(p, 10);
+  assert.equal(p.hp, 160, 'Tier 2 must 4x incoming damage (10 -> 40)');
+
+  // 5:00 -> Tier 3: paralyzed in place (0 speed, barrier dispelled, no skill casts)
+  p.shieldActive = true;
+  p.skills[0].cooldown = 0;
+  internal.bossBattleElapsed = 300;
+  const snap3 = engine.step();
+  assert.equal(snap3.players[0].vx, 0, 'Tier 3 must paralyze movement (vx=0)');
+  assert.equal(snap3.players[0].vy, 0, 'Tier 3 must paralyze movement (vy=0)');
+  assert.equal(snap3.players[0].shieldActive, false, 'Tier 3 must dispel defense barrier');
+  assert.equal(snap3.events.some((e) => e.type === 'skill_cast'), false, 'Tier 3 must halt spell casting');
+  assert.equal(snap3.activeBanner?.title, '✖ 魔力耗盡・力竭癱瘓！');
 });

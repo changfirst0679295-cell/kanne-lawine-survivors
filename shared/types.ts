@@ -493,6 +493,7 @@ export interface RoomSnapshot {
   bossPhase: 1 | 2 | 3;
   bossHp: number;
   bossMaxHp: number;
+  bossElapsedSec: number;
   bossVictoryActive: boolean;
   stageSweepActive: boolean;
   frozenWaterZoneId: string | null;

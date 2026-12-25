@@ -139,7 +139,7 @@ export interface WireSnapshot {
   se: number; // stageElapsed
   sd: number; // stageDuration
   fl: number; // flags: objectiveBoss(1), bossActive(2), bossVictory(4), stageSweep(8), floodActive(16), storyEnabled(32)
-  bi?: [string | null, string | null, 1 | 2 | 3, number, number]; // bossName, bossTitle, bossPhase, bossHp, bossMaxHp
+  bi?: [string | null, string | null, 1 | 2 | 3, number, number, number]; // bossName, bossTitle, bossPhase, bossHp, bossMaxHp, bossElapsedSec
   fw?: string | null; // frozenWaterZoneId
   bx?: number; // lastBossBountyXp
   fr?: number; // floodRemaining
@@ -474,7 +474,14 @@ export function encodeWireSnapshot(snap: RoomSnapshot): WireSnapshot {
   };
 
   if (snap.bossActive || snap.bossName) {
-    out.bi = [snap.bossName, snap.bossTitle, snap.bossPhase, r0(snap.bossHp), r0(snap.bossMaxHp)];
+    out.bi = [
+      snap.bossName,
+      snap.bossTitle,
+      snap.bossPhase,
+      r0(snap.bossHp),
+      r0(snap.bossMaxHp),
+      r1(snap.bossElapsedSec),
+    ];
   }
   if (snap.frozenWaterZoneId) out.fw = snap.frozenWaterZoneId;
   if (snap.lastBossBountyXp > 0) out.bx = snap.lastBossBountyXp;
@@ -613,6 +620,7 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     bossPhase: w.bi ? w.bi[2] : 1,
     bossHp: w.bi ? w.bi[3] : 0,
     bossMaxHp: w.bi ? w.bi[4] : 0,
+    bossElapsedSec: w.bi && w.bi[5] !== undefined ? w.bi[5] : 0,
     bossVictoryActive: Boolean(w.fl & 4),
     stageSweepActive: Boolean(w.fl & 8),
     frozenWaterZoneId: w.fw ?? null,

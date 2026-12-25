@@ -797,6 +797,18 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
     title: '❄ Frost-Armored Wyrm Channeling! A Geothermal Spring Froze Over!',
     subtitle: 'Shatter 2 Frost Cores to cancel its ult (watch for guardian mobs)!',
   },
+  '⚠ 魔力枯竭（50%）！': {
+    title: '⚠ Mana Depletion (50%)!',
+    subtitle: 'Prolonged duel draining mana! Move -50%, Cooldown ×2, DMG Taken ×2!',
+  },
+  '⚠ 魔力枯竭（75%）！': {
+    title: '⚠ Severe Mana Depletion (75%)!',
+    subtitle: 'Move -75%, Cooldown ×4, DMG Taken ×4 — total paralysis in 60s!',
+  },
+  '✖ 魔力耗盡・力竭癱瘓！': {
+    title: '✖ Mana Depleted · Paralyzed!',
+    subtitle: 'Unable to move or cast spells — defense barrier shattered!',
+  },
 };
 
 export function localizeBanner(
@@ -1003,7 +1015,8 @@ export type CanvasTextKey =
   | 'guard_break'
   | 'vent_frozen'
   | 'downed'
-  | 'revive';
+  | 'revive'
+  | 'paralyzed';
 
 export function getCanvasText(
   key: CanvasTextKey,
@@ -1030,6 +1043,8 @@ export function getCanvasText(
         return 'DOWNED!';
       case 'revive':
         return `REVIVE ${amount ?? 0}%`;
+      case 'paralyzed':
+        return 'PARALYZED!';
     }
   }
   switch (key) {
@@ -1051,6 +1066,8 @@ export function getCanvasText(
       return '倒地!';
     case 'revive':
       return `救援 ${amount ?? 0}%`;
+    case 'paralyzed':
+      return '力竭癱瘓!';
   }
 }
 
@@ -1154,6 +1171,9 @@ export interface UiStrings {
   hudBossPhase2Wyrm: string;
   hudBossPhase2Behemoth: string;
   hudBossPhase1: string;
+  hudBossManaTimer: (mmss: string) => string;
+  hudBossManaDrain: (pct: number, mmss: string) => string;
+  hudBossManaDepleted: string;
   hudHintsOn: string;
   hudHintsOff: string;
   hudLobbyBtn: string;
@@ -1308,6 +1328,9 @@ const UI_ZH: UiStrings = {
   hudBossPhase2Wyrm: '⚡ 第 2 階段・霜鎧護盾',
   hudBossPhase2Behemoth: '⚡ 第 2 階段・水壓護膜',
   hudBossPhase1: '第 1 階段',
+  hudBossManaTimer: (mmss) => `⏳ ${mmss}`,
+  hudBossManaDrain: (pct, mmss) => `⚡ 枯竭 ${pct}% · ${mmss}`,
+  hudBossManaDepleted: '✖ 魔力耗盡・癱瘓',
   hudHintsOn: '提示:開',
   hudHintsOff: '提示:關',
   hudLobbyBtn: '返回大廳',
@@ -1465,6 +1488,9 @@ const UI_EN: UiStrings = {
   hudBossPhase2Wyrm: '⚡ Phase 2 · Frost Shield',
   hudBossPhase2Behemoth: '⚡ Phase 2 · Hydro Armor',
   hudBossPhase1: 'Phase 1',
+  hudBossManaTimer: (mmss) => `⏳ ${mmss}`,
+  hudBossManaDrain: (pct, mmss) => `⚡ Drain ${pct}% · ${mmss}`,
+  hudBossManaDepleted: '✖ Mana Depleted',
   hudHintsOn: 'Hints: ON',
   hudHintsOff: 'Hints: OFF',
   hudLobbyBtn: 'Lobby',

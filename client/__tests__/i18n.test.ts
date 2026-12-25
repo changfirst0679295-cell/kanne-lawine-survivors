@@ -131,6 +131,9 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
     ['stage_8_frost_ruins', '❄ 極寒大招爆發！雙層極寒彈幕與連環冰爆！', '未能擊碎冰核 — 全力閃避雙重星環與封位冰霜帶！'],
     ['stage_4_aqueduct', '★ 巨獸撞牆碎甲！暈眩 1.8 秒！', '水壓護膜破碎！把握短暫破防窗口輸出 +45% 傷害！'],
     ['stage_8_frost_ruins', '❄ 霜鎧古龍蓄力詠唱！一處地熱泉已被凍封！', '快擊碎 2 顆魔力冰核斷招（同時召喚護衛魔物干擾）！'],
+    ['stage_4_aqueduct', '⚠ 魔力枯竭（50%）！', '久戰耗損魔力！移速 -50%、冷卻 ×2、受擊傷害 ×2！'],
+    ['stage_4_aqueduct', '⚠ 魔力枯竭（75%）！', '移速 -75%、冷卻 ×4、受擊傷害 ×4——60 秒後將力竭癱瘓！'],
+    ['stage_8_frost_ruins', '✖ 魔力耗盡・力竭癱瘓！', '已無力移動與施放魔法，防禦結界徹底消散！'],
   ];
 
   for (const [stageId, title, subtitle] of sampleBanners) {
@@ -149,6 +152,7 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
     'vent_frozen',
     'downed',
     'revive',
+    'paralyzed',
   ];
   for (const k of canvasKeys) {
     assertPureEnglish(getCanvasText(k, 42, 'en'), `canvas.${k}`);

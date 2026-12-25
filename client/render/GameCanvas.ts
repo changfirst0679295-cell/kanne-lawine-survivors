@@ -1,4 +1,4 @@
-import { CHARACTERS } from '@shared/config/characters.js';
+import { CHARACTERS, getBossManaExhaustion } from '@shared/config/characters.js';
 import { STAGES, INITIAL_STAGE_ID } from '@shared/config/stages.js';
 import type {
   EnemyState,
@@ -622,11 +622,18 @@ export class GameCanvas {
       }
 
       const showPlayerTag = snapshot.players.length > 1;
+      const exhaustTier = snapshot.bossActive
+        ? getBossManaExhaustion(snapshot.bossElapsedSec).tier
+        : 0;
       for (const player of snapshot.players) {
         const pos = this.smoothedPos.get(`p:${player.id}`);
         const isLocal = player.id === localPlayerId;
         const predFacing: -1 | 1 =
-          isLocal && snapshot.mode === 'coop' && !player.downed && Math.abs(this.localInputDx) > 0.05
+          isLocal &&
+          snapshot.mode === 'coop' &&
+          !player.downed &&
+          exhaustTier < 3 &&
+          Math.abs(this.localInputDx) > 0.05
             ? this.localInputDx < 0
               ? -1
               : 1
@@ -634,7 +641,7 @@ export class GameCanvas {
         const drawPl = pos ? { ...player, x: pos.x, y: pos.y, facing: predFacing } : player;
         drawList.push({
           sortY: drawPl.y + 8,
-          draw: () => this.drawPlayer(ctx, drawPl, showPlayerTag, isLocal),
+          draw: () => this.drawPlayer(ctx, drawPl, showPlayerTag, isLocal, exhaustTier),
         });
       }
     }
@@ -783,11 +790,15 @@ export class GameCanvas {
         const inFrost = snapshot.acidPools.some(
           (ap) => ap.variant === 'frost' && Math.hypot(cur.x - ap.x, cur.y - ap.y) <= ap.radius + 4,
         );
+        const exhaustSpeedMult = snapshot.bossActive
+          ? getBossManaExhaustion(snapshot.bossElapsedSec).speedMult
+          : 1;
         const speed =
           base *
           (1 + p.stats.speed * 0.04 + p.stageBonuses.speedPct) *
           rushMult *
-          (inFrost ? 0.66 : 1.0);
+          (inFrost ? 0.66 : 1.0) *
+          exhaustSpeedMult;
 
         let nx = cur.x + this.localInputDx * speed * dtSec;
         let ny = cur.y + this.localInputDy * speed * dtSec;
@@ -1934,6 +1945,7 @@ export class GameCanvas {
     player: PlayerState,
     showTag = false,
     isLocal = true,
+    exhaustTier: 0 | 1 | 2 | 3 = 0,
   ): void {
     const sprites = this.atlas.characters[player.characterId];
     const isMoving = Math.hypot(player.vx, player.vy) > 4;
@@ -2018,8 +2030,22 @@ export class GameCanvas {
 
     ctx.save();
     if (player.downed) ctx.globalAlpha = 0.55;
+    else if (exhaustTier >= 3) ctx.globalAlpha = 0.72;
     ctx.drawImage(img, Math.round(px - img.width / 2), Math.round(py - img.height + 9));
     ctx.restore();
+
+    // Lightweight deterministic mana-drain wisps when boss exhaustion is active (zero allocations!)
+    if (exhaustTier >= 1 && !player.downed) {
+      const moteColor =
+        exhaustTier >= 3 ? '#ff6b8a' : exhaustTier === 2 ? '#d07aff' : '#8cb8ff';
+      ctx.fillStyle = moteColor;
+      for (let i = 0; i < 3; i++) {
+        const phase = (this.visualTime * (1.2 + exhaustTier * 0.4) + i * 0.33) % 1;
+        const mx = Math.round(px + Math.sin(this.visualTime * 4 + i * 2.1) * 7);
+        const my = Math.round(py + 4 - phase * 18);
+        ctx.fillRect(mx, my, 2, 2);
+      }
+    }
 
     // Hexagonal Frieren-inspired defense barrier shield!
     if (player.shieldActive && !player.downed) {
@@ -2051,6 +2077,16 @@ export class GameCanvas {
       ctx.fillText(label, px + 1, py - 21);
       ctx.fillStyle = player.reviveProgress > 0 ? '#6eff9c' : '#ff6b7b';
       ctx.fillText(label, px, py - 22);
+      ctx.restore();
+    } else if (exhaustTier >= 3) {
+      const label = getCanvasText('paralyzed');
+      ctx.save();
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#141320';
+      ctx.fillText(label, px + 1, py - 20);
+      ctx.fillStyle = '#ff6b8a';
+      ctx.fillText(label, px, py - 21);
       ctx.restore();
     } else if (showTag) {
       const tag = player.name.slice(0, 10);
