@@ -516,6 +516,7 @@ test('Stage 5 Dry Gravel Canyon: dense tough waves, armored rock_beetle, diving 
   let sawRockBeetle = false;
   let sawCanyonHawk = false;
   let sawHawkTelegraph = false;
+  let sawCanyonRockfall = false;
   let sawDryCenter = false;
   let sawSeepSpringBuff = false;
   let sawUnexpectedCrate = false;
@@ -549,11 +550,15 @@ test('Stage 5 Dry Gravel Canyon: dense tough waves, armored rock_beetle, diving 
     if (snap.enemies.some((e) => e.type === 'canyon_hawk' && e.telegraphTimer > 0)) {
       sawHawkTelegraph = true;
     }
+    if (snap.hazardZones.length > 0) {
+      sawCanyonRockfall = true;
+    }
   }
 
   assert.equal(sawRockBeetle, true, 'Stage 5 must spawn stone-armored rock_beetle (35% armor)');
   assert.equal(sawCanyonHawk, true, 'Stage 5 must spawn fast canyon_hawk flyers');
   assert.equal(sawHawkTelegraph, true, 'Canyon Hawk should telegraph high-speed swoop dives');
+  assert.equal(sawCanyonRockfall, true, 'Stage 5 must drop periodic redstone canyon rockfall hazard rings');
   assert.equal(sawDryCenter, true, 'Stage 5 center must be dry (scarce water)');
   assert.equal(sawSeepSpringBuff, true, 'Stepping into a small rock-crevice seep spring should grant Kanne water buff');
   assert.equal(sawUnexpectedCrate, false, 'Stage 5 out-of-school commission must NOT spawn free timed supply crates');

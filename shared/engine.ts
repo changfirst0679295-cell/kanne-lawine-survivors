@@ -357,6 +357,7 @@ export class GameEngine {
   private nextEntityId = 1;
   private spawnTimer = 0;
   private supplySpawnTimer = 22;
+  private canyonRockfallTimer = 3.2;
   private floodActive = false;
   private floodRemaining = 0;
   private nextFloodAtSec = Infinity;
@@ -762,6 +763,7 @@ export class GameEngine {
     this.stageElapsed = 0;
     this.spawnTimer = 0.35;
     this.supplySpawnTimer = 22;
+    this.canyonRockfallTimer = 3.2;
     this.floodActive = false;
     this.floodRemaining = 0;
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
@@ -964,6 +966,7 @@ export class GameEngine {
 
     // 1. Update periodic aqueduct flood cycle, waves & spawning
     this.updateFloodCycle(stage);
+    this.updateCanyonRockfall(stage);
     this.updateWavesAndSpawning(stage);
 
     // 1b. Track Boss battle mana exhaustion pacing (3:00 -> 50%, 4:00 -> 75%, 5:00 -> paralyzed)
@@ -1125,6 +1128,51 @@ export class GameEngine {
         type: 'wave_banner',
         title: this.activeBanner.title,
         subtitle: this.activeBanner.subtitle,
+      });
+    }
+  }
+
+  /**
+   * Stage 5 Northern Redstone Canyon signature hazard: periodic falling boulders targeting players'
+   * footing/path (reuses existing hazardZones with zero extra wire or rendering overhead!).
+   */
+  private updateCanyonRockfall(stage: StageConfig): void {
+    if (stage.id !== 'stage_5_canyon') return;
+    this.canyonRockfallTimer -= SIM_DT;
+    if (this.canyonRockfallTimer > 0) return;
+
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+    if (alivePlayers.length === 0) {
+      this.canyonRockfallTimer = 2.0;
+      return;
+    }
+
+    const lateWave = this.stageElapsed >= 65;
+    const midWave = this.stageElapsed >= 30;
+    this.canyonRockfallTimer = lateWave ? 3.2 : midWave ? 3.8 : 4.4;
+
+    const pad = stage.wallThickness + 34;
+    const baseCount = lateWave ? 3 : midWave ? 3 : 2;
+    const totalRocks = alivePlayers.length > 1 ? baseCount + 1 : baseCount;
+    const dmg = lateWave ? 22 : 18;
+
+    for (let i = 0; i < totalRocks; i++) {
+      const p = alivePlayers[i % alivePlayers.length];
+      // First rock per player drops right on/ahead of current footing to punish standing still; extra rocks bracket nearby
+      const isDirect = i < alivePlayers.length;
+      const spreadAng = this.rng.range(0, Math.PI * 2);
+      const spreadDist = isDirect ? this.rng.range(0, 14) : this.rng.range(48, 86);
+      const rx = p.x + p.vx * (isDirect ? 0.22 : 0.35) + Math.cos(spreadAng) * spreadDist;
+      const ry = p.y + p.vy * (isDirect ? 0.22 : 0.35) + Math.sin(spreadAng) * spreadDist;
+      const delay = 0.85 + i * 0.16;
+      this.hazardZones.push({
+        id: this.nextEntityId++,
+        x: Math.max(pad, Math.min(stage.width - pad, rx)),
+        y: Math.max(pad, Math.min(stage.height - pad, ry)),
+        radius: 36,
+        damage: dmg,
+        delay,
+        maxDelay: delay,
       });
     }
   }
@@ -1311,7 +1359,7 @@ export class GameEngine {
             : stage.index === 4
               ? 1.95
               : stage.index === 5
-                ? 3.1
+                ? 3.5
                 : stage.index === 6
                   ? 3.8
                   : 4.5;
@@ -3159,8 +3207,8 @@ export class GameEngine {
               e.bossAttackKind = 'none';
             }
           } else if (e.type === 'dash_wolf' || e.type === 'canyon_hawk') {
-            const dashSpd = e.type === 'canyon_hawk' ? 232 : 188;
-            e.dashTimer = 0.42;
+            const dashSpd = e.type === 'canyon_hawk' ? 246 : 188;
+            e.dashTimer = e.type === 'canyon_hawk' ? 0.48 : 0.42;
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
             e.facing = e.dashVx >= 0 ? 1 : -1;
@@ -3417,10 +3465,10 @@ export class GameEngine {
             }
           } else if (e.type === 'dash_wolf' || e.type === 'canyon_hawk') {
             e.attackCooldown -= SIM_DT;
-            const maxRange = e.type === 'canyon_hawk' ? 235 : 195;
+            const maxRange = e.type === 'canyon_hawk' ? 315 : 195;
             if (e.attackCooldown <= 0 && dist <= maxRange && dist >= 55) {
-              e.attackCooldown = e.type === 'canyon_hawk' ? 3.2 : 3.5;
-              const tele = e.type === 'canyon_hawk' ? 0.50 : 0.55;
+              e.attackCooldown = e.type === 'canyon_hawk' ? 2.8 : 3.5;
+              const tele = e.type === 'canyon_hawk' ? 0.48 : 0.55;
               e.telegraphTimer = tele;
               e.telegraphMax = tele;
               e.telegraphTargetX = target.x;

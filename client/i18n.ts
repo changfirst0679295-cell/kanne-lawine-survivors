@@ -397,20 +397,20 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
     subtitle: 'Frontier Monster-Clearing Commission',
     waves: [
       {
-        bannerTitle: 'Redstone Canyon · Badlands Swarm',
-        bannerSubtitle: 'Rock Beetles wear thick stone shells; watch overhead for diving Hawks',
+        bannerTitle: 'Redstone Canyon · Rockfalls & Badlands Swarm',
+        bannerSubtitle: 'Dodge falling redstone boulders and long-range diving Hawks — keep moving!',
       },
       {
         bannerTitle: 'Armored Canyon Tide · Surrounded!',
-        bannerSubtitle: 'Keep moving — never let the beetles seal off your escape',
+        bannerSubtitle: 'Stay mobile — never let beetles and rockfalls seal off your escape',
       },
       {
         bannerTitle: 'Final Push · Twin Elites Descend!',
-        bannerSubtitle: 'Survive the closing dust-storm siege to clear the contract',
+        bannerSubtitle: 'Survive the closing rockfall and dust-storm siege to clear the contract',
       },
     ],
     tutorialHints: [
-      'Rock Beetles boast heavy stone armor; Canyon Hawks dive fast — sidestep as soon as you see their strike line.',
+      'Canyon rockfalls strike warning rings underfoot, and Hawks dive from afar — never stand still!',
     ],
   },
 
