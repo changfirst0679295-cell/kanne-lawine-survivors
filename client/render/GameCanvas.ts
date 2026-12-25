@@ -68,6 +68,8 @@ export class GameCanvas {
   private camY = 185;
   private shakeTimer = 0;
   private shakeMagnitude = 0;
+  private hurtFlashTimer = 0;
+  private lowHpBlend = 0;
   private visualTime = 0;
   private lastProcessedTick = -1;
   private lastSnapTimeMs = 0;
@@ -104,7 +106,7 @@ export class GameCanvas {
     }
   }
 
-  public ingestSnapshot(snapshot: RoomSnapshot): void {
+  public ingestSnapshot(snapshot: RoomSnapshot, localPlayerId?: string): void {
     const stageChanged =
       snapshot.stageId !== this.lastSnapStageId || snapshot.phase !== this.lastSnapPhase;
     this.lastSnapStageId = snapshot.stageId;
@@ -122,15 +124,17 @@ export class GameCanvas {
       this.texts = [];
       this.rings = [];
       this.particles = [];
+      this.hurtFlashTimer = 0;
+      this.lowHpBlend = 0;
       return;
     }
 
     for (const ev of snapshot.events) {
-      this.handleSimEvent(ev);
+      this.handleSimEvent(ev, localPlayerId);
     }
   }
 
-  private handleSimEvent(ev: SimEvent): void {
+  private handleSimEvent(ev: SimEvent, localPlayerId?: string): void {
     switch (ev.type) {
       case 'damage': {
         const color = ev.isShatter
@@ -184,7 +188,6 @@ export class GameCanvas {
             maxTtl: 0.24,
           });
           this.burstParticles(ev.x, ev.y, 16, '#6ae0ff', 100, 0.42);
-          this.triggerShake(0.11, 1.9);
         } else if (ev.skillId === 'icicle_drop' && ev.radius) {
           this.rings.push({
             x: ev.x,
@@ -195,7 +198,6 @@ export class GameCanvas {
             maxTtl: 0.28,
           });
           this.burstParticles(ev.x, ev.y, 14, '#8ad8ff', 95, 0.4);
-          this.triggerShake(0.12, 2);
         } else if (ev.skillId === 'defense_barrier') {
           this.rings.push({
             x: ev.x,
@@ -224,7 +226,6 @@ export class GameCanvas {
           maxTtl: 0.24,
         });
         this.burstParticles(ev.x, ev.y, 10, '#8ad8ff', 85, 0.34);
-        this.triggerShake(0.08, 1.5);
         break;
       }
 
@@ -330,7 +331,11 @@ export class GameCanvas {
         } else {
           this.burstParticles(ev.x, ev.y, 8, '#ff6b7b', 65, 0.3);
           this.spawnText(ev.x, ev.y - 14, `-${ev.amount}`, '#ff6b7b', true);
-          this.triggerShake(0.16, 2.5);
+          const isLocalHurt = !localPlayerId || ev.playerId === localPlayerId;
+          if (isLocalHurt) {
+            this.triggerShake(0.16, 2.5);
+            this.hurtFlashTimer = Math.max(this.hurtFlashTimer, 0.22);
+          }
         }
         break;
       }
@@ -590,8 +595,9 @@ export class GameCanvas {
       }
     }
 
-    // 5. Y-sorted entities: obstacles, fountain, players, enemies
+    // 5. Y-sorted ground entities (obstacles, ground enemies, players) + separate aerial layer above obstacles!
     const drawList: DrawItem[] = [];
+    const airborneList: DrawItem[] = [];
 
     for (const obs of stage.obstacles) {
       drawList.push({
@@ -604,10 +610,15 @@ export class GameCanvas {
       for (const enemy of snapshot.enemies) {
         const pos = this.smoothedPos.get(`e:${enemy.id}`);
         const drawEn = pos ? { ...enemy, x: pos.x, y: pos.y } : enemy;
-        drawList.push({
+        const item: DrawItem = {
           sortY: drawEn.y + drawEn.radius * 0.5,
           draw: () => this.drawEnemy(ctx, drawEn),
-        });
+        };
+        if (this.isAirborneEnemy(drawEn)) {
+          airborneList.push(item);
+        } else {
+          drawList.push(item);
+        }
       }
 
       const showPlayerTag = snapshot.players.length > 1;
@@ -633,6 +644,14 @@ export class GameCanvas {
       item.draw();
     }
 
+    // Draw airborne / swooping enemies above all ground obstacles so they never vanish under walls/fountains
+    if (airborneList.length > 0) {
+      airborneList.sort((a, b) => a.sortY - b.sortY);
+      for (const item of airborneList) {
+        item.draw();
+      }
+    }
+
     // 6. Combat projectiles, enemy rune orbs, orbits, Zoltraak beams, crashing water orbs & falling icicles
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawBeams(ctx, snapshot);
@@ -656,11 +675,77 @@ export class GameCanvas {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
 
+    // Screen-space local damage flash + single-stage low-HP (<= 30%) crimson edge vignette (center stays 100% clear)
+    const isLowHp =
+      Boolean(
+        snapshot &&
+          snapshot.phase === 'PLAYING' &&
+          localPlayer &&
+          !localPlayer.downed &&
+          localPlayer.maxHp > 0 &&
+          localPlayer.hp / localPlayer.maxHp <= 0.3,
+      );
+    const targetLowBlend = isLowHp ? 1 : 0;
+    this.lowHpBlend += (targetLowBlend - this.lowHpBlend) * Math.min(1, dtSec * 6.5);
+    if (this.lowHpBlend > 0.01 || this.hurtFlashTimer > 0) {
+      this.drawDamageAndLowHpOverlay(ctx);
+    }
+
     // Screen-space tactical overlays during combat: Off-screen pointers & Pixel Minimap!
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawOffscreenPointers(ctx, snapshot, Math.round(this.camX), Math.round(this.camY), localPlayerId);
       this.drawMinimap(ctx, snapshot, stage, localPlayerId);
     }
+  }
+
+  private isAirborneEnemy(enemy: EnemyState): boolean {
+    return (
+      enemy.type === 'mana_bird' ||
+      enemy.type === 'aqueduct_wisp' ||
+      enemy.type === 'canyon_hawk' ||
+      enemy.type === 'phantom_eye' ||
+      (enemy.type === 'boss_frost_wyrm' && enemy.dashTimer > 0)
+    );
+  }
+
+  private drawDamageAndLowHpOverlay(ctx: CanvasRenderingContext2D): void {
+    const cx = VIEW_W / 2;
+    const cy = VIEW_H / 2;
+    const innerR = VIEW_H * 0.34;
+    const outerR = Math.hypot(VIEW_W, VIEW_H) * 0.54;
+
+    ctx.save();
+
+    // 1. Single-stage breathing crimson outer vignette when local player HP <= 30%
+    if (this.lowHpBlend > 0.01) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.visualTime * 4.6);
+      const edgeAlpha = (0.26 + pulse * 0.2) * this.lowHpBlend;
+      const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+      grad.addColorStop(0, 'rgba(180, 14, 34, 0)');
+      grad.addColorStop(0.62, `rgba(170, 12, 30, ${(edgeAlpha * 0.35).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(155, 8, 26, ${edgeAlpha.toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      // Subtle inner border pulse for unmistakable peripheral awareness
+      ctx.strokeStyle = `rgba(255, 62, 82, ${((0.24 + pulse * 0.24) * this.lowHpBlend).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, VIEW_W - 2, VIEW_H - 2);
+    }
+
+    // 2. Crisp short crimson edge flash on every unblocked local hit
+    if (this.hurtFlashTimer > 0) {
+      const ratio = Math.min(1, this.hurtFlashTimer / 0.22);
+      const hitAlpha = 0.36 * ratio;
+      const hitGrad = ctx.createRadialGradient(cx, cy, innerR * 0.9, cx, cy, outerR);
+      hitGrad.addColorStop(0, 'rgba(255, 40, 64, 0)');
+      hitGrad.addColorStop(0.7, `rgba(255, 40, 64, ${(hitAlpha * 0.42).toFixed(3)})`);
+      hitGrad.addColorStop(1, `rgba(255, 32, 56, ${hitAlpha.toFixed(3)})`);
+      ctx.fillStyle = hitGrad;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
+
+    ctx.restore();
   }
 
   private updateSmoothedPositions(
@@ -784,6 +869,9 @@ export class GameCanvas {
   private updateClientFx(dtSec: number): void {
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dtSec);
+    }
+    if (this.hurtFlashTimer > 0) {
+      this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - dtSec);
     }
 
     const nextParticles: PixelParticle[] = [];
@@ -1882,6 +1970,21 @@ export class GameCanvas {
       ctx.stroke();
     }
 
+    // Low-HP critical danger halo at feet for local player (single-stage <= 30% HP)
+    const isLowHpLocal =
+      isLocal && !player.downed && player.maxHp > 0 && player.hp / player.maxHp <= 0.3;
+    if (isLowHpLocal) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.visualTime * 6.5);
+      const r = 12.5 + pulse * 2;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 62, 86, ${(0.55 + pulse * 0.38).toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 7, r, Math.round(r * 0.52), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Ground shadow
     ctx.fillStyle = PALETTE.shadow;
     ctx.beginPath();
@@ -1923,14 +2026,16 @@ export class GameCanvas {
       this.drawHexShield(ctx, px, py - 2, 14);
     }
 
-    // Compact overhead HP bar when injured
+    // Compact under-foot HP bar when injured (pulsing bright crimson when local player <= 30% HP)
     if (player.hp < player.maxHp && !player.downed) {
-      const bw = 18;
       const ratio = Math.max(0, player.hp / player.maxHp);
-      ctx.fillStyle = '#141320';
-      ctx.fillRect(px - bw / 2 - 1, py + 11, bw + 2, 4);
-      ctx.fillStyle = ratio > 0.35 ? '#4fe07e' : '#ff5e6c';
-      ctx.fillRect(px - bw / 2, py + 12, Math.round(bw * ratio), 2);
+      const bw = isLowHpLocal ? 22 : 18;
+      const pulseBright = isLowHpLocal && Math.sin(this.visualTime * 9) > 0;
+      ctx.fillStyle = isLowHpLocal && pulseBright ? '#68121f' : '#141320';
+      ctx.fillRect(px - bw / 2 - 1, py + 11, bw + 2, isLowHpLocal ? 5 : 4);
+      ctx.fillStyle =
+        ratio > 0.3 ? '#4fe07e' : pulseBright ? '#ff8e99' : '#ff3d56';
+      ctx.fillRect(px - bw / 2, py + 12, Math.max(1, Math.round(bw * ratio)), isLowHpLocal ? 3 : 2);
     }
 
     // Co-op nameplate & downed/revive tag so players stay crystal clear in dense swarms
@@ -1991,8 +2096,14 @@ export class GameCanvas {
     const isFloating = isWisp || enemy.type === 'phantom_eye' || isFrostCore;
     const floatBob = isFloating ? Math.round(Math.sin(this.visualTime * 5 + enemy.id) * 2.5) : 0;
 
-    // Shadow
-    ctx.fillStyle = isWisp || isFrostCore ? 'rgba(18, 52, 74, 0.35)' : PALETTE.shadow;
+    // Shadow (softer translucent shadow for airborne flyers so hovering over walls reads naturally)
+    const isAirborne = this.isAirborneEnemy(enemy);
+    ctx.fillStyle =
+      isWisp || isFrostCore
+        ? 'rgba(18, 52, 74, 0.35)'
+        : isAirborne
+          ? 'rgba(14, 16, 28, 0.34)'
+          : PALETTE.shadow;
     ctx.beginPath();
     ctx.ellipse(
       ex,

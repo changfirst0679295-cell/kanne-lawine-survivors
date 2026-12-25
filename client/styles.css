@@ -355,6 +355,10 @@ body {
   background: linear-gradient(90deg, #2cb866, #5be38c);
 }
 
+.hp-fill.low-hp {
+  background: linear-gradient(90deg, #d1233e, #ff6678);
+}
+
 .xp-fill {
   background: linear-gradient(90deg, #329be8, #7be6ff);
 }

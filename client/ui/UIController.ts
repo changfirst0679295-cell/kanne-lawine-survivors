@@ -580,6 +580,7 @@ export class UIController {
 
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
     this.hudHpFill.style.width = `${hpPct.toFixed(1)}%`;
+    this.hudHpFill.classList.toggle('low-hp', !player.downed && hpPct <= 30);
     this.hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
 
     const xpPct = Math.max(0, Math.min(100, (player.xp / player.xpToNext) * 100));

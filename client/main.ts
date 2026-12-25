@@ -104,7 +104,7 @@ async function bootstrap(): Promise<void> {
 
     unsubSnapshot = nextTransport.onSnapshot((snap) => {
       latestSnapshot = snap;
-      renderer.ingestSnapshot(snap);
+      renderer.ingestSnapshot(snap, nextTransport.localPlayerId);
       audio.syncSnapshot(snap, nextTransport.localPlayerId);
       audio.handleEvents(snap.events, nextTransport.localPlayerId);
       ui.setPingMs(nextTransport.getPingMs?.() ?? null);
@@ -151,7 +151,7 @@ async function bootstrap(): Promise<void> {
     const firstSnap = ws.getLatestSnapshot();
     if (firstSnap) {
       latestSnapshot = firstSnap;
-      renderer.ingestSnapshot(firstSnap);
+      renderer.ingestSnapshot(firstSnap, ws.localPlayerId);
       ui.update(firstSnap);
     }
   };
@@ -182,7 +182,7 @@ async function bootstrap(): Promise<void> {
   // Connect initial offline solo transport
   unsubSnapshot = activeTransport.onSnapshot((snap) => {
     latestSnapshot = snap;
-    renderer.ingestSnapshot(snap);
+    renderer.ingestSnapshot(snap, activeTransport.localPlayerId);
     audio.syncSnapshot(snap, activeTransport.localPlayerId);
     audio.handleEvents(snap.events, activeTransport.localPlayerId);
     ui.update(snap);

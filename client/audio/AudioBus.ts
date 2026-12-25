@@ -254,6 +254,14 @@ export class AudioBus {
       }
       this.prevInWater = localPlayer.inWaterSource;
     }
+    if (
+      localPlayer &&
+      !localPlayer.downed &&
+      localPlayer.maxHp > 0 &&
+      localPlayer.hp / localPlayer.maxHp <= 0.3
+    ) {
+      this.playLowHpHeartbeat();
+    }
 
     const partner = snap.players.find((p) => p.id !== localPlayerId);
     if (partner) {
@@ -635,6 +643,28 @@ export class AudioBus {
     if (!this.canPlaySfx('water_infuse', 0.8)) return;
     this.playBellNote(523.25, 0.28, 0.09);
     this.playBellNote(783.99, 0.34, 0.08, 0.06);
+  }
+
+  private playLowHpHeartbeat(): void {
+    if (!this.canPlaySfx('low_hp_heartbeat', 0.95)) return;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const beat = (delay: number, startHz: number, endHz: number, vol: number) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(startHz, t + delay);
+      osc.frequency.exponentialRampToValueAtTime(endHz, t + delay + 0.12);
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.linearRampToValueAtTime(vol, t + delay + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.14);
+      osc.connect(g);
+      g.connect(this.sfxMaster!);
+      osc.start(t + delay);
+      osc.stop(t + delay + 0.15);
+    };
+    beat(0, 68, 42, 0.14);
+    beat(0.18, 58, 36, 0.1);
   }
 
   private playCoreShatter(): void {

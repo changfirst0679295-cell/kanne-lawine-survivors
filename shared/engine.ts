@@ -176,7 +176,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_aqueduct: {
     radius: 20,
-    maxHp: 14500,
+    maxHp: 10200,
     speed: 49,
     contactDamage: 18,
     xpValue: 260,
@@ -186,7 +186,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_frost_wyrm: {
     radius: 22,
-    maxHp: 19000,
+    maxHp: 13300,
     speed: 64,
     contactDamage: 26,
     xpValue: 0,
