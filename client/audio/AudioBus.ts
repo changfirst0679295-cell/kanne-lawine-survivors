@@ -17,6 +17,12 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'none'>, string> = {
   boss: './assets/audio/bgm_boss.mp3',
 };
 
+// Tracks currently bundled in public/assets/audio/ — added one by one so uncreated
+// tracks cause zero 404 network requests and bundled tracks start synchronously on click.
+const BUNDLED_BGM_TRACKS: ReadonlySet<Exclude<BgmTrackId, 'none'>> = new Set([
+  'peaceful',
+]);
+
 // D-major Celtic pentatonic scale (Hz) for musical XP crystal pickup climbs
 const XP_SCALE_HZ = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51, 1479.98];
 
@@ -83,8 +89,6 @@ export class AudioBus {
   // BGM crossfade management
   private desiredTrack: BgmTrackId = 'peaceful';
   private activeSlot: BgmSlot | null = null;
-  private trackAvailability = new Map<Exclude<BgmTrackId, 'none'>, boolean>();
-  private checkingTrack = new Set<Exclude<BgmTrackId, 'none'>>();
 
   // Snapshot edge-detection for ambient cues (water entry, partner downed/revived, boss channel, end jingle)
   private lastPhase = '';
@@ -173,7 +177,10 @@ export class AudioBus {
 
     const wasUnlocked = this.unlocked;
     this.unlocked = true;
-    if (!wasUnlocked || (this.desiredTrack !== 'none' && !this.activeSlot)) {
+    if (
+      !wasUnlocked ||
+      (this.desiredTrack !== 'none' && (!this.activeSlot || this.activeSlot.audio.paused))
+    ) {
       this.ensureBgmPlaying(this.desiredTrack);
     }
   }
@@ -344,45 +351,21 @@ export class AudioBus {
   private ensureBgmPlaying(track: BgmTrackId): void {
     if (!this.ctx || !this.bgmMaster) return;
 
-    if (track === 'none') {
-      this.fadeOutActiveSlot(1.0);
+    if (track === 'none' || !BUNDLED_BGM_TRACKS.has(track)) {
+      this.fadeOutActiveSlot(0.95);
       return;
     }
 
     if (this.activeSlot?.trackId === track) {
-      if (this.activeSlot.audio.paused && !this.prefs.muted) {
+      if (this.activeSlot.audio.paused && !this.prefs.muted && this.prefs.bgmVolume > 0.001) {
         this.activeSlot.audio.play().catch(() => {});
       }
       return;
     }
 
-    const known = this.trackAvailability.get(track);
-    if (known === false) {
-      // Missing track: keep silence gently if transitioning out of another track
-      this.fadeOutActiveSlot(0.9);
-      return;
-    }
-
-    if (known === undefined) {
-      if (this.checkingTrack.has(track)) return;
-      this.checkingTrack.add(track);
-      const url = BGM_URLS[track];
-      fetch(url, { method: 'HEAD' })
-        .then((res) => {
-          const ct = res.headers.get('content-type') ?? '';
-          const ok = res.ok && !ct.includes('text/html');
-          this.trackAvailability.set(track, ok);
-          this.checkingTrack.delete(track);
-          if (ok && this.desiredTrack === track) {
-            this.startBgmTrack(track);
-          } else if (!ok && this.desiredTrack === track) {
-            this.fadeOutActiveSlot(0.9);
-          }
-        })
-        .catch(() => {
-          this.trackAvailability.set(track, false);
-          this.checkingTrack.delete(track);
-        });
+    // Do not download BGM audio bytes while muted or BGM volume is 0%
+    if (this.prefs.muted || this.prefs.bgmVolume <= 0.001) {
+      this.fadeOutActiveSlot(0.5);
       return;
     }
 
@@ -412,9 +395,11 @@ export class AudioBus {
     const slot: BgmSlot = { trackId: track, audio, gainNode };
     this.activeSlot = slot;
 
-    audio.play().catch(() => {
-      // Will retry on next user interaction if blocked
-    });
+    if (!this.prefs.muted && this.prefs.bgmVolume > 0.001) {
+      audio.play().catch(() => {
+        // Will retry cleanly on next user gesture via unlock()
+      });
+    }
   }
 
   private fadeOutActiveSlot(fadeSec: number): void {
@@ -434,7 +419,8 @@ export class AudioBus {
     window.setTimeout(() => {
       try {
         prev.audio.pause();
-        prev.audio.src = '';
+        prev.audio.removeAttribute('src');
+        prev.audio.load();
         prev.gainNode.disconnect();
       } catch {
         // ignore

@@ -66,6 +66,35 @@ for (const rel of requiredDistFiles) {
   }
 }
 
+// 1b. Verify bundled BGM tracks exist in dist/, stay within web loading budget, and have zero ID3 metadata/PII
+const MAX_BGM_BYTES = 1_800_000; // 1.8 MB per track budget for fast web streaming
+const audioBusSrc = readText('client/audio/AudioBus.ts');
+const bundledMatch = audioBusSrc.match(/BUNDLED_BGM_TRACKS[\s\S]*?new Set\(\[([\s\S]*?)\]\)/);
+if (bundledMatch) {
+  const trackIds = [...bundledMatch[1].matchAll(/['"]([a-z0-9_]+)['"]/g)].map((m) => m[1]);
+  for (const id of trackIds) {
+    const distAudio = path.join(DIST, 'assets', 'audio', `bgm_${id}.mp3`);
+    if (!fs.existsSync(distAudio)) {
+      fail(`Bundled BGM track missing in dist/: dist/assets/audio/bgm_${id}.mp3`);
+      continue;
+    }
+    const buf = fs.readFileSync(distAudio);
+    if (buf.length === 0) {
+      fail(`Bundled BGM track is empty: dist/assets/audio/bgm_${id}.mp3`);
+    } else if (buf.length > MAX_BGM_BYTES) {
+      fail(
+        `Bundled BGM track exceeds ${(MAX_BGM_BYTES / 1024 / 1024).toFixed(1)} MB budget: bgm_${id}.mp3 (${(buf.length / 1024).toFixed(1)} KB)`,
+      );
+    }
+    if (buf.subarray(0, 3).toString('ascii') === 'ID3') {
+      fail(`Bundled BGM track contains ID3v2 header/metadata (strip for instant streaming & zero PII): bgm_${id}.mp3`);
+    }
+    if (buf.length >= 128 && buf.subarray(buf.length - 128, buf.length - 125).toString('ascii') === 'TAG') {
+      fail(`Bundled BGM track contains trailing ID3v1 TAG metadata: bgm_${id}.mp3`);
+    }
+  }
+}
+
 // 2. Verify client source never hardcodes root-absolute `/assets/` paths
 const clientFiles = walkFiles(path.join(ROOT, 'client'), ['.ts', '.css']);
 for (const full of clientFiles) {
