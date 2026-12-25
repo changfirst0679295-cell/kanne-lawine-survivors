@@ -87,16 +87,16 @@ const AQUEDUCT_RIVERS: RiverPathDef[] = [
 ];
 
 const AQUEDUCT_OBSTACLES: StageConfig['obstacles'] = [
-  // Horizontal chamber partition walls (leaving wide outer gates & central aqueduct entrances)
-  { id: 'wall_nw_h', kind: 'ruin_wall', shape: 'rect', x: 280, y: 232, w: 176, h: 28 },
-  { id: 'wall_ne_h', kind: 'ruin_wall', shape: 'rect', x: 840, y: 232, w: 176, h: 28 },
-  { id: 'wall_sw_h', kind: 'ruin_wall', shape: 'rect', x: 280, y: 488, w: 176, h: 28 },
-  { id: 'wall_se_h', kind: 'ruin_wall', shape: 'rect', x: 840, y: 488, w: 176, h: 28 },
+  // Horizontal chamber partition walls (widened inner doorways so the 40px Boss never wedges in L-corners)
+  { id: 'wall_nw_h', kind: 'ruin_wall', shape: 'rect', x: 266, y: 232, w: 160, h: 28 },
+  { id: 'wall_ne_h', kind: 'ruin_wall', shape: 'rect', x: 854, y: 232, w: 160, h: 28 },
+  { id: 'wall_sw_h', kind: 'ruin_wall', shape: 'rect', x: 266, y: 488, w: 160, h: 28 },
+  { id: 'wall_se_h', kind: 'ruin_wall', shape: 'rect', x: 854, y: 488, w: 160, h: 28 },
   // Vertical chamber partition walls framing the north & south corridors
-  { id: 'wall_n_l', kind: 'ruin_wall', shape: 'rect', x: 432, y: 152, w: 28, h: 96 },
-  { id: 'wall_n_r', kind: 'ruin_wall', shape: 'rect', x: 688, y: 152, w: 28, h: 96 },
-  { id: 'wall_s_l', kind: 'ruin_wall', shape: 'rect', x: 432, y: 568, w: 28, h: 96 },
-  { id: 'wall_s_r', kind: 'ruin_wall', shape: 'rect', x: 688, y: 568, w: 28, h: 96 },
+  { id: 'wall_n_l', kind: 'ruin_wall', shape: 'rect', x: 432, y: 140, w: 28, h: 84 },
+  { id: 'wall_n_r', kind: 'ruin_wall', shape: 'rect', x: 688, y: 140, w: 28, h: 84 },
+  { id: 'wall_s_l', kind: 'ruin_wall', shape: 'rect', x: 432, y: 580, w: 28, h: 84 },
+  { id: 'wall_s_r', kind: 'ruin_wall', shape: 'rect', x: 688, y: 580, w: 28, h: 84 },
   // Four glowing ancient magic braziers marking the central aqueduct crossroads
   { id: 'brazier_nw', kind: 'brazier', shape: 'circle', x: 484, y: 294, r: 13 },
   { id: 'brazier_ne', kind: 'brazier', shape: 'circle', x: 636, y: 294, r: 13 },

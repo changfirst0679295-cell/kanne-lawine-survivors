@@ -711,7 +711,7 @@ export class GameCanvas {
       enemy.type === 'aqueduct_wisp' ||
       enemy.type === 'canyon_hawk' ||
       enemy.type === 'phantom_eye' ||
-      (enemy.type === 'boss_frost_wyrm' && enemy.dashTimer > 0)
+      enemy.type === 'boss_frost_wyrm'
     );
   }
 

@@ -188,7 +188,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_frost_wyrm: {
     radius: 22,
     maxHp: 13300,
-    speed: 64,
+    speed: 72,
     contactDamage: 26,
     xpValue: 0,
     armorPct: 0,
@@ -222,6 +222,91 @@ function distanceToRiver(x: number, y: number, river: RiverPathDef): number {
     if (d < best) best = d;
   }
   return best;
+}
+
+/**
+ * Pure zero-allocation slab test for segment vs axis-aligned rectangle (used for solid wall LOS).
+ */
+function segmentIntersectsRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  rx: number,
+  ry: number,
+  halfW: number,
+  halfH: number,
+): boolean {
+  const minX = rx - halfW;
+  const maxX = rx + halfW;
+  const minY = ry - halfH;
+  const maxY = ry + halfH;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let tMin = 0;
+  let tMax = 1;
+
+  if (Math.abs(dx) < 1e-6) {
+    if (x1 < minX || x1 > maxX) return false;
+  } else {
+    let t1 = (minX - x1) / dx;
+    let t2 = (maxX - x1) / dx;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return false;
+  }
+
+  if (Math.abs(dy) < 1e-6) {
+    if (y1 < minY || y1 > maxY) return false;
+  } else {
+    let t1 = (minY - y1) / dy;
+    let t2 = (maxY - y1) / dy;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return false;
+  }
+
+  return true;
+}
+
+function isLineBlockedByWall(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  stage: StageConfig,
+): boolean {
+  for (const obs of stage.obstacles) {
+    // Only solid tall walls/pillars/rocks block straight line-of-sight beams (fountains, crates, braziers do not)
+    if (
+      obs.kind !== 'ruin_wall' &&
+      obs.kind !== 'pillar' &&
+      obs.kind !== 'ice_pillar' &&
+      obs.kind !== 'canyon_rock'
+    ) {
+      continue;
+    }
+    if (obs.shape === 'rect' && obs.w && obs.h) {
+      if (segmentIntersectsRect(x1, y1, x2, y2, obs.x, obs.y, obs.w * 0.5, obs.h * 0.5)) {
+        return true;
+      }
+    } else if (obs.shape === 'circle' && obs.r) {
+      if (pointToSegmentDist(obs.x, obs.y, x1, y1, x2, y2) <= obs.r) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export interface GameEngineOptions {
@@ -290,6 +375,11 @@ export class GameEngine {
   private bossSecondVolleyTimer = 0;
   private bossDiveTrailTimer = 0;
   private bossChannelCoresBroken = 0;
+  private bossChannelHarassTimer = 0;
+  private bossStuckTimer = 0;
+  private bossSlideTimer = 0;
+  private bossSlideDirX = 0;
+  private bossSlideDirY = 0;
   private bossSecondVolleyOrigin: { x: number; y: number; ang: number; kind: 'fan' | 'nova' | 'frost_fan' | 'frost_nova' } | null = null;
   private currentWaveIndex = -1;
   private eliteSpawnedWaves = new Set<number>();
@@ -690,6 +780,11 @@ export class GameEngine {
     this.bossSecondVolleyTimer = 0;
     this.bossDiveTrailTimer = 0;
     this.bossChannelCoresBroken = 0;
+    this.bossChannelHarassTimer = 0;
+    this.bossStuckTimer = 0;
+    this.bossSlideTimer = 0;
+    this.bossSlideDirX = 0;
+    this.bossSlideDirY = 0;
     this.bossSecondVolleyOrigin = null;
     this.currentWaveIndex = -1;
     this.eliteSpawnedWaves.clear();
@@ -1065,18 +1160,18 @@ export class GameEngine {
         const isFrostWyrm = stage.boss.type === 'boss_frost_wyrm';
         const cap = isFrostWyrm
           ? phase >= 3
-            ? 22
+            ? 18
             : phase === 2
-              ? 16
-              : 12
+              ? 13
+              : 10
           : 8;
         if (this.spawnTimer <= 0 && nonCoreCount < cap) {
           const baseInterval = isFrostWyrm
             ? phase >= 3
-              ? 1.25
+              ? 1.45
               : phase === 2
-                ? 1.75
-                : 2.3
+                ? 2.0
+                : 2.6
             : 3.7;
           this.spawnTimer = this.players.size > 1 ? baseInterval * 0.76 : baseInterval;
           let supportType: EnemyType;
@@ -1732,7 +1827,8 @@ export class GameEngine {
       }
 
       case 'zoltraak': {
-        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 340);
+        // Zoltraak requires clear line of sight past solid stone walls/pillars (smartly targets visible foes!)
+        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 340, this.getStage());
         if (targets.length === 0) return false;
         for (const target of targets) {
           this.beams.push({
@@ -2681,6 +2777,36 @@ export class GameEngine {
         e.vx = 0;
         e.vy = 0;
         e.animPhase += SIM_DT * 6;
+        // Light periodic ice-ring harass during channel so the Wyrm stays active while players shatter Frost Cores
+        if (e.type === 'boss_frost_wyrm' && alivePlayers.length > 0 && e.channelTimer > 0.9) {
+          this.bossChannelHarassTimer -= SIM_DT;
+          if (this.bossChannelHarassTimer <= 0) {
+            this.bossChannelHarassTimer = 2.3;
+            const pad = stage.wallThickness + 34;
+            for (let r = 0; r < 2; r++) {
+              const pT = alivePlayers[r % alivePlayers.length];
+              const offsetAng = this.rng.range(0, Math.PI * 2);
+              const offsetDist = r === 0 ? 12 : 46;
+              const hx = Math.max(
+                pad,
+                Math.min(stage.width - pad, pT.x + pT.vx * 0.24 + Math.cos(offsetAng) * offsetDist),
+              );
+              const hy = Math.max(
+                pad,
+                Math.min(stage.height - pad, pT.y + pT.vy * 0.24 + Math.sin(offsetAng) * offsetDist),
+              );
+              this.hazardZones.push({
+                id: this.nextEntityId++,
+                x: hx,
+                y: hy,
+                radius: 42,
+                damage: 18,
+                delay: 0.68 + r * 0.16,
+                maxDelay: 0.68 + r * 0.16,
+              });
+            }
+          }
+        }
         const coresLeft = this.enemies.filter((x) => x.type === 'frost_core' && x.hp > 0).length;
         if (coresLeft === 0) {
           e.channelTimer = 0;
@@ -2962,6 +3088,7 @@ export class GameEngine {
               const chanDur = e.bossPhase >= 3 ? 6.4 : 7.2;
               e.channelTimer = chanDur;
               e.channelMax = chanDur;
+              this.bossChannelHarassTimer = 2.0;
               if (stage.waterZones.length > 0) {
                 const ventIdx = Math.floor(e.bossPatternIdx / 3) % stage.waterZones.length;
                 this.frozenWaterZoneId = stage.waterZones[ventIdx].id;
@@ -3110,30 +3237,71 @@ export class GameEngine {
             e.telegraphTargetY = target.y;
           }
         } else {
-          // Ground enemies (including Boss!) use Flow Field so they NEVER stall on walls/rocks!
-          const moveDir =
-            e.type === 'mana_bird' || e.type === 'canyon_hawk'
+          // Winged Frost Wyrm flies directly over ice pillars; ground enemies use Flow Field (with corner-slide escape for large Boss!)
+          let moveDir =
+            e.type === 'mana_bird' || e.type === 'canyon_hawk' || e.type === 'boss_frost_wyrm'
               ? { dx: dx / dist, dy: dy / dist }
               : this.flowField.sampleDirection(e.x, e.y, target.x, target.y);
+
+          if (e.isBoss && e.type !== 'boss_frost_wyrm' && this.bossSlideTimer > 0) {
+            this.bossSlideTimer = Math.max(0, this.bossSlideTimer - SIM_DT);
+            moveDir = { dx: this.bossSlideDirX, dy: this.bossSlideDirY };
+          }
 
           const phaseSpeedBoost =
             e.type === 'boss_frost_wyrm'
               ? e.bossPhase >= 3
-                ? 1.62
+                ? 1.42
                 : e.bossPhase === 2
-                  ? 1.22
+                  ? 1.20
                   : 1.0
               : e.isBoss && e.bossPhase >= 3
                 ? 1.26
                 : e.isBoss && e.bossPhase === 2
                   ? 1.15
                   : 1.0;
+          const preMoveX = e.x;
+          const preMoveY = e.y;
           e.vx = moveDir.dx * e.speed * speedMult * phaseSpeedBoost;
           e.vy = moveDir.dy * e.speed * speedMult * phaseSpeedBoost;
           e.x += e.vx * SIM_DT;
           e.y += e.vy * SIM_DT;
           if (Math.abs(e.vx) > 1) {
             e.facing = e.vx >= 0 ? 1 : -1;
+          }
+
+          // Track wall-corner blocking on large ground Boss so it slides cleanly around L-corners instead of stalling
+          if (e.isBoss && e.type !== 'boss_frost_wyrm') {
+            const expectedStep = Math.hypot(e.vx * SIM_DT, e.vy * SIM_DT);
+            this.resolveActorCollisions(e, e.radius, stage, false, false);
+            const actualStep = Math.hypot(e.x - preMoveX, e.y - preMoveY);
+            if (expectedStep > 0.35 && actualStep < expectedStep * 0.35) {
+              this.bossStuckTimer += SIM_DT;
+              if (this.bossStuckTimer >= 0.35) {
+                this.bossStuckTimer = 0;
+                // Choose the open perpendicular tangent around the corner
+                const txA = -moveDir.dy;
+                const tyA = moveDir.dx;
+                const txB = moveDir.dy;
+                const tyB = -moveDir.dx;
+                const probeDist = e.radius + 20;
+                const blockedA = isLineBlockedByWall(e.x, e.y, e.x + txA * probeDist, e.y + tyA * probeDist, stage);
+                const blockedB = isLineBlockedByWall(e.x, e.y, e.x + txB * probeDist, e.y + tyB * probeDist, stage);
+                let pickA = true;
+                if (blockedA !== blockedB) {
+                  pickA = !blockedA;
+                } else {
+                  const dotA = txA * dx + tyA * dy;
+                  const dotB = txB * dx + tyB * dy;
+                  pickA = dotA >= dotB;
+                }
+                this.bossSlideDirX = pickA ? txA : txB;
+                this.bossSlideDirY = pickA ? tyA : tyB;
+                this.bossSlideTimer = 0.65;
+              }
+            } else {
+              this.bossStuckTimer = Math.max(0, this.bossStuckTimer - SIM_DT * 2);
+            }
           }
 
           if (e.isBoss) {
@@ -3144,42 +3312,67 @@ export class GameEngine {
                   e.bossPhase >= 3
                     ? ['frost_dive', 'nova_barrage', 'ice_barrage', 'frost_breath', 'frost_dive', 'crystal_channel']
                     : e.bossPhase === 2
-                      ? ['frost_dive', 'frost_breath', 'ice_barrage', 'crystal_channel', 'frost_dive']
-                      : ['frost_dive', 'frost_breath', 'ice_barrage', 'crystal_channel'];
+                      ? ['frost_dive', 'frost_breath', 'ice_barrage', 'frost_dive', 'crystal_channel']
+                      : ['frost_dive', 'frost_breath', 'ice_barrage', 'frost_breath', 'crystal_channel'];
                 let pick = patterns[e.bossPatternIdx % patterns.length];
                 e.bossPatternIdx += 1;
                 if (pick === 'crystal_channel' && this.enemies.some((x) => x.type === 'frost_core' && x.hp > 0)) {
                   pick = 'frost_dive';
                 }
-                e.bossAttackKind = pick;
-                e.attackCooldown = e.bossPhase >= 3 ? 0.62 : e.bossPhase === 2 ? 1.15 : 1.50;
-                const telegraphDur =
-                  pick === 'crystal_channel'
-                    ? 0.42
-                    : pick === 'ice_barrage'
-                      ? e.bossPhase >= 3
-                        ? 0.36
-                        : 0.44
+                e.attackCooldown = e.bossPhase >= 3 ? 0.60 : e.bossPhase === 2 ? 0.90 : 1.15;
+
+                if (pick === 'ice_barrage') {
+                  // Cast ice_barrage ON THE MOVE (no awkward brake-stop!) with clear readable ring delays
+                  e.bossAttackKind = 'none';
+                  const pad = stage.wallThickness + 30;
+                  const ringCount = e.bossPhase >= 3 ? 6 : e.bossPhase === 2 ? 5 : 4;
+                  const ringDmg = e.bossPhase >= 3 ? 28 : e.bossPhase === 2 ? 24 : 22;
+                  const baseDelay = e.bossPhase >= 3 ? 0.56 : 0.64;
+                  for (let r = 0; r < ringCount; r++) {
+                    const leadX = target.x + target.vx * (0.26 * r);
+                    const leadY = target.y + target.vy * (0.26 * r);
+                    const hx = Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-18, 18)));
+                    const hy = Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-18, 18)));
+                    this.hazardZones.push({
+                      id: this.nextEntityId++,
+                      x: hx,
+                      y: hy,
+                      radius: e.bossPhase >= 3 ? 46 : 44,
+                      damage: ringDmg,
+                      delay: baseDelay + r * 0.14,
+                      maxDelay: baseDelay + r * 0.14,
+                    });
+                  }
+                } else {
+                  e.bossAttackKind = pick;
+                  const telegraphDur =
+                    pick === 'crystal_channel'
+                      ? 0.42
                       : pick === 'nova_barrage'
                         ? 0.46
                         : pick === 'frost_dive'
                           ? e.bossPhase >= 3
                             ? 0.42
-                            : 0.54
+                            : 0.52
                           : e.bossPhase >= 3
-                            ? 0.42
-                            : 0.56;
-                e.telegraphTimer = telegraphDur;
-                e.telegraphMax = telegraphDur;
-                e.telegraphTargetX = target.x;
-                e.telegraphTargetY = target.y;
+                            ? 0.40
+                            : 0.52;
+                  e.telegraphTimer = telegraphDur;
+                  e.telegraphMax = telegraphDur;
+                  e.telegraphTargetX = target.x;
+                  e.telegraphTargetY = target.y;
+                }
               } else if (dist <= 390) {
                 const patterns: Array<'fan_barrage' | 'slam_ring' | 'charge' | 'nova_barrage'> =
                   e.bossPhase >= 3
                     ? ['fan_barrage', 'slam_ring', 'charge', 'nova_barrage']
                     : ['fan_barrage', 'slam_ring', 'charge'];
-                const pick = patterns[e.bossPatternIdx % patterns.length];
+                let pick = patterns[e.bossPatternIdx % patterns.length];
                 e.bossPatternIdx += 1;
+                // Anti-wall-cheese: if player hides behind a solid stone wall, swap blocked fan_barrage -> over-wall slam_ring!
+                if (pick === 'fan_barrage' && isLineBlockedByWall(e.x, e.y, target.x, target.y, stage)) {
+                  pick = 'slam_ring';
+                }
                 e.bossAttackKind = pick;
                 e.attackCooldown = e.bossPhase >= 3 ? 1.15 : e.bossPhase === 2 ? 1.35 : 1.85;
                 const telegraphDur =
@@ -3269,13 +3462,19 @@ export class GameEngine {
         }
       }
 
-      // Aqueduct wisps, Phantom Eyes & Canyon Hawks pass over obstacles/pillars
+      // Aqueduct wisps, Phantom Eyes, Canyon Hawks & winged Frost Wyrm glide smoothly over obstacles/pillars
       this.resolveActorCollisions(
         e,
         e.radius,
         stage,
-        e.type === 'mana_bird' || e.type === 'canyon_hawk' || e.type === 'phantom_eye',
-        e.type === 'aqueduct_wisp' || e.type === 'canyon_hawk' || e.type === 'phantom_eye',
+        e.type === 'mana_bird' ||
+          e.type === 'canyon_hawk' ||
+          e.type === 'phantom_eye' ||
+          e.type === 'boss_frost_wyrm',
+        e.type === 'aqueduct_wisp' ||
+          e.type === 'canyon_hawk' ||
+          e.type === 'phantom_eye' ||
+          e.type === 'boss_frost_wyrm',
       );
 
       // Contact damage against alive players
@@ -3623,12 +3822,19 @@ export class GameEngine {
     }
   }
 
-  private findNearestEnemies(x: number, y: number, count: number, maxRange: number): EnemyState[] {
+  private findNearestEnemies(
+    x: number,
+    y: number,
+    count: number,
+    maxRange: number,
+    losStage?: StageConfig,
+  ): EnemyState[] {
     const scored: Array<{ enemy: EnemyState; score: number }> = [];
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= maxRange) {
+        if (losStage && isLineBlockedByWall(x, y, e.x, e.y, losStage)) continue;
         // Prioritize nearby Frost Cores so swarming support mobs never hijack skills away from the crystal!
         const score = e.type === 'frost_core' && d <= 195 ? d * 0.22 : d;
         scored.push({ enemy: e, score });

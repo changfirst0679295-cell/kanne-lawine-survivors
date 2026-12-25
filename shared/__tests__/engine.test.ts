@@ -1113,3 +1113,87 @@ test('Boss mana exhaustion escalates cleanly at 3:00 (50%), 4:00 (75%), and 5:00
   assert.equal(snap3.events.some((e) => e.type === 'skill_cast'), false, 'Tier 3 must halt spell casting');
   assert.equal(snap3.activeBanner?.title, '✖ 魔力耗盡・力竭癱瘓！');
 });
+
+test('Boss AI polish: Zoltraak respects solid walls, Stage 4 Boss counters wall-hiding with slam_ring, and Stage 8 Wyrm harasses during channel', () => {
+  // 1. Stage 4: Zoltraak blocked by solid ruin_wall + Boss swaps fan_barrage -> slam_ring behind wall
+  const eng4 = new GameEngine({
+    mode: 'solo',
+    seed: 4411,
+    storyEnabled: false,
+    initialStageId: 'stage_4_aqueduct',
+  });
+  eng4.addPlayer('p1', 'Lawine', 'lawine');
+  eng4.handleCommand('p1', { type: 'start_game' });
+  const i4 = eng4 as unknown as {
+    stageElapsed: number;
+    players: Map<string, { x: number; y: number; hp: number; maxHp: number; skills: Array<{ id: string; level: number; cooldown: number }> }>;
+    enemies: Array<{ isBoss: boolean; type: string; x: number; y: number; hp: number; attackCooldown: number; bossPatternIdx: number; bossAttackKind: string }>;
+  };
+  i4.stageElapsed = 30;
+  eng4.step(); // Spawns Boss
+
+  // Keep ONLY the Boss, placed directly across solid stone wall_nw_h (x=266, y=232) from player
+  i4.enemies = i4.enemies.filter((e) => e.isBoss);
+  const boss4 = i4.enemies[0];
+  boss4.x = 266;
+  boss4.y = 292;
+  boss4.attackCooldown = 0;
+  boss4.bossPatternIdx = 0; // Normally picks 'fan_barrage'
+
+  const p4 = i4.players.get('p1')!;
+  p4.x = 266;
+  p4.y = 178;
+  p4.skills = [{ id: 'zoltraak', level: 2, cooldown: 0 }];
+
+  const s4 = eng4.step();
+  assert.equal(s4.beams.length, 0, 'Zoltraak must NOT shoot through solid stone wall_nw_h');
+  assert.equal(boss4.bossAttackKind, 'slam_ring', 'Stage 4 Boss should swap wall-blocked fan_barrage to over-wall slam_ring');
+
+  // Move player out into clear line of sight -> Zoltraak fires immediately!
+  p4.x = 266;
+  p4.y = 292 - 60;
+  p4.skills[0].cooldown = 0;
+  const s4Open = eng4.step();
+  assert.ok(s4Open.beams.length >= 1, 'Zoltraak must fire immediately once line of sight is clear');
+
+  // 2. Stage 8 Frost Wyrm: periodic ice-ring harass during crystal_channel (no longer idle statue!)
+  const eng8 = new GameEngine({
+    mode: 'solo',
+    seed: 8822,
+    storyEnabled: false,
+    initialStageId: 'stage_8_frost_ruins',
+  });
+  eng8.addPlayer('p1', 'Kanne', 'kanne');
+  eng8.handleCommand('p1', { type: 'start_game' });
+  const i8 = eng8 as unknown as {
+    stageElapsed: number;
+    bossChannelHarassTimer: number;
+    players: Map<string, { x: number; y: number; hp: number; maxHp: number }>;
+    enemies: Array<{ isBoss: boolean; type: string; x: number; y: number; hp: number; channelTimer: number; channelMax: number; attackCooldown: number; bossPatternIdx: number }>;
+  };
+  i8.stageElapsed = 30;
+  eng8.step();
+  const boss8 = i8.enemies.find((e) => e.isBoss)!;
+  // Trigger channel directly & verify harass drops hazard rings while channeling
+  boss8.channelTimer = 5.0;
+  boss8.channelMax = 7.2;
+  i8.bossChannelHarassTimer = 0.02;
+  // Ensure at least one frost_core exists so channel stays active
+  const p8 = i8.players.get('p1')!;
+  p8.hp = 500;
+  p8.maxHp = 500;
+  i8.enemies.push({
+    ...boss8,
+    id: 99999,
+    type: 'frost_core',
+    isBoss: false,
+    hp: 8,
+    x: 200,
+    y: 200,
+    channelTimer: 0,
+    channelMax: 0,
+  } as unknown as (typeof i8.enemies)[number]);
+
+  const s8 = eng8.step();
+  assert.ok(s8.hazardZones.length >= 2, `Frost Wyrm must emit periodic ice-ring harass during channel, got ${s8.hazardZones.length}`);
+});
