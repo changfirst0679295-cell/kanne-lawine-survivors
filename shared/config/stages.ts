@@ -406,8 +406,8 @@ export const STAGES: Record<string, StageConfig> = {
       {
         startSec: 0,
         endSec: 30,
-        spawnInterval: 0.88,
-        maxEnemies: 32,
+        spawnInterval: 0.68,
+        maxEnemies: 38,
         weights: { wood_golem: 4, dash_wolf: 4, aqueduct_wisp: 5 },
         bannerTitle: '地下水道深處傳來沉重震動……',
         bannerSubtitle: '清開水道怨靈，做好迎戰巨獸的準備',

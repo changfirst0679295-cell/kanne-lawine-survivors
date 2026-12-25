@@ -177,7 +177,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_aqueduct: {
     radius: 20,
-    maxHp: 9000,
+    maxHp: 10200,
     speed: 49,
     contactDamage: 18,
     xpValue: 260,
@@ -187,7 +187,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_frost_wyrm: {
     radius: 22,
-    maxHp: 10500,
+    maxHp: 12800,
     speed: 64,
     contactDamage: 26,
     xpValue: 0,
@@ -1164,7 +1164,11 @@ export class GameEngine {
             : phase === 2
               ? 7
               : 5
-          : 7;
+          : phase >= 3
+            ? 13
+            : phase === 2
+              ? 11
+              : 9;
         if (this.spawnTimer <= 0 && nonCoreCount < cap) {
           const baseInterval = isFrostWyrm
             ? phase >= 3
@@ -1172,7 +1176,11 @@ export class GameEngine {
               : phase === 2
                 ? 3.8
                 : 5.0
-            : 4.0;
+            : phase >= 3
+              ? 1.65
+              : phase === 2
+                ? 2.0
+                : 2.5;
           this.spawnTimer = this.players.size > 1 ? baseInterval * 0.78 : baseInterval;
           let supportType: EnemyType;
           if (isFrostWyrm) {
@@ -1184,7 +1192,8 @@ export class GameEngine {
                   ? 'canyon_hawk'
                   : 'dash_wolf';
           } else {
-            supportType = this.rng.next() < 0.65 ? 'aqueduct_wisp' : 'slime';
+            const roll = this.rng.next();
+            supportType = roll < 0.50 ? 'aqueduct_wisp' : roll < 0.80 ? 'dash_wolf' : 'slime';
           }
           this.spawnEnemy(stage, supportType);
         }
