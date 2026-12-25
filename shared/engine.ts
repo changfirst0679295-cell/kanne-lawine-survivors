@@ -177,7 +177,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_aqueduct: {
     radius: 20,
-    maxHp: 10200,
+    maxHp: 9000,
     speed: 49,
     contactDamage: 18,
     xpValue: 260,
@@ -187,8 +187,8 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_frost_wyrm: {
     radius: 22,
-    maxHp: 13300,
-    speed: 72,
+    maxHp: 10500,
+    speed: 64,
     contactDamage: 26,
     xpValue: 0,
     armorPct: 0,
@@ -1160,31 +1160,29 @@ export class GameEngine {
         const isFrostWyrm = stage.boss.type === 'boss_frost_wyrm';
         const cap = isFrostWyrm
           ? phase >= 3
-            ? 18
+            ? 9
             : phase === 2
-              ? 13
-              : 10
-          : 8;
+              ? 7
+              : 5
+          : 7;
         if (this.spawnTimer <= 0 && nonCoreCount < cap) {
           const baseInterval = isFrostWyrm
             ? phase >= 3
-              ? 1.45
+              ? 2.8
               : phase === 2
-                ? 2.0
-                : 2.6
-            : 3.7;
-          this.spawnTimer = this.players.size > 1 ? baseInterval * 0.76 : baseInterval;
+                ? 3.8
+                : 5.0
+            : 4.0;
+          this.spawnTimer = this.players.size > 1 ? baseInterval * 0.78 : baseInterval;
           let supportType: EnemyType;
           if (isFrostWyrm) {
             const roll = this.rng.next();
             supportType =
-              roll < 0.34
+              roll < 0.40
                 ? 'phantom_eye'
-                : roll < 0.64
+                : roll < 0.75
                   ? 'canyon_hawk'
-                  : roll < 0.85
-                    ? 'dash_wolf'
-                    : 'obsidian_golem';
+                  : 'dash_wolf';
           } else {
             supportType = this.rng.next() < 0.65 ? 'aqueduct_wisp' : 'slime';
           }
@@ -1310,10 +1308,11 @@ export class GameEngine {
                   : 4.5;
     const dmgScale = stage.index <= 4 ? 1.0 : stage.index === 5 ? 1.25 : stage.index === 6 ? 1.4 : 1.55;
     const coopHpScale = this.players.size > 1 ? 1.3 : 1.0;
-    const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale);
-    const contactDamage = Math.round(tpl.contactDamage * dmgScale);
-    // Anti-XP-farm: support mobs spawned AFTER the Boss arrives drop 0 XP so stalling Boss cannot farm infinite levels!
+    // Anti-XP-farm: support mobs spawned AFTER the Boss arrives drop 0 XP and are lighter (0.6x HP) so they don't sponge Boss DPS!
     const isBossSupportMob = stage.objective === 'defeat_boss' && this.bossSpawned && !tpl.isBoss;
+    const supportHpMult = isBossSupportMob ? 0.6 : 1.0;
+    const maxHp = Math.round(tpl.maxHp * stageScale * coopHpScale * supportHpMult);
+    const contactDamage = Math.round(tpl.contactDamage * dmgScale);
 
     this.enemies.push({
       id: this.nextEntityId++,
@@ -1544,7 +1543,7 @@ export class GameEngine {
     const inFrostTrail = this.acidPools.some(
       (ap) => ap.variant === 'frost' && Math.hypot(player.x - ap.x, player.y - ap.y) <= ap.radius + 4,
     );
-    const chillMult = inFrostTrail ? 0.66 : 1.0;
+    const chillMult = inFrostTrail ? 0.78 : 1.0;
     return (
       base *
       (1 + player.stats.speed * 0.04 + player.stageBonuses.speedPct) *
@@ -2695,10 +2694,8 @@ export class GameEngine {
               other.hp = 0;
             }
           }
-          // Phase 2 summons a menacing wave of 0-XP guards!
+          // Phase 2 summons a crisp pair of 0-XP guards (keeps focus on the Frost Wyrm!)
           this.spawnEnemy(stage, 'phantom_eye');
-          this.spawnEnemy(stage, 'phantom_eye');
-          this.spawnEnemy(stage, 'canyon_hawk');
           this.spawnEnemy(stage, 'canyon_hawk');
           this.activeBanner = {
             title: '⚡ 霜鎧古龍・第 2 階段！霜鎧護盾與魔物軍勢！',
@@ -2740,12 +2737,10 @@ export class GameEngine {
             this.frozenWaterZoneId = stage.waterZones[0].id;
             this.frozenWaterZoneTimer = 12.0;
           }
-          // Phase 3 BERSERK summons an overwhelming 5-mob pack!
-          this.spawnEnemy(stage, 'canyon_hawk');
+          // Phase 3 BERSERK summons an agile 3-mob guard pack (no spongy obsidian_golem)
           this.spawnEnemy(stage, 'canyon_hawk');
           this.spawnEnemy(stage, 'dash_wolf');
-          this.spawnEnemy(stage, 'dash_wolf');
-          this.spawnEnemy(stage, 'obsidian_golem');
+          this.spawnEnemy(stage, 'phantom_eye');
           this.activeBanner = {
             title: '🔥 霜鎧古龍・極寒暴走！攻速移速全面激增！',
             subtitle: '解鎖 14 向極寒星環、高速連段翼襲與暴走魔物潮！',
@@ -2818,6 +2813,17 @@ export class GameEngine {
           this.frozenWaterZoneId = null;
           this.frozenWaterZoneTimer = 0;
           this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
+          if (this.bossStunRewardCooldown <= 0) {
+            this.bossStunRewardCooldown = 22;
+            this.pickups.push({
+              id: this.nextEntityId++,
+              kind: 'herb',
+              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
+              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 18)),
+              value: 22,
+              magnetTargetId: null,
+            });
+          }
           this.activeBanner = {
             title: '★ 雙冰核全碎！古龍斷招並破防 1.6 秒！',
             subtitle: '大招完全中斷且活水解凍 — 把握破防反擊（+35% 傷）！',
@@ -2848,6 +2854,17 @@ export class GameEngine {
               this.frozenWaterZoneTimer = Math.min(this.frozenWaterZoneTimer, 2.5);
             }
             this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
+            if (this.bossStunRewardCooldown <= 0) {
+              this.bossStunRewardCooldown = 22;
+              this.pickups.push({
+                id: this.nextEntityId++,
+                kind: 'herb',
+                x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
+                y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 18)),
+                value: 22,
+                magnetTargetId: null,
+              });
+            }
             this.fireBossNovaVolley(e.x, e.y, 0.25, 12, 'frost', 138, 22);
             this.spawnEnemy(stage, 'canyon_hawk');
             const pad = stage.wallThickness + 34;
@@ -2913,7 +2930,7 @@ export class GameEngine {
                   x: Math.max(pad, Math.min(stage.width - pad, pEsc.x + Math.cos(fa) * 74)),
                   y: Math.max(pad, Math.min(stage.height - pad, pEsc.y + Math.sin(fa) * 74)),
                   radius: 36,
-                  damagePerTick: 15,
+                  damagePerTick: 10,
                   tickTimer: 0.2,
                   ttl: 4.5,
                   maxTtl: 4.5,
@@ -2963,7 +2980,7 @@ export class GameEngine {
               x: Math.max(pad, Math.min(stage.width - pad, e.x)),
               y: Math.max(pad, Math.min(stage.height - pad, e.y)),
               radius: 34,
-              damagePerTick: e.bossPhase >= 3 ? 16 : 13,
+              damagePerTick: e.bossPhase >= 3 ? 11 : 9,
               tickTimer: 0.2,
               ttl: 4.2,
               maxTtl: 4.2,
@@ -3251,9 +3268,9 @@ export class GameEngine {
           const phaseSpeedBoost =
             e.type === 'boss_frost_wyrm'
               ? e.bossPhase >= 3
-                ? 1.42
+                ? 1.34
                 : e.bossPhase === 2
-                  ? 1.20
+                  ? 1.18
                   : 1.0
               : e.isBoss && e.bossPhase >= 3
                 ? 1.26
@@ -3319,7 +3336,7 @@ export class GameEngine {
                 if (pick === 'crystal_channel' && this.enemies.some((x) => x.type === 'frost_core' && x.hp > 0)) {
                   pick = 'frost_dive';
                 }
-                e.attackCooldown = e.bossPhase >= 3 ? 0.60 : e.bossPhase === 2 ? 0.90 : 1.15;
+                e.attackCooldown = e.bossPhase >= 3 ? 0.78 : e.bossPhase === 2 ? 1.10 : 1.45;
 
                 if (pick === 'ice_barrage') {
                   // Cast ice_barrage ON THE MOVE (no awkward brake-stop!) with clear readable ring delays

@@ -797,7 +797,7 @@ export class GameCanvas {
           base *
           (1 + p.stats.speed * 0.04 + p.stageBonuses.speedPct) *
           rushMult *
-          (inFrost ? 0.66 : 1.0) *
+          (inFrost ? 0.78 : 1.0) *
           exhaustSpeedMult;
 
         let nx = cur.x + this.localInputDx * speed * dtSec;
