@@ -9,7 +9,7 @@ export interface WaterEmpowerBonus {
   damagePctLabel: number; // Rounded integer % for HUD display
 }
 
-export const KANNE_WATER_CHARGE_DURATION = 3.0;
+export const KANNE_WATER_CHARGE_DURATION = 5.0;
 
 /**
  * Canonical Kanne water-manipulation empowerment:
@@ -50,7 +50,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     element: 'water',
     startingSkill: 'water_bolt',
     passiveName: '水源注魔',
-    passiveDesc: '無法憑空造水；踏入天然水源可汲取水勢並維持 3 秒，依等級提升水傷（+14%～+50%）、攻速、範圍並附帶實體質量破甲',
+    passiveDesc: '無法憑空造水；踏入天然水源可汲取水勢並維持 5 秒，依等級提升水傷（+14%～+50%）、攻速、範圍並附帶實體質量破甲',
     baseHp: 100,
     baseSpeed: 100,
     accentColor: '#4ed4ff',

@@ -96,7 +96,7 @@ export const EN_CHARACTERS: Record<CharacterId, LocalizedCharacter> = {
     title: 'Magic School · Water-Control Apprentice',
     passiveName: 'Water-Drawn Surge',
     passiveDesc:
-      'Cannot conjure water from nothing; stepping into natural water draws its flow for 3s, scaling Water DMG (+14%–+50%), cast speed, area, and physical mass armor pierce by level',
+      'Cannot conjure water from nothing; stepping into natural water draws its flow for 5s, scaling Water DMG (+14%–+50%), cast speed, area, and physical mass armor pierce by level',
   },
   lawine: {
     name: 'Lawine',

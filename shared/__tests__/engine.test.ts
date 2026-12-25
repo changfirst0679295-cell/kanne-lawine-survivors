@@ -430,7 +430,7 @@ test('Boss frost resistance prevents Lawine from perma-freezing the Boss during 
   );
 });
 
-test('Kanne canonical water empowerment: scales with level, carries 3s momentum out of water, and casts mid-range tidal_orb', () => {
+test('Kanne canonical water empowerment: scales with level, carries 5s momentum out of water, and casts mid-range tidal_orb', () => {
   // 1. Verify level scaling curve (gentle early, clearly stronger later)
   const lv1 = getKanneWaterEmpowerBonus(1, true);
   const lv8 = getKanneWaterEmpowerBonus(8, true);
@@ -468,10 +468,10 @@ test('Kanne canonical water empowerment: scales with level, carries 3s momentum 
   }
   let snap = engine.getSnapshot();
   assert.equal(snap.players[0].inWaterSource, true, 'Should be inside vertical canal');
-  assert.ok(snap.players[0].waterChargeTimer >= 2.9, 'Should fill 3.0s drawn-water charge in natural water');
+  assert.ok(snap.players[0].waterChargeTimer >= 4.9, 'Should fill 5.0s drawn-water charge in natural water');
 
-  // Step out to dry land at (430, 150) for 1.5s: inWaterSource=false, but waterChargeTimer still active!
-  for (let t = 0; t < 1.5 * SIM_TICK_RATE; t++) {
+  // Step out to dry land at (430, 150) for 2.5s: inWaterSource=false, but waterChargeTimer still active!
+  for (let t = 0; t < 2.5 * SIM_TICK_RATE; t++) {
     const p = engine.getSnapshot().players[0];
     engine.handleCommand('p1', { type: 'input', dx: 430 - p.x, dy: 150 - p.y });
     const s = engine.step();
@@ -480,10 +480,10 @@ test('Kanne canonical water empowerment: scales with level, carries 3s momentum 
   }
   snap = engine.getSnapshot();
   assert.equal(snap.players[0].inWaterSource, false, 'Should be out on dry land');
-  assert.ok(snap.players[0].waterChargeTimer > 0.6, 'Should retain drawn-water momentum on dry land');
+  assert.ok(snap.players[0].waterChargeTimer > 1.5, 'Should retain drawn-water momentum on dry land');
 
-  // Wait 3.5 more seconds on dry land: waterChargeTimer must decay to 0 (cannot self-conjure water!)
-  for (let t = 0; t < 3.5 * SIM_TICK_RATE; t++) {
+  // Wait 4.5 more seconds on dry land: waterChargeTimer must decay to 0 (cannot self-conjure water!)
+  for (let t = 0; t < 4.5 * SIM_TICK_RATE; t++) {
     const p = engine.getSnapshot().players[0];
     ip.hp = ip.maxHp;
     engine.handleCommand('p1', { type: 'input', dx: 430 - p.x, dy: 150 - p.y });
