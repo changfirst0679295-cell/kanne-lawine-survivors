@@ -1140,9 +1140,9 @@ export class GameEngine {
         } else if (kind === 'frost_fan') {
           this.fireBossFanVolley(x, y, ang, 7, 0.16, 'frost', 164, 24);
         } else if (kind === 'earth_nova') {
-          this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'earth', 166, 24);
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'earth', 154, 19);
         } else if (kind === 'earth_fan') {
-          this.fireBossFanVolley(x, y, ang, 7, 0.16, 'earth', 188, 24);
+          this.fireBossFanVolley(x, y, ang, 7, 0.16, 'earth', 176, 19);
         } else {
           this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
@@ -3145,7 +3145,21 @@ export class GameEngine {
         e.telegraphTimer = 0;
         e.channelTimer = 0;
         e.channelMax = 0;
-        e.attackCooldown = 0.85;
+        e.attackCooldown = 1.25;
+        // Clear pending pre-shatter rocks/spikes and grant a dramatic rainstorm rally heal (+30% HP, reviving downed partner in 2P!)
+        this.enemyProjectiles = [];
+        this.hazardZones = [];
+        for (const pl of this.players.values()) {
+          if (pl.downed) {
+            pl.downed = false;
+            pl.reviveProgress = 0;
+            pl.hp = Math.round(pl.maxHp * 0.45);
+            pl.invulnTicks = Math.max(pl.invulnTicks, 45);
+          } else {
+            pl.hp = Math.min(pl.maxHp, pl.hp + Math.round(pl.maxHp * 0.30));
+            pl.invulnTicks = Math.max(pl.invulnTicks, 36);
+          }
+        }
         const coopMult = this.players.size > 1 ? 1.7 : 1.0;
         e.shieldMax = Math.round(3200 * coopMult);
         e.shield = e.shieldMax;
@@ -3321,7 +3335,7 @@ export class GameEngine {
         if (alivePlayers.length > 0 && e.channelTimer > 0.55) {
           this.bossChannelHarassTimer -= SIM_DT;
           if (this.bossChannelHarassTimer <= 0) {
-            this.bossChannelHarassTimer = 1.08;
+            this.bossChannelHarassTimer = 1.28;
             const pad = stage.wallThickness + 34;
             for (let r = 0; r < 3; r++) {
               const pT = alivePlayers[r % alivePlayers.length];
@@ -3332,9 +3346,9 @@ export class GameEngine {
                 x: Math.max(pad, Math.min(stage.width - pad, pT.x + pT.vx * 0.28 + Math.cos(oa) * od)),
                 y: Math.max(pad, Math.min(stage.height - pad, pT.y + pT.vy * 0.28 + Math.sin(oa) * od)),
                 radius: 44,
-                damage: e.bossPhase >= 3 ? 28 : 24,
-                delay: 0.6 + r * 0.12,
-                maxDelay: 0.6 + r * 0.12,
+                damage: e.bossPhase >= 3 ? 22 : 19,
+                delay: 0.76 + r * 0.14,
+                maxDelay: 0.76 + r * 0.14,
               });
             }
           }
@@ -3343,10 +3357,10 @@ export class GameEngine {
           e.channelMax = 0;
           e.bossAttackKind = 'none';
           const count = e.bossPhase >= 3 ? 18 : 16;
-          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 168, e.bossPhase >= 3 ? 28 : 24);
+          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 156, e.bossPhase >= 3 ? 22 : 19);
           this.bossSecondVolleyTimer = 0.30;
           this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: 0.2, kind: 'earth_nova' };
-          e.attackCooldown = e.bossPhase >= 3 ? 0.72 : 0.92;
+          e.attackCooldown = e.bossPhase >= 3 ? 0.95 : 1.18;
         }
         continue;
       }
@@ -3728,18 +3742,18 @@ export class GameEngine {
                 });
               }
             } else if (e.bossAttackKind === 'stone_volley') {
-              const stoneDmg = e.bossPhase >= 3 ? 27 : e.bossPhase === 2 ? 25 : 22;
+              const stoneDmg = e.bossPhase >= 3 ? 22 : e.bossPhase === 2 ? 20 : 18;
               const shardCnt = e.bossPhase >= 3 ? 9 : e.bossPhase === 2 ? 8 : 7;
-              const stoneSpd = e.bossPhase >= 3 ? 204 : e.bossPhase === 2 ? 194 : 185;
+              const stoneSpd = e.bossPhase >= 3 ? 192 : e.bossPhase === 2 ? 182 : 172;
               this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.15, 'earth', stoneSpd, stoneDmg);
               // Formidable staggered twin-wave stone salvo even in Phase 1!
-              this.bossSecondVolleyTimer = 0.25;
+              this.bossSecondVolleyTimer = 0.28;
               this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.08, kind: 'earth_fan' };
             } else if (e.bossAttackKind === 'boulder_ring') {
               const count = e.bossPhase >= 3 ? 18 : e.bossPhase === 2 ? 16 : 14;
-              const spd = e.bossPhase >= 3 ? 172 : e.bossPhase === 2 ? 164 : 158;
-              this.fireBossNovaVolley(e.x, e.y, ang, count, 'earth', spd, e.bossPhase >= 3 ? 26 : 23);
-              this.bossSecondVolleyTimer = 0.30;
+              const spd = e.bossPhase >= 3 ? 162 : e.bossPhase === 2 ? 154 : 148;
+              this.fireBossNovaVolley(e.x, e.y, ang, count, 'earth', spd, e.bossPhase >= 3 ? 21 : 19);
+              this.bossSecondVolleyTimer = 0.32;
               this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'earth_nova' };
             } else if (e.bossAttackKind === 'earth_bastion') {
               const coopMult = this.players.size > 1 ? 1.7 : 1.0;
@@ -4008,18 +4022,18 @@ export class GameEngine {
                 ) {
                   pick = 'earth_spikes';
                 }
-                e.attackCooldown = e.bossPhase >= 3 ? 0.72 : e.bossPhase === 2 ? 0.85 : 1.05;
+                e.attackCooldown = e.bossPhase >= 3 ? 0.95 : e.bossPhase === 2 ? 1.15 : 1.40;
                 if (pick === 'earth_spikes') {
                   // Phase 1: relentless pursuing earth_spikes; Phase 2/3 (in rain!): frantic X-cross canyon rift collapse!
                   e.bossAttackKind = 'none';
                   const pad = stage.wallThickness + 30;
-                  const ringDmg = e.bossPhase >= 3 ? 28 : e.bossPhase === 2 ? 26 : 24;
+                  const ringDmg = e.bossPhase >= 3 ? 22 : e.bossPhase === 2 ? 21 : 19;
                   if (this.barrierBroken) {
                     // Frantic X-cross seismic fissures tearing diagonally across the flooded gorge around the player!
                     const cx = target.x + target.vx * 0.25;
                     const cy = target.y + target.vy * 0.25;
                     const arms = e.bossPhase >= 3 ? 2 : 1;
-                    const baseDelay = e.bossPhase >= 3 ? 0.52 : 0.56;
+                    const baseDelay = e.bossPhase >= 3 ? 0.72 : 0.76;
                     this.hazardZones.push({
                       id: this.nextEntityId++,
                       x: Math.max(pad, Math.min(stage.width - pad, cx)),
@@ -4051,7 +4065,7 @@ export class GameEngine {
                     }
                   } else {
                     const ringCount = 5;
-                    const baseDelay = 0.58;
+                    const baseDelay = 0.76;
                     for (let r = 0; r < ringCount; r++) {
                       const leadX = target.x + target.vx * (0.24 * r);
                       const leadY = target.y + target.vy * (0.24 * r);
@@ -4061,8 +4075,8 @@ export class GameEngine {
                         y: Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-16, 16))),
                         radius: 42,
                         damage: ringDmg,
-                        delay: baseDelay + r * 0.12,
-                        maxDelay: baseDelay + r * 0.12,
+                        delay: baseDelay + r * 0.14,
+                        maxDelay: baseDelay + r * 0.14,
                       });
                     }
                   }
@@ -4073,7 +4087,7 @@ export class GameEngine {
                 } else {
                   e.bossAttackKind = pick;
                   const telegraphDur =
-                    pick === 'earth_bastion' ? 0.42 : pick === 'boulder_ring' ? 0.46 : 0.44;
+                    pick === 'earth_bastion' ? 0.58 : pick === 'boulder_ring' ? 0.64 : 0.62;
                   e.telegraphTimer = telegraphDur;
                   e.telegraphMax = telegraphDur;
                   e.telegraphTargetX = target.x;

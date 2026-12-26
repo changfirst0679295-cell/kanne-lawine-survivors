@@ -1296,11 +1296,18 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   i10.spawnEarthWalls(STAGES.stage_10_broken_barrier, p10, 2);
   assert.ok(eng10.getSnapshot().dynamicWalls.length >= 1, 'Earth Mage must raise temporary earth walls');
 
-  // At 60.0s: unannounced Sky Barrier Shatter -> rainSurge climbs, Torrential Overdrive shreds shield 2.4x!
+  // At 60.0s: unannounced Sky Barrier Shatter -> rainSurge climbs, rallying +30% HP heal, Torrential Overdrive shreds shield 2.4x!
+  p10.hp = Math.round(p10.maxHp * 0.4);
+  const hpBeforeShatter = p10.hp;
   i10.bossBattleElapsed = 60.0;
   const shatterSnap = eng10.step();
   assert.equal(shatterSnap.barrierBroken, true, 'Sky barrier must shatter at 60s Boss elapsed');
   assert.equal(shatterSnap.bossPhase, 2, 'Barrier shatter must escalate Earth Mage to Phase 2');
+  assert.equal(
+    shatterSnap.players[0].hp,
+    Math.min(p10.maxHp, hpBeforeShatter + Math.round(p10.maxHp * 0.30)),
+    'Sky barrier shatter must rally and heal surviving mages by 30% maxHp',
+  );
   assert.ok(shatterSnap.rainSurge > 0 && shatterSnap.rainSurge < 1, 'Rain floodwater must visibly surge up over time');
   assert.equal(shatterSnap.activeBanner?.title, '★ 蒼白結界破碎！傾盆大雨傾瀉而下！');
 
