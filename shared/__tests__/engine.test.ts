@@ -1231,7 +1231,8 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   }
   assert.equal(sawStage9Ambush, true, 'Stage 9 Exam Forest should trigger periodic rival earth-spike ambushes');
 
-  // 2. Stage 10: zero-mob duel -> renewable Earth Shield -> mandatory 60s survival -> rainstorm surge & overdrive -> VICTORY
+  // 2. Stage 10: ZERO dry water, zero-mob duel -> renewable Earth Shield -> mandatory 60s -> rainstorm smashes walls & shreds shield -> VICTORY
+  assert.equal(STAGES.stage_10_broken_barrier.waterZones.length, 0, 'Stage 10 must have ZERO water before the sky barrier shatters');
   const eng10 = new GameEngine({
     mode: 'solo',
     seed: 1010,
@@ -1245,6 +1246,8 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
     stageElapsed: number;
     bossBattleElapsed: number;
     earthShieldRegenTimer: number;
+    dynamicWalls: Array<{ id: number; x: number; y: number; delay: number }>;
+    smashDynamicWallsInRadius: (x: number, y: number, r: number) => void;
     damageEnemy: (e: unknown, p: unknown, dmg: number, elem: 'water' | 'ice' | 'arcane', freeze: number) => void;
     spawnEarthWalls: (stage: unknown, target: unknown, count: number) => void;
     players: Map<string, { x: number; y: number; hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
@@ -1319,6 +1322,15 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   assert.equal(decodedRain.bossShieldMax, rainSnap.bossShieldMax, 'Wire codec must preserve bossShieldMax');
   assert.ok(decodedRain.rainSurge > 0, 'Wire codec must preserve rainSurge');
   assert.equal(decodedRain.dynamicWalls.length, rainSnap.dynamicWalls.length, 'Wire codec must preserve dynamicWalls');
+
+  // In torrential rainstorm, empowered water/ice AoE smashes erupted conjured earth walls!
+  if (i10.dynamicWalls.length > 0) {
+    const wall = i10.dynamicWalls[0];
+    wall.delay = 0;
+    const beforeCount = i10.dynamicWalls.length;
+    i10.smashDynamicWallsInRadius(wall.x, wall.y, 48);
+    assert.ok(i10.dynamicWalls.length < beforeCount, 'Rainstorm AoE must smash erupted conjured earth walls');
+  }
 
   // Defeat Earth Mage with shield broken -> True Finale VICTORY & 0 minions spawned!
   earthBoss.shield = 0;

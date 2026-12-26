@@ -240,11 +240,6 @@ const BROKEN_BARRIER_OBSTACLES: StageConfig['obstacles'] = [
   { id: 'bb_rock_e', kind: 'canyon_rock', shape: 'rect', x: 895, y: 340, w: 46, h: 52 },
 ];
 
-// Only ONE tiny desperate rock-crack puddle before the sky barrier shatters into torrential rain!
-const BROKEN_BARRIER_SEEP = [
-  { id: 'gorge_seep_s', x: 530, y: 520, buffRadius: 30, wetRadius: 22 },
-];
-
 export const STAGES: Record<string, StageConfig> = {
   stage_1_courtyard: {
     id: 'stage_1_courtyard',
@@ -743,14 +738,14 @@ export const STAGES: Record<string, StageConfig> = {
   stage_10_broken_barrier: {
     id: 'stage_10_broken_barrier',
     index: 10,
-    name: '破碎結界・暴雨石谷',
-    subtitle: '一級魔法使第一次測驗・最終決戰',
+    name: '歐伊薩斯特・乾涸石谷',
+    subtitle: '一級魔法使第一次測驗・最終對峙',
     objective: 'defeat_boss',
     allowTimedSupplyCrates: false,
     boss: {
       type: 'boss_earth_mage',
-      name: '石谷大地魔導士',
-      title: '阻截隕鐵鳥的敵對魔導士',
+      name: '利希塔',
+      title: '阻截隕鐵鳥的大地魔導士',
       spawnAtSec: 2,
       bountyXp: 6000,
     },
@@ -764,7 +759,7 @@ export const STAGES: Record<string, StageConfig> = {
       { x: 568, y: 340 },
     ],
     obstacles: BROKEN_BARRIER_OBSTACLES,
-    waterZones: BROKEN_BARRIER_SEEP,
+    waterZones: [],
     waves: [
       {
         startSec: 0,
@@ -773,14 +768,14 @@ export const STAGES: Record<string, StageConfig> = {
         maxEnemies: 0,
         weights: {},
         bannerTitle: '乾涸石谷・退路已遭岩壁封鎖！',
-        bannerSubtitle: '沒有雜魚干擾——正面迎戰操縱大地防禦的強敵，在無水絕境中撐住！',
+        bannerSubtitle: '沒有雜魚干擾——正面迎戰操縱大地防禦的強敵！',
       },
     ],
     introCutsceneId: 'intro_exam_finale',
     clearCutsceneId: 'clear_exam_finale',
     nextStageId: null,
     tutorialHints: [
-      { startSec: 0, endSec: 18, text: '他會不斷凝聚土黃色大地防護罩——必須先擊破護盾才能傷及本體；善用隆起的岩壁遮擋飛岩並堅持撐下去！' },
+      { startSec: 0, endSec: 18, text: '利希塔會不斷凝聚土黃色大地防護罩——必須先擊破護盾才能傷及本體；善用隆起的岩壁遮擋飛岩並堅持撐下去！' },
     ],
   },
 };

@@ -842,30 +842,41 @@ function bakeCanyonFloor(stage: StageConfig): HTMLCanvasElement {
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
 
+  const isOvercastGorge = stage.theme === 'broken_barrier';
   const rng = new SeededRng(stage.index * 5381 + 42);
   const tile = 16;
 
-  // 1. Sun-baked terracotta & ochre dry gravel floor with rocky cracks
+  // 1. Sun-baked terracotta (Stage 5) OR gloomy overcast storm-cloud slate-rock gorge (Stage 10)!
   for (let ty = 0; ty < stage.height; ty += tile) {
     for (let tx = 0; tx < stage.width; tx += tile) {
       const r = rng.next();
-      ctx.fillStyle = r < 0.44 ? '#755038' : r < 0.78 ? '#82593f' : '#69452f';
+      ctx.fillStyle = isOvercastGorge
+        ? r < 0.44
+          ? '#4b4749'
+          : r < 0.78
+            ? '#544f52'
+            : '#413e42'
+        : r < 0.44
+          ? '#755038'
+          : r < 0.78
+            ? '#82593f'
+            : '#69452f';
       ctx.fillRect(tx, ty, tile, tile);
 
       // Gravel speckles & dry fissures
       if (rng.next() < 0.45) {
-        ctx.fillStyle = '#996c4d';
+        ctx.fillStyle = isOvercastGorge ? '#666066' : '#996c4d';
         ctx.fillRect(tx + rng.int(2, 12), ty + rng.int(2, 12), 2, 1);
       }
       if (rng.next() < 0.28) {
-        ctx.fillStyle = '#523322';
+        ctx.fillStyle = isOvercastGorge ? '#333036' : '#523322';
         ctx.fillRect(tx + rng.int(2, 10), ty + rng.int(3, 12), 4, 1);
       }
       if (rng.next() < 0.08) {
         // Tiny jagged earth crack
         const cx = tx + rng.int(3, 9);
         const cy = ty + rng.int(3, 9);
-        ctx.fillStyle = '#472a1c';
+        ctx.fillStyle = isOvercastGorge ? '#29272d' : '#472a1c';
         ctx.fillRect(cx, cy, 4, 1);
         ctx.fillRect(cx + 3, cy + 1, 3, 1);
       }
@@ -917,23 +928,23 @@ function bakeCanyonFloor(stage: StageConfig): HTMLCanvasElement {
     ctx.fillRect(cx + rx - 3, cy + 3, 4, 3);
   }
 
-  // 3. Stratified red-ochre canyon cliff perimeter walls
+  // 3. Stratified red-ochre canyon cliffs OR overcast dark slate gorge walls
   const w = stage.wallThickness;
-  ctx.fillStyle = '#4a2d1f';
+  ctx.fillStyle = isOvercastGorge ? '#2b2a33' : '#4a2d1f';
   ctx.fillRect(0, 0, stage.width, w);
   ctx.fillRect(0, stage.height - w, stage.width, w);
   ctx.fillRect(0, 0, w, stage.height);
   ctx.fillRect(stage.width - w, 0, w, stage.height);
 
-  // Sunlit cliff ridge caps
-  ctx.fillStyle = '#8c5a3a';
+  // Cliff ridge caps
+  ctx.fillStyle = isOvercastGorge ? '#494754' : '#8c5a3a';
   ctx.fillRect(0, 0, stage.width, w - 10);
   ctx.fillRect(0, stage.height - w + 6, stage.width, w - 6);
   ctx.fillRect(0, 0, w - 8, stage.height);
   ctx.fillRect(stage.width - w + 8, 0, w - 8, stage.height);
 
-  // Stratified sandstone ledge blocks along perimeter
-  ctx.fillStyle = '#b57b52';
+  // Stratified ledge blocks along perimeter
+  ctx.fillStyle = isOvercastGorge ? '#656272' : '#b57b52';
   for (let x = 6; x < stage.width - 12; x += 32) {
     ctx.fillRect(x, 4, 22, 6);
     ctx.fillRect(x + 4, stage.height - w + 10, 20, 6);

@@ -497,18 +497,18 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
   },
 
   stage_10_broken_barrier: {
-    name: 'Shattered Barrier · Rainstorm Gorge',
-    subtitle: 'First-Class Mage First Exam · Final Duel',
-    bossName: 'Stone Gorge Earth Mage',
-    bossTitle: 'Rival Examinee Hunting the Stille',
+    name: 'Äußerst · Parched Stone Gorge',
+    subtitle: 'First-Class Mage First Exam · Final Standoff',
+    bossName: 'Richter',
+    bossTitle: 'Earth Mage Hunting the Stille',
     waves: [
       {
         bannerTitle: 'Parched Stone Gorge · Retreat Sealed by Rock Walls!',
-        bannerSubtitle: 'No minions — face the Earth Mage directly and endure the dry onslaught!',
+        bannerSubtitle: 'No minions — face the Earth Mage directly!',
       },
     ],
     tutorialHints: [
-      'He continuously raises an ochre Earth Shield that blocks all HP damage until shattered — use his rising stone walls as cover and hold your ground!',
+      'Richter continuously raises an ochre Earth Shield that blocks all HP damage until shattered — use his rising stone walls as cover and hold your ground!',
     ],
   },
 };
@@ -816,11 +816,11 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       efc2: {
         speakerName: 'Kanne',
-        text: 'This stone gorge is bone-dry — there\'s barely a trickle seeping in the corner…… Lawine, without water around, I don\'t stand a chance against a mage like that……',
+        text: 'Our way back is completely sealed by stone…… The mana pressing down on us is suffocating…… Lawine, are we cornered?',
       },
       efc3: {
         speakerName: 'Lawine',
-        text: 'Drop that look before you start crying. Hear how hard the rain is hammering the dome now? That elf did call the barrier "in the way" before she left — until our opening comes, I\'ll hold the line for you!',
+        text: 'Drop that look before you start crying. Hear how hard the rain is hammering the dome overhead? That elf said she had something to handle before she left — until then, focus on surviving this guy!',
       },
     },
   },
@@ -861,8 +861,8 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
         text: '……Stay quiet and behave. My only job is to keep you two pinned down. As long as Denken doesn\'t lose——',
       },
       bb8: {
-        speakerName: 'Kanne',
-        text: 'Don\'t look down on us! Lawine, even without water, I\'m not backing down a single step — let\'s hold our ground!',
+        speakerName: 'Narrator',
+        text: '— Before his words even fade, the shadowed gorge floor heaves violently as an ochre earth barrier and a storm of jagged boulders surge forward.',
       },
     },
   },
@@ -957,11 +957,11 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
   },
   '★ 蒼白結界破碎！傾盆大雨傾瀉而下！': {
     title: '★ The Pale Barrier Shatters! Torrential Rain Pours Down!',
-    subtitle: 'Floodwater surges across the gorge! Torrential Overdrive unleashed — shred his Earth Shield!',
+    subtitle: '"The barrier was broken……?!" — Floodwater surges across the gorge! Smash his shields & rock walls!',
   },
-  '🔥 石谷大地魔導士・背水一戰！': {
-    title: '🔥 Stone Gorge Earth Mage · Desperate Last Stand!',
-    subtitle: 'Earth Shield reformed & rising rock walls accelerating — shatter his defense in the rain!',
+  '🔥 利希塔・焦躁狂攻！': {
+    title: '🔥 Richter · Frantic Last Stand!',
+    subtitle: 'Earth Shield reformed with X-cross canyon fissures & rising rock walls — shatter his line in the rain!',
   },
   '★ 大地防護罩粉碎・大招中斷！': {
     title: '★ Earth Shield Shattered · Channel Canceled!',
@@ -1140,7 +1140,7 @@ export function getStageBossName(
     if (EN_STAGES[stageId]?.bossName) return EN_STAGES[stageId].bossName!;
     if (fallback === '古代水道巨獸') return 'Ancient Aqueduct Behemoth';
     if (fallback === '霜鎧古龍') return 'Frost-Armored Wyrm';
-    if (fallback === '石谷大地魔導士') return 'Stone Gorge Earth Mage';
+    if (fallback === '利希塔' || fallback === '石谷大地魔導士') return 'Richter';
     return 'Boss Monster';
   }
   return fallback ?? STAGES[stageId]?.boss?.name ?? '頭目魔物';
@@ -1532,9 +1532,9 @@ const UI_ZH: UiStrings = {
   endVictoryTitle: '一級魔法使・第一次測驗合格！',
   endDefeatTitle: '魔力耗盡・試煉中止',
   endVictorySub: (charName) =>
-    `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了石谷大地魔導士，順利護住隕鐵鳥、通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
+    `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了大地魔導士利希塔，順利護住隕鐵鳥、通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
   endDefeatEarthSub: (stageName, secs) =>
-    `在「${stageName}」堅持了 ${secs} 秒。石谷大地魔導士的土黃色防護罩會擋下所有傷害，必須擊破才能傷及本體；善用他掀起的岩壁擋掉飛岩並堅持撐下去，必有轉機！`,
+    `在「${stageName}」堅持了 ${secs} 秒。利希塔的土黃色防護罩會擋下所有傷害，必須擊破才能傷及本體；善用他掀起的岩壁擋掉飛岩並堅持撐下去！`,
   endDefeatFrostSub: (stageName, secs) =>
     `在「${stageName}」堅持了 ${secs} 秒。對戰霜鎧古龍時善用冰柱遮蔽吐息，古龍蓄力時優先擊碎場上的「魔力冰核」即可削弱或中斷極寒大招。`,
   endDefeatBossSub: (stageName, secs) =>
@@ -1702,9 +1702,9 @@ const UI_EN: UiStrings = {
   endVictoryTitle: 'First-Class Mage · First Exam Passed!',
   endDefeatTitle: 'Mana Depleted · Trial Ended',
   endVictorySub: (charName) =>
-    `${charName} defeated the Stone Gorge Earth Mage amid the pouring downpour after the sky barrier shattered, protecting the Stille and passing the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
+    `${charName} defeated the Earth Mage Richter amid the pouring downpour after the sky barrier shattered, protecting the Stille and passing the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
   endDefeatEarthSub: (stageName, secs) =>
-    `Held out for ${secs}s in "${stageName}". The Earth Mage's ochre shield blocks all HP damage until shattered — use his rising rock walls to block stone volleys and endure until the tide turns!`,
+    `Held out for ${secs}s in "${stageName}". Richter's ochre shield blocks all HP damage until shattered — use his rising rock walls to block stone volleys and hold out!`,
   endDefeatFrostSub: (stageName, secs) =>
     `Held out for ${secs}s in "${stageName}". Shield behind ice pillars against frost breath, and shatter the Frost Cores while the Wyrm channels to weaken or cancel its cataclysm.`,
   endDefeatBossSub: (stageName, secs) =>

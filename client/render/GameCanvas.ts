@@ -721,19 +721,23 @@ export class GameCanvas {
 
     ctx.restore();
 
-    // Subtle dusk vignette for dusk stages, pale sky-barrier veil for exam stages, OR pouring rainstorm!
+    // Subtle dusk vignette, heavy storm-cloud overcast shade under the rainless dome, OR pouring rainstorm!
     if (stage.theme === 'courtyard_dusk' || stage.theme === 'creek_woods_dusk') {
       ctx.fillStyle = 'rgba(34, 14, 48, 0.16)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    } else if (
-      stage.theme === 'exam_forest' ||
-      (stage.theme === 'broken_barrier' && !snapshot?.barrierBroken)
-    ) {
-      ctx.fillStyle = 'rgba(196, 224, 246, 0.08)';
+    } else if (stage.theme === 'exam_forest') {
+      // Heavy storm clouds pressing outside the pale sky barrier -> gloomy overcast shade
+      ctx.fillStyle = 'rgba(14, 24, 44, 0.22)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      // Faint silvery dome gleam along the top edge evoking the rainless First-Exam barrier
       const domePulse = 0.14 + Math.sin(this.visualTime * 2.2) * 0.04;
-      ctx.fillStyle = `rgba(216, 242, 255, ${domePulse.toFixed(3)})`;
+      ctx.fillStyle = `rgba(210, 236, 252, ${domePulse.toFixed(3)})`;
+      ctx.fillRect(0, 0, VIEW_W, 2);
+    } else if (stage.theme === 'broken_barrier' && !snapshot?.barrierBroken) {
+      // Oppressive storm-cloud gloom inside the bone-dry stone gorge before the barrier shatters!
+      ctx.fillStyle = 'rgba(12, 20, 38, 0.30)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      const domePulse = 0.12 + Math.sin(this.visualTime * 2.5) * 0.04;
+      ctx.fillStyle = `rgba(205, 232, 248, ${domePulse.toFixed(3)})`;
       ctx.fillRect(0, 0, VIEW_W, 2);
     }
     if (snapshot?.barrierBroken) {

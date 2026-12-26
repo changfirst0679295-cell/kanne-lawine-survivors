@@ -722,7 +722,7 @@ export class UIController {
       this.hudBossWrap.classList.remove('hidden');
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
-      this.hudBossTickLow.style.left = isEarthMage ? '38%' : isFrostWyrm ? '35%' : '30%';
+      this.hudBossTickLow.style.left = isEarthMage ? '32%' : isFrostWyrm ? '35%' : '30%';
       this.hudBossName.textContent = getStageBossName(snap.stageId, snap.bossName, locale);
       const liveCores = isFrostWyrm
         ? snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length

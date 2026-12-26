@@ -198,7 +198,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_earth_mage: {
     radius: 19,
-    maxHp: 16500,
+    maxHp: 13500,
     speed: 74,
     contactDamage: 26,
     xpValue: 0,
@@ -383,6 +383,7 @@ export class GameEngine {
   private floodRemaining = 0;
   private barrierBroken = false;
   private barrierCrackWhispered = false;
+  private earthDesperation62Triggered = false;
   private rainSurge = 0;
   private earthShieldRegenTimer = 0;
   private nextFloodAtSec = Infinity;
@@ -798,6 +799,7 @@ export class GameEngine {
     this.floodRemaining = 0;
     this.barrierBroken = false;
     this.barrierCrackWhispered = false;
+    this.earthDesperation62Triggered = false;
     this.rainSurge = 0;
     this.earthShieldRegenTimer = 0;
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
@@ -1954,6 +1956,9 @@ export class GameEngine {
             this.damageEnemy(enemy, player, damage, 'ice', lv.duration);
           }
         }
+        if (this.barrierBroken) {
+          this.smashDynamicWallsInRadius(player.x, player.y, radius + 12);
+        }
         return true;
       }
 
@@ -2452,8 +2457,35 @@ export class GameEngine {
           }
         }
       }
+      if (this.barrierBroken) {
+        this.smashDynamicWallsInRadius(orb.x, orb.y, orb.radius + 14);
+      }
     }
     this.waterOrbs = pending;
+  }
+
+  private smashDynamicWallsInRadius(x: number, y: number, radius: number): void {
+    if (this.dynamicWalls.length === 0) return;
+    const kept: DynamicWallState[] = [];
+    for (const dw of this.dynamicWalls) {
+      if (dw.delay > 0) {
+        kept.push(dw);
+        continue;
+      }
+      const closestX = Math.max(dw.x - dw.w / 2, Math.min(dw.x + dw.w / 2, x));
+      const closestY = Math.max(dw.y - dw.h / 2, Math.min(dw.y + dw.h / 2, y));
+      if (Math.hypot(x - closestX, y - closestY) <= radius) {
+        this.tickEvents.push({
+          type: 'shatter',
+          x: dw.x,
+          y: dw.y,
+          radius: 46,
+        });
+      } else {
+        kept.push(dw);
+      }
+    }
+    this.dynamicWalls = kept;
   }
 
   private updateIcicles(): void {
@@ -2482,6 +2514,9 @@ export class GameEngine {
             this.damageEnemy(enemy, owner, ic.damage, 'ice', 2.2);
           }
         }
+      }
+      if (this.barrierBroken) {
+        this.smashDynamicWallsInRadius(ic.x, ic.y, ic.radius + 14);
       }
     }
     this.icicles = pending;
@@ -3124,8 +3159,8 @@ export class GameEngine {
         });
         this.activeBanner = {
           title: '★ 蒼白結界破碎！傾盆大雨傾瀉而下！',
-          subtitle: '全谷積水瞬間暴漲！進入「蒼穹暴雨・魔力解放」——破盾與術式全面質變！',
-          ttl: 3.6,
+          subtitle: '「結界竟然被打破了……！？」— 全谷積水暴漲，暴雨解放可一舉沖碎岩盾與岩壁！',
+          ttl: 3.8,
         };
         this.tickEvents.push({
           type: 'wave_banner',
@@ -3135,12 +3170,19 @@ export class GameEngine {
         continue;
       }
 
-      // Stage 10 Earth Mage continuously regenerates his ochre Earth Shield after it breaks!
-      if (e.isBoss && e.type === 'boss_earth_mage' && e.shield <= 0 && e.shieldMax > 0) {
+      // Pre-60s dry standoff: Richter passively regenerates his ochre Earth Shield every ~4.6s to stay overwhelming!
+      // Post-60s rainstorm: NO boring 4s stall loop — he only slams up desperation shields at 62% HP, 32% HP, and Earth Bastion!
+      if (
+        e.isBoss &&
+        e.type === 'boss_earth_mage' &&
+        !this.barrierBroken &&
+        e.shield <= 0 &&
+        e.shieldMax > 0
+      ) {
         this.earthShieldRegenTimer -= SIM_DT;
         if (this.earthShieldRegenTimer <= 0) {
           const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-          e.shieldMax = Math.round((this.barrierBroken ? 3200 : 2600) * coopMult);
+          e.shieldMax = Math.round(2600 * coopMult);
           e.shield = e.shieldMax;
           this.tickEvents.push({
             type: 'shatter',
@@ -3149,6 +3191,24 @@ export class GameEngine {
             radius: 44,
           });
         }
+      }
+
+      // Post-60s desperation stand at 62% HP: frantic shield reform + cross-fissure eruption!
+      if (
+        e.isBoss &&
+        e.type === 'boss_earth_mage' &&
+        this.barrierBroken &&
+        !this.earthDesperation62Triggered &&
+        e.hp <= e.maxHp * 0.62
+      ) {
+        this.earthDesperation62Triggered = true;
+        const coopMult = this.players.size > 1 ? 1.7 : 1.0;
+        e.shieldMax = Math.round(3000 * coopMult);
+        e.shield = e.shieldMax;
+        if (alivePlayers.length > 0) {
+          this.spawnEarthWalls(stage, alivePlayers[0], 2);
+        }
+        this.tickEvents.push({ type: 'shatter', x: e.x, y: e.y, radius: 52 });
       }
 
       // Boss 3-Phase Escalation (65% HP -> Phase 2 Armor, 30%/35% HP -> Phase 3 Final Overload / Berserk!)
@@ -3195,7 +3255,7 @@ export class GameEngine {
       }
 
       const phase3Threshold =
-        e.type === 'boss_earth_mage' ? 0.38 : e.type === 'boss_frost_wyrm' ? 0.35 : 0.30;
+        e.type === 'boss_earth_mage' ? 0.32 : e.type === 'boss_frost_wyrm' ? 0.35 : 0.30;
       if (e.isBoss && e.bossPhase === 2 && e.hp <= e.maxHp * phase3Threshold) {
         e.bossPhase = 3;
         e.phaseInvulnTimer = 0.9;
@@ -3223,16 +3283,16 @@ export class GameEngine {
             ttl: 2.6,
           };
         } else if (e.type === 'boss_earth_mage') {
-          // Pure zero-mob Phase 3: instantly reforms Earth Shield & raises 3 earthen stone walls!
+          // Pure zero-mob Phase 3: frantically reforms Earth Shield & raises 3 earthen stone walls!
           const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-          e.shieldMax = Math.round(3500 * coopMult);
+          e.shieldMax = Math.round(3200 * coopMult);
           e.shield = e.shieldMax;
           if (alivePlayers.length > 0) {
             this.spawnEarthWalls(stage, alivePlayers[0], 3);
           }
           this.activeBanner = {
-            title: '🔥 石谷大地魔導士・背水一戰！',
-            subtitle: '土黃護盾重築、巨岩風暴與裂地岩牆全面加速——在暴雨中轟碎他的防線！',
+            title: '🔥 利希塔・焦躁狂攻！',
+            subtitle: '土黃護盾重築、裂谷十字地裂與岩牆襲來——趁暴雨一次轟碎他的防線！',
             ttl: 2.6,
           };
         } else {
@@ -3950,24 +4010,61 @@ export class GameEngine {
                 }
                 e.attackCooldown = e.bossPhase >= 3 ? 0.72 : e.bossPhase === 2 ? 0.85 : 1.05;
                 if (pick === 'earth_spikes') {
-                  // Cast relentless pursuing earth_spikes ON THE MOVE!
+                  // Phase 1: relentless pursuing earth_spikes; Phase 2/3 (in rain!): frantic X-cross canyon rift collapse!
                   e.bossAttackKind = 'none';
                   const pad = stage.wallThickness + 30;
-                  const ringCount = e.bossPhase >= 3 ? 7 : e.bossPhase === 2 ? 6 : 5;
                   const ringDmg = e.bossPhase >= 3 ? 28 : e.bossPhase === 2 ? 26 : 24;
-                  const baseDelay = e.bossPhase >= 3 ? 0.52 : e.bossPhase === 2 ? 0.55 : 0.58;
-                  for (let r = 0; r < ringCount; r++) {
-                    const leadX = target.x + target.vx * (0.24 * r);
-                    const leadY = target.y + target.vy * (0.24 * r);
+                  if (this.barrierBroken) {
+                    // Frantic X-cross seismic fissures tearing diagonally across the flooded gorge around the player!
+                    const cx = target.x + target.vx * 0.25;
+                    const cy = target.y + target.vy * 0.25;
+                    const arms = e.bossPhase >= 3 ? 2 : 1;
+                    const baseDelay = e.bossPhase >= 3 ? 0.52 : 0.56;
                     this.hazardZones.push({
                       id: this.nextEntityId++,
-                      x: Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-16, 16))),
-                      y: Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-16, 16))),
-                      radius: e.bossPhase >= 3 ? 45 : 42,
+                      x: Math.max(pad, Math.min(stage.width - pad, cx)),
+                      y: Math.max(pad, Math.min(stage.height - pad, cy)),
+                      radius: 44,
                       damage: ringDmg,
-                      delay: baseDelay + r * 0.12,
-                      maxDelay: baseDelay + r * 0.12,
+                      delay: baseDelay,
+                      maxDelay: baseDelay,
                     });
+                    for (let step = 1; step <= arms; step++) {
+                      const d = step * 72;
+                      const dirs = [
+                        [1, 1],
+                        [-1, 1],
+                        [1, -1],
+                        [-1, -1],
+                      ];
+                      for (const [dxD, dyD] of dirs) {
+                        this.hazardZones.push({
+                          id: this.nextEntityId++,
+                          x: Math.max(pad, Math.min(stage.width - pad, cx + dxD * d)),
+                          y: Math.max(pad, Math.min(stage.height - pad, cy + dyD * d)),
+                          radius: 42,
+                          damage: ringDmg,
+                          delay: baseDelay + step * 0.14,
+                          maxDelay: baseDelay + step * 0.14,
+                        });
+                      }
+                    }
+                  } else {
+                    const ringCount = 5;
+                    const baseDelay = 0.58;
+                    for (let r = 0; r < ringCount; r++) {
+                      const leadX = target.x + target.vx * (0.24 * r);
+                      const leadY = target.y + target.vy * (0.24 * r);
+                      this.hazardZones.push({
+                        id: this.nextEntityId++,
+                        x: Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-16, 16))),
+                        y: Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-16, 16))),
+                        radius: 42,
+                        damage: ringDmg,
+                        delay: baseDelay + r * 0.12,
+                        maxDelay: baseDelay + r * 0.12,
+                      });
+                    }
                   }
                 } else if (pick === 'raise_walls') {
                   // Raise temporary ochre rock walls ON THE MOVE (reshapes arena & blocks projectiles!)
