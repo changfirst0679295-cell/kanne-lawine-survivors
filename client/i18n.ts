@@ -476,7 +476,7 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
 
   stage_9_exam_forest: {
     name: 'Äußerst · Barrier Deepwoods',
-    subtitle: 'First-Class Mage First Exam · Escorting the Stille',
+    subtitle: 'First-Class Mage First Exam · Chasing the Stolen Stille',
     waves: [
       {
         bannerTitle: 'Barrier Deepwoods · Exam Beasts & Stone Ambush!',
@@ -487,8 +487,8 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
         bannerSubtitle: 'Heavy beast waves paired with long-range rock spikes — push toward the rendezvous',
       },
       {
-        bannerTitle: 'Breakout · Hold the Final Thirty Seconds!',
-        bannerSubtitle: 'Guard the Stille cage and break through the rainless forest!',
+        bannerTitle: 'Breakout · Final Thirty Seconds!',
+        bannerSubtitle: 'Break through the ambush and chase down the squad that stole the Stille!',
       },
     ],
     tutorialHints: [
@@ -500,7 +500,7 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
     name: 'Äußerst · Parched Stone Gorge',
     subtitle: 'First-Class Mage First Exam · Final Standoff',
     bossName: 'Richter',
-    bossTitle: 'Earth Mage Hunting the Stille',
+    bossTitle: 'Earth Mage Holding the Line',
     waves: [
       {
         bannerTitle: 'Parched Stone Gorge · Retreat Sealed by Rock Walls!',
@@ -798,11 +798,11 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       ef2: {
         speakerName: 'Lawine',
-        text: 'Save the complaining and keep a tight grip on the Stille cage. That mana flare just gave away our position — not only are forest beasts closing in, other examinees are moving toward us too.',
+        text: 'Save the complaining — that rival squad already stole our Stille! Chasing after them drew monsters and ambushes right onto us. Move, unless you want to drop out here!',
       },
       ef3: {
         speakerName: 'Kanne',
-        text: 'Frieren — that elf in our squad — went off to hold down the scary old man from their party…… The rest of the ones trying to steal our Stille are on us! Lawine, we can\'t let them take it!',
+        text: 'Frieren — that elf in our squad — already went after the scary old man who took the Stille…… We have to break past whoever they left behind to pin us down! Lawine, we have to catch up and take it back!',
       },
     },
   },
@@ -820,7 +820,7 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       efc3: {
         speakerName: 'Lawine',
-        text: 'Drop that look before you start crying. Frieren probably has her hands full with that old man — nobody\'s coming to save us. If we want to keep the Stille and walk out alive, we have to find a way to beat this guy ourselves!',
+        text: 'Drop that look before you start crying. Frieren probably has her hands full with that old man — nobody\'s coming to save us. And this guy actually intends to finish us off right here. If we want to walk out alive, we have to find a way to beat him ourselves!',
       },
     },
   },
@@ -884,11 +884,11 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       bbf4: {
         speakerName: 'Frieren',
-        text: '……Mm. It took a little time to analyze, but I made it before the end. You two did very well — even I was surprised by the water magic Kanne unleashed in that rain.',
+        text: '……Mm. It took a little time to analyze, but I made it before the end. I took the Stille back from that old man too. You two did very well — even I was surprised by the water magic Kanne unleashed in that rain.',
       },
       bbf5: {
         speakerName: 'Lawine',
-        text: '……Honestly, there\'s no reading a mage like you. Come on, Kanne, quit grinning — grab the Stille cage and let\'s report in. The next exam won\'t always bring a rainstorm on cue.',
+        text: '……Honestly, there\'s no reading an elf like you. Come on, Kanne, quit grinning — now that the Stille is back, let\'s report in. The next exam won\'t always bring a rainstorm on cue.',
       },
       bbf6: {
         speakerName: 'Frieren',
@@ -1563,7 +1563,7 @@ const UI_ZH: UiStrings = {
     `「魔法是想像的世界——從庭院噴泉到歐伊薩斯特的暴雨石谷，${p1Name} 與 ${p2Name} 並肩跨過了曾經以為不可能的距離。」`,
   endCreditsLine: '《康涅 × 拉比涅：魔導試煉》十關主線全破 · 感謝遊玩',
   endVictorySub: (charName) =>
-    `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了大地魔導士利希塔，順利護住隕鐵鳥、通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
+    `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了大地魔導士利希塔，與搶回隕鐵鳥的芙莉蓮會合、順利通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
   endDefeatEarthSub: (stageName, secs) =>
     `在「${stageName}」堅持了 ${secs} 秒。利希塔的土黃色防護罩會擋下所有傷害，必須擊破才能傷及本體；善用他掀起的岩壁擋掉飛岩並堅持撐下去！`,
   endDefeatFrostSub: (stageName, secs) =>
@@ -1746,7 +1746,7 @@ const UI_EN: UiStrings = {
     `"Magic is a realm of visualization — from the courtyard fountain to the rain-flooded gorge of Äußerst, ${p1Name} & ${p2Name} crossed every distance side by side."`,
   endCreditsLine: 'Kanne × Lawine: Arcane Trials · Campaign Complete · Thank you for playing',
   endVictorySub: (charName) =>
-    `${charName} defeated the Earth Mage Richter amid the pouring downpour after the sky barrier shattered, protecting the Stille and passing the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
+    `${charName} defeated the Earth Mage Richter amid the pouring downpour after the sky barrier shattered, reuniting with Frieren and the reclaimed Stille to pass the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
   endDefeatEarthSub: (stageName, secs) =>
     `Held out for ${secs}s in "${stageName}". Richter's ochre shield blocks all HP damage until shattered — use his rising rock walls to block stone volleys and hold out!`,
   endDefeatFrostSub: (stageName, secs) =>
