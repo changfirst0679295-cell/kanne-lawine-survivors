@@ -141,7 +141,7 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
     ['stage_10_broken_barrier', '🔥 石谷大地魔導士・背水一戰！', '土黃護盾重築、巨岩風暴與裂地岩牆全面加速——在暴雨中轟碎他的防線！'],
     ['stage_10_broken_barrier', '★ 大地防護罩粉碎・大招中斷！', '岩盾碎裂且暈眩 1.8 秒 — 把握本體破防窗口全力輸出！'],
     ['stage_10_broken_barrier', '✦ 土黃防護罩擊破！本體暴露破防！', '護盾將於數秒後重聚 — 趁現在對本體傾瀉火力！'],
-    ['stage_10_broken_barrier', '⚡ 天幕外的雨聲劈啪作響、愈發急促……', '蒼白結界似乎傳來了一絲細微震顫——再咬牙撐住！'],
+    ['stage_10_broken_barrier', '🌧 結界外的雨依舊劈啪作響……', '暴雨正猛烈敲打著天幕之外，但乾涸的石谷裡依舊滴水未落。'],
     ['stage_10_broken_barrier', '★ 討伐成功 — 石谷大地魔導士 擊破！', '爆出巨額魔力結晶（+6000 XP・額外 +1 SP / +1 AP）— 全圖吸收升級中！'],
   ];
 

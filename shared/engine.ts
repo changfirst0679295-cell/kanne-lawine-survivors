@@ -3073,7 +3073,7 @@ export class GameEngine {
         continue;
       }
 
-      // Subtle mid-duel atmospheric foreshadowing (no timer spoiler!) around 35s of holding out in Stage 10
+      // Bleak atmospheric reminder mid-duel (pure rain-outside-the-dome mood, zero hint of barrier cracking!)
       if (
         e.isBoss &&
         e.type === 'boss_earth_mage' &&
@@ -3083,8 +3083,8 @@ export class GameEngine {
       ) {
         this.barrierCrackWhispered = true;
         this.activeBanner = {
-          title: '⚡ 天幕外的雨聲劈啪作響、愈發急促……',
-          subtitle: '蒼白結界似乎傳來了一絲細微震顫——再咬牙撐住！',
+          title: '🌧 結界外的雨依舊劈啪作響……',
+          subtitle: '暴雨正猛烈敲打著天幕之外，但乾涸的石谷裡依舊滴水未落。',
           ttl: 3.0,
         };
         this.tickEvents.push({

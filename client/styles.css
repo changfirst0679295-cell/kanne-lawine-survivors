@@ -1171,6 +1171,18 @@ body {
   color: #c2dcff;
 }
 
+.speaker-rival {
+  background: #593714;
+  border-color: #f0ba58;
+  color: #ffe7a8;
+}
+
+.speaker-narrator {
+  background: #21253b;
+  border-color: #8c96bd;
+  color: #e0e7ff;
+}
+
 .dialogue-text {
   margin: 0 0 16px;
   font-size: 16px;

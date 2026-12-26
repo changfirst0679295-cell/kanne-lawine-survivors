@@ -830,19 +830,39 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
     nodes: {
       bb0: {
         speakerName: 'Narrator',
-        text: '— Muffled thunder rolls across the pale dome as torrential rain drums and crackles relentlessly against the barrier outside, as if the grey sky itself might buckle. Yet inside the stone gorge the air stays bone-dry and dusty — and heavy footsteps draw near.',
+        text: '— Muffled thunder rolls across the pale dome. Rain drums and crackles relentlessly against the barrier outside, yet not a single drop falls into the dusty stone gorge. Ice arrows and water bolts slam against an impossibly thick ochre shield, scattering into useless dust.',
       },
       bb1: {
         speakerName: 'Lawine',
-        text: 'He\'s stepped into the gorge — wrapped in an impossibly thick ochre barrier of earth mana. He intends to wipe us out and take the Stille in one sweep.',
+        text: 'Damn it…… We can\'t even leave a scratch on him! The gap in mana is way too huge……',
       },
       bb2: {
-        speakerName: 'Kanne',
-        text: 'Even with barely a drop of water left, I\'m not leaving you to shoulder this alone! No matter how long we have to hold out——',
+        speakerName: 'Richter, Earth Mage',
+        text: 'With all the commotion you two made earlier, I thought I\'d sized you up already. Yet all I see is toothless ice magic paired with a mage who can\'t even fight without water…… What errand did that old man stick me with? This is nothing more than babysitting.',
       },
       bb3: {
+        speakerName: 'Kanne',
+        text: '……Are you sure you want to stand this close? The human body is sixty percent water, you know.',
+      },
+      bb4: {
+        speakerName: 'Richter, Earth Mage',
+        text: '……And what of it? Magic is a realm of visualization. Can you truly picture how water is distributed inside a human body, or how to draw it out and wield it against a mage armored in overwhelming mana?',
+      },
+      bb5: {
+        speakerName: 'Richter, Earth Mage',
+        text: 'What you cannot visualize, magic cannot bring into being. Besides — even if water were right here at your feet, a little girl like you could never pose a threat.',
+      },
+      bb6: {
         speakerName: 'Lawine',
-        text: 'Now you\'re talking. Don\'t get flattened by flying boulders, Kanne — crack that earth shield and hold on for dear life!',
+        text: '……So bluffing doesn\'t work on you. What a nasty adult. Still, I figured one thing out — you\'re lying, aren\'t you? Someone cocky enough to stand around lecturing us would\'ve crushed us beside a lake. ……Just what are you so afraid of?',
+      },
+      bb7: {
+        speakerName: 'Richter, Earth Mage',
+        text: '……Stay quiet and behave. My only job is to keep you two pinned down. As long as Denken doesn\'t lose——',
+      },
+      bb8: {
+        speakerName: 'Kanne',
+        text: 'Don\'t look down on us! Lawine, even without water, I\'m not backing down a single step — let\'s hold our ground!',
       },
     },
   },
@@ -951,9 +971,9 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
     title: '✦ Ochre Earth Shield Broken! Body Exposed!',
     subtitle: 'His shield will reform in seconds — pour everything into his HP now!',
   },
-  '⚡ 天幕外的雨聲劈啪作響、愈發急促……': {
-    title: '⚡ Rain Hammers and Crackles Fiercer Beyond the Dome……',
-    subtitle: 'A faint tremor shudders across the pale sky barrier — grit your teeth and hold on!',
+  '🌧 結界外的雨依舊劈啪作響……': {
+    title: '🌧 Rain Still Drums Beyond the Dome……',
+    subtitle: 'A fierce downpour hammers the sky outside, yet not a single drop reaches the dry stone gorge.',
   },
 };
 
