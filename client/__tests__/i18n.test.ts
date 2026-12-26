@@ -197,6 +197,16 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
   assertPureEnglish(ui.hudBossPhase2Earth, 'ui.hudBossPhase2Earth');
   assertPureEnglish(ui.hudBossPhase3Earth, 'ui.hudBossPhase3Earth');
   assertPureEnglish(ui.endVictoryTitle, 'ui.endVictoryTitle');
+  assertPureEnglish(ui.endFinaleKicker, 'ui.endFinaleKicker');
+  assertPureEnglish(ui.endSoloBadge, 'ui.endSoloBadge');
+  assertPureEnglish(ui.endCoopBadge, 'ui.endCoopBadge');
+  assertPureEnglish(ui.endViewSceneBtn, 'ui.endViewSceneBtn');
+  assertPureEnglish(ui.endShowSummaryBtn, 'ui.endShowSummaryBtn');
+  ui.endJourneySteps.forEach((st, idx) => assertPureEnglish(st, `ui.endJourneySteps[${idx}]`));
+  assertPureEnglish(ui.endQuoteKanne, 'ui.endQuoteKanne');
+  assertPureEnglish(ui.endQuoteLawine, 'ui.endQuoteLawine');
+  assertPureEnglish(ui.endQuoteCoop('Alice', 'Bob'), 'ui.endQuoteCoop');
+  assertPureEnglish(ui.endCreditsLine, 'ui.endCreditsLine');
   assertPureEnglish(ui.endVictorySub('Kanne'), 'ui.endVictorySub');
   assertPureEnglish(ui.endDefeatEarthSub('Shattered Barrier · Rainstorm Gorge', 62), 'ui.endDefeatEarthSub');
   assertPureEnglish(ui.endDefeatFrostSub('Azure Frost Ruins', 55), 'ui.endDefeatFrostSub');

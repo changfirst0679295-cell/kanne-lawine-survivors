@@ -227,9 +227,10 @@ export class AudioBus {
       } else {
         targetTrack = 'field';
       }
-    } else if (snap.phase === 'VICTORY' || snap.phase === 'GAME_OVER') {
+    } else if (snap.phase === 'GAME_OVER') {
       targetTrack = 'none';
     } else {
+      // LOBBY, CUTSCENE (including clear_exam_finale), STAGE_PREP, and VICTORY sunset finale gently play peaceful BGM!
       targetTrack = 'peaceful';
     }
 

@@ -1364,9 +1364,19 @@ export interface UiStrings {
   audioBgmLabel: string;
   audioSfxLabel: string;
 
-  // End Screen
+  // End Screen & Grand Finale
   endVictoryTitle: string;
   endDefeatTitle: string;
+  endFinaleKicker: string;
+  endSoloBadge: string;
+  endCoopBadge: string;
+  endViewSceneBtn: string;
+  endShowSummaryBtn: string;
+  endJourneySteps: readonly [string, string, string, string];
+  endQuoteKanne: string;
+  endQuoteLawine: string;
+  endQuoteCoop: (p1Name: string, p2Name: string) => string;
+  endCreditsLine: string;
   endVictorySub: (charName: string) => string;
   endDefeatEarthSub: (stageName: string, secs: number) => string;
   endDefeatFrostSub: (stageName: string, secs: number) => string;
@@ -1531,6 +1541,19 @@ const UI_ZH: UiStrings = {
 
   endVictoryTitle: '一級魔法使・第一次測驗合格！',
   endDefeatTitle: '魔力耗盡・試煉中止',
+  endFinaleKicker: 'ALL 10 TRIALS COMPLETE · 歐伊薩斯特雨過天晴',
+  endSoloBadge: '單人通關',
+  endCoopBadge: '最佳搭檔通關',
+  endViewSceneBtn: '👁 欣賞結局畫面',
+  endShowSummaryBtn: '↩ 返回結算',
+  endJourneySteps: ['魔法學校庭院', '古代地下水道', '蒼藍冰原遺跡', '歐伊薩斯特石谷'],
+  endQuoteKanne:
+    '「……以前連庭院演習都會躲在花壇後面，沒想到有一天真的能跟拉比涅一起，把傾盆大雨變成屬於我們的魔法。」—— 康涅',
+  endQuoteLawine:
+    '「……真是的，五分鐘前還在發抖，一下雨就得意忘形。不過算了——這場暴雨裡的激流，勉強夠格當我的搭檔吧。」—— 拉比涅',
+  endQuoteCoop: (p1Name, p2Name) =>
+    `「魔法是想像的世界——從庭院噴泉到歐伊薩斯特的暴雨石谷，${p1Name} 與 ${p2Name} 並肩跨過了曾經以為不可能的距離。」`,
+  endCreditsLine: '《康涅 × 拉比涅：魔導試煉》十關主線全破 · 感謝遊玩',
   endVictorySub: (charName) =>
     `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了大地魔導士利希塔，順利護住隕鐵鳥、通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
   endDefeatEarthSub: (stageName, secs) =>
@@ -1701,6 +1724,19 @@ const UI_EN: UiStrings = {
 
   endVictoryTitle: 'First-Class Mage · First Exam Passed!',
   endDefeatTitle: 'Mana Depleted · Trial Ended',
+  endFinaleKicker: 'ALL 10 TRIALS COMPLETE · CLEAR SKIES OVER ÄUSSERST',
+  endSoloBadge: 'SOLO CLEAR',
+  endCoopBadge: 'CO-OP CLEAR',
+  endViewSceneBtn: '👁 View Sunset',
+  endShowSummaryBtn: '↩ Show Summary',
+  endJourneySteps: ['School Courtyard', 'Ancient Aqueduct', 'Azure Frost Ruins', 'Äußerst Gorge'],
+  endQuoteKanne:
+    '"……I used to hide behind the courtyard flowerbed during drills. I never imagined I\'d stand beside Lawine and turn an entire rainstorm into our magic." — Kanne',
+  endQuoteLawine:
+    '"……Honestly, your knees were shaking five minutes ago. Still — that torrent you unleashed out there has finally earned the right to be called my partner." — Lawine',
+  endQuoteCoop: (p1Name, p2Name) =>
+    `"Magic is a realm of visualization — from the courtyard fountain to the rain-flooded gorge of Äußerst, ${p1Name} & ${p2Name} crossed every distance side by side."`,
+  endCreditsLine: 'Kanne × Lawine: Arcane Trials · Campaign Complete · Thank you for playing',
   endVictorySub: (charName) =>
     `${charName} defeated the Earth Mage Richter amid the pouring downpour after the sky barrier shattered, protecting the Stille and passing the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
   endDefeatEarthSub: (stageName, secs) =>

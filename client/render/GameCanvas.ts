@@ -483,6 +483,14 @@ export class GameCanvas {
     this.visualTime += dtSec;
     this.updateClientFx(dtSec);
 
+    const isEndingScene =
+      snapshot?.phase === 'VICTORY' ||
+      (snapshot?.phase === 'CUTSCENE' && snapshot.cutscene?.scriptId === 'clear_exam_finale');
+    if (isEndingScene) {
+      this.renderEndingSunsetScene(this.ctx);
+      return;
+    }
+
     const stage = STAGES[snapshot?.stageId ?? INITIAL_STAGE_ID] ?? STAGES[INITIAL_STAGE_ID];
     const baked = getBakedStageMap(stage);
 
@@ -778,6 +786,185 @@ export class GameCanvas {
       enemy.type === 'phantom_eye' ||
       enemy.type === 'boss_frost_wyrm'
     );
+  }
+
+  private renderEndingSunsetScene(ctx: CanvasRenderingContext2D): void {
+    const t = this.visualTime;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // 1. Stepped retro JRPG sunset sky gradient ("Clear Skies Over Äußerst")
+    const skyBands: Array<[number, number, string]> = [
+      [0, 30, '#1c284d'],
+      [30, 28, '#323863'],
+      [58, 28, '#5e4973'],
+      [86, 26, '#9c5f68'],
+      [112, 24, '#d47f5d'],
+      [136, 22, '#f0ad6b'],
+      [158, 22, '#ffe099'],
+    ];
+    for (const [y, h, color] of skyBands) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, y, VIEW_W, h);
+    }
+
+    // 2. Warm setting sun & concentric pixel glow halo over the distant ridge
+    const sunX = 240;
+    const sunY = 158;
+    ctx.fillStyle = 'rgba(255, 232, 162, 0.22)';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 54 + Math.sin(t * 1.4) * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 244, 198, 0.42)';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff5cc';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Parting dark storm clouds drifting gently out toward both edges
+    const drawCloud = (cx: number, cy: number, w: number, h: number, tint: string) => {
+      ctx.fillStyle = tint;
+      ctx.fillRect(Math.round(cx), Math.round(cy), w, h);
+      ctx.fillRect(Math.round(cx + 8), Math.round(cy - 4), Math.max(12, w - 16), 4);
+      ctx.fillRect(Math.round(cx + 4), Math.round(cy + h), Math.max(10, w - 10), 2);
+    };
+    const drift = Math.sin(t * 0.25) * 10;
+    drawCloud(18 - drift, 26, 86, 12, 'rgba(34, 42, 74, 0.65)');
+    drawCloud(64 - drift * 0.6, 46, 62, 9, 'rgba(62, 56, 88, 0.55)');
+    drawCloud(366 + drift, 22, 92, 13, 'rgba(34, 42, 74, 0.65)');
+    drawCloud(338 + drift * 0.7, 44, 68, 9, 'rgba(72, 60, 92, 0.52)');
+
+    // 4. Distant misty pine ridge + Äußerst magic city spires silhouette
+    ctx.fillStyle = '#3d3c59';
+    ctx.beginPath();
+    ctx.moveTo(0, 178);
+    ctx.lineTo(48, 152);
+    ctx.lineTo(106, 166);
+    ctx.lineTo(164, 146);
+    ctx.lineTo(222, 162);
+    ctx.lineTo(268, 160);
+    ctx.lineTo(324, 144);
+    ctx.lineTo(392, 164);
+    ctx.lineTo(446, 148);
+    ctx.lineTo(VIEW_W, 162);
+    ctx.lineTo(VIEW_W, 192);
+    ctx.lineTo(0, 192);
+    ctx.closePath();
+    ctx.fill();
+
+    // Silhouetted distant Äußerst towers catching sunset light along center-right horizon
+    ctx.fillStyle = '#2d2b45';
+    ctx.fillRect(284, 138, 10, 26);
+    ctx.fillRect(287, 128, 4, 10);
+    ctx.fillRect(298, 144, 14, 20);
+    ctx.fillRect(302, 134, 6, 10);
+    ctx.fillRect(316, 147, 9, 17);
+    ctx.fillStyle = '#ffe599';
+    ctx.fillRect(288, 143, 2, 2);
+    ctx.fillRect(304, 148, 2, 2);
+
+    // 5. Shimmering rain-flooded valley lake reflecting the golden sunset
+    ctx.fillStyle = '#3b4a6e';
+    ctx.fillRect(0, 176, VIEW_W, 34);
+    ctx.fillStyle = '#806378';
+    ctx.fillRect(0, 176, VIEW_W, 10);
+    // Sun reflection ribbons shimmering across the water
+    for (let r = 0; r < 6; r++) {
+      const rw = 44 - r * 5 + Math.round(Math.sin(t * 2.8 + r * 1.3) * 4);
+      const ry = 179 + r * 4;
+      ctx.fillStyle = r < 2 ? '#ffe599' : '#f2ae6b';
+      ctx.fillRect(Math.round(sunX - rw / 2), ry, rw, 2);
+    }
+
+    // 6. Rain-slicked stone gorge overlook foreground terrace + shimmering puddles
+    ctx.fillStyle = '#242536';
+    ctx.fillRect(0, 208, VIEW_W, 62);
+    ctx.fillStyle = '#34364a';
+    ctx.fillRect(0, 210, VIEW_W, 12);
+    ctx.fillStyle = '#4e4d63';
+    ctx.fillRect(0, 210, VIEW_W, 2);
+
+    // Reflecting sunset puddles on the wet stone terrace
+    const puddles: Array<[number, number, number, number]> = [
+      [108, 238, 42, 7],
+      [240, 246, 54, 8],
+      [372, 236, 44, 7],
+    ];
+    for (let i = 0; i < puddles.length; i++) {
+      const [px, py, rx, ry] = puddles[i];
+      ctx.fillStyle = '#334d73';
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 216, 134, 0.55)';
+      const glintX = Math.round(px - rx * 0.35 + Math.sin(t * 2.2 + i) * 3);
+      ctx.fillRect(glintX, py - 1, Math.round(rx * 0.65), 2);
+    }
+
+    // 7. Kanne & Lawine pixel sprites standing side-by-side with the golden Stille birdcage!
+    const bobK = Math.round(Math.sin(t * 2.6) * 0.6);
+    const bobL = Math.round(Math.sin(t * 2.6 + 1.2) * 0.6);
+    const kx = 216;
+    const lx = 264;
+    const baseY = 228;
+
+    // Ground shadows
+    ctx.fillStyle = 'rgba(10, 12, 22, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(kx, baseY + 1, 8, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(lx, baseY + 1, 8, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(240, baseY + 3, 7, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const kSprite = this.atlas.characters.kanne.right[0];
+    const lSprite = this.atlas.characters.lawine.left[0];
+    ctx.drawImage(kSprite, Math.round(kx - kSprite.width / 2), Math.round(baseY - kSprite.height + 2 + bobK));
+    ctx.drawImage(lSprite, Math.round(lx - lSprite.width / 2), Math.round(baseY - lSprite.height + 2 + bobL));
+
+    // Cute pixel golden Stille birdcage sitting between them with a hopping little golden bird!
+    const cx = 240;
+    const cy = baseY + 2;
+    ctx.fillStyle = '#241a0d';
+    ctx.fillRect(cx - 6, cy - 13, 12, 13);
+    ctx.fillStyle = '#d9a441';
+    ctx.fillRect(cx - 5, cy - 12, 10, 11);
+    ctx.fillStyle = '#2b3248';
+    ctx.fillRect(cx - 4, cy - 10, 8, 8);
+    // Tiny golden Stille bird hopping softly inside the cage
+    const birdHop = Math.floor(t * 2.8) % 3 === 0 ? -1 : 0;
+    ctx.fillStyle = '#ffdf6b';
+    ctx.fillRect(cx - 2, cy - 6 + birdHop, 4, 3);
+    ctx.fillStyle = '#fff8cf';
+    ctx.fillRect(cx + 1, cy - 7 + birdHop, 2, 2);
+    // Cage vertical bars & top handle
+    ctx.fillStyle = '#ffe285';
+    ctx.fillRect(cx - 2, cy - 11, 1, 9);
+    ctx.fillRect(cx + 1, cy - 11, 1, 9);
+    ctx.fillRect(cx - 2, cy - 14, 4, 1);
+
+    // 8. Dissolving pale-cyan & warm-gold sky-barrier shards drifting gently upward into the clear sky!
+    for (let i = 0; i < 28; i++) {
+      const cycle = (t * (0.07 + (i % 4) * 0.018) + i * 0.13) % 1;
+      const sx = Math.round(((i * 67 + Math.sin(t * 0.8 + i) * 14) % VIEW_W + VIEW_W) % VIEW_W);
+      const sy = Math.round(205 - cycle * 195);
+      const alpha = Math.sin(cycle * Math.PI) * 0.82;
+      if (alpha <= 0.05) continue;
+      ctx.fillStyle =
+        i % 3 === 0
+          ? `rgba(182, 244, 255, ${alpha.toFixed(2)})`
+          : `rgba(255, 236, 168, ${alpha.toFixed(2)})`;
+      const sz = i % 4 === 0 ? 3 : 2;
+      ctx.fillRect(sx, sy, sz, sz);
+      if (sz === 3) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(2)})`;
+        ctx.fillRect(sx + 1, sy + 1, 1, 1);
+      }
+    }
+
+    ctx.restore();
   }
 
   private drawDamageAndLowHpOverlay(ctx: CanvasRenderingContext2D): void {

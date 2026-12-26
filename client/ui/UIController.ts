@@ -133,6 +133,7 @@ export class UIController {
   private lastHudCharId = '';
   private lastPartnerCharId = '';
   private showCoopModal = false;
+  private endingSceneOnly = false;
   private coopBusy = false;
   private coopError: { code: string; retryAfterSec?: number } | null = null;
   private coopFormState: {
@@ -548,6 +549,10 @@ export class UIController {
     this.hudEl.classList.toggle('hidden', !inBattle);
     this.overlayEl.classList.toggle('hidden', inBattle);
 
+    if (snapshot.phase !== 'VICTORY' && this.endingSceneOnly) {
+      this.endingSceneOnly = false;
+    }
+
     if (inBattle) {
       this.updateBattleHud(snapshot, player);
       this.lastOverlayKey = '';
@@ -570,6 +575,7 @@ export class UIController {
       snap.mode,
       this.roomCode ?? '',
       this.lobbyNotice ?? '',
+      this.endingSceneOnly ? 'scene' : 'card',
       snap.phase,
       snap.stageId,
       snap.storyEnabled,
@@ -1576,15 +1582,159 @@ export class UIController {
             ? ui.endDefeatBossSub(stageName, elapsedSec)
             : ui.endDefeatNormalSub(stageName, elapsedSec);
 
+    // Grand Finale Commemorative Ending Screen (Pixel Sunset Scene + Twin Portraits + Journey Recap + Role/Co-op Epilogue + Credits!)
+    if (victory) {
+      if (this.endingSceneOnly) {
+        this.overlayEl.innerHTML = `
+          <div class="ending-scene-hud">
+            <div class="ending-scene-caption pixel-box">
+              <span class="ending-scene-fin">FIN</span>
+              <span>${ui.endCreditsLine}</span>
+            </div>
+            <div class="ending-scene-controls">
+              ${this.renderAudioBtnHtml('end-audio-btn', true)}
+              ${renderLangToggleButton('end-lang-btn', true)}
+              <button class="pixel-btn primary-btn tiny-btn" id="end-show-card-btn" type="button">${ui.endShowSummaryBtn}</button>
+            </div>
+          </div>
+        `;
+        this.bindAudioButton(this.overlayEl.querySelector('#end-audio-btn'));
+        this.overlayEl.querySelector('#end-lang-btn')!.addEventListener('click', () => {
+          this.audio.playUiClick();
+          toggleLocale();
+        });
+        this.overlayEl.querySelector('#end-show-card-btn')!.addEventListener('click', () => {
+          this.audio.playUiClick();
+          this.endingSceneOnly = false;
+          if (this.lastSnapshot) this.update(this.lastSnapshot);
+        });
+        return;
+      }
+
+      const kanneTxt = getCharacterText('kanne', locale);
+      const lawineTxt = getCharacterText('lawine', locale);
+      const isCoopClear = Boolean(partner);
+      const quoteText = isCoopClear
+        ? ui.endQuoteCoop(player.name, partner!.name)
+        : player.characterId === 'kanne'
+          ? ui.endQuoteKanne
+          : ui.endQuoteLawine;
+
+      const journeyHtml = ui.endJourneySteps
+        .map(
+          (step, idx) =>
+            `<span class="journey-step"><span class="journey-dot">${idx + 1}</span>${step}</span>`,
+        )
+        .join('<span class="journey-arrow">→</span>');
+
+      const statsBlockHtml = isCoopClear
+        ? `
+          <div class="end-coop-grid">
+            ${snap.players
+              .map((pl) => {
+                const plChar = getCharacterText(pl.characterId, locale);
+                return `
+                  <div class="end-coop-card">
+                    <div class="end-coop-card-head">
+                      <strong>${escapeHtml(pl.name)}</strong>
+                      <span class="lv-tag">${plChar.name} · LV ${pl.level}</span>
+                    </div>
+                    <div class="end-coop-card-nums">
+                      <span>${ui.endStatKills} <strong>${pl.kills}</strong></span>
+                      <span>${ui.endStatDamage} <strong>${pl.damageDealt}</strong></span>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `
+        : `
+          <div class="end-stats-grid">
+            <div class="end-stat"><span>${ui.endStatChar}</span><strong>${charTxt.name}</strong></div>
+            <div class="end-stat"><span>${ui.endStatLevel}</span><strong>LV ${player.level}</strong></div>
+            <div class="end-stat"><span>${ui.endStatKills}</span><strong>${player.kills}</strong></div>
+            <div class="end-stat"><span>${ui.endStatDamage}</span><strong>${player.damageDealt}</strong></div>
+          </div>
+        `;
+
+      this.overlayEl.innerHTML = `
+        <div class="end-shell finale-shell pixel-box victory">
+          <div class="end-shell-lang">
+            <button class="pixel-btn tiny-btn" id="end-view-scene-btn" type="button">${ui.endViewSceneBtn}</button>
+            ${this.renderAudioBtnHtml('end-audio-btn', true)}
+            ${renderLangToggleButton('end-lang-btn', true)}
+          </div>
+
+          <div class="finale-portraits">
+            <div class="finale-portrait-col">
+              <img class="anime-portrait end-portrait" src="${this.atlas.characters.kanne.portraitUrls.smile}" alt="${kanneTxt.name}" />
+              <span class="finale-portrait-name">${kanneTxt.name}</span>
+            </div>
+            <div class="finale-crest">
+              <span class="finale-crest-star">✦</span>
+              <span class="finale-crest-badge">${isCoopClear ? ui.endCoopBadge : ui.endSoloBadge}</span>
+            </div>
+            <div class="finale-portrait-col">
+              <img class="anime-portrait end-portrait" src="${this.atlas.characters.lawine.portraitUrls.smile}" alt="${lawineTxt.name}" />
+              <span class="finale-portrait-name">${lawineTxt.name}</span>
+            </div>
+          </div>
+
+          <div class="end-kicker">${ui.endFinaleKicker}</div>
+          <h2 class="end-title finale-title">${ui.endVictoryTitle}</h2>
+
+          <div class="finale-journey">${journeyHtml}</div>
+
+          <blockquote class="finale-quote">${quoteText}</blockquote>
+
+          ${statsBlockHtml}
+          <div class="end-skills-wrap">${skillsBadges}</div>
+
+          <div class="finale-credits">
+            <span class="finale-credits-line">${ui.endCreditsLine}</span>
+            <span class="finale-fin-mark">— FIN —</span>
+          </div>
+
+          <div class="end-actions">
+            <button class="pixel-btn primary-btn" id="end-restart-btn" type="button">${ui.endRestartBtn}</button>
+            <button class="pixel-btn secondary-btn" id="end-lobby-btn" type="button">${ui.endLobbyBtn}</button>
+            ${snap.mode === 'coop' ? `<button class="pixel-btn tiny-btn secondary-btn" id="end-leave-coop-btn" type="button">${ui.coopLeaveRoomBtn}</button>` : ''}
+          </div>
+        </div>
+      `;
+
+      this.bindAudioButton(this.overlayEl.querySelector('#end-audio-btn'));
+      this.overlayEl.querySelector('#end-lang-btn')!.addEventListener('click', () => {
+        this.audio.playUiClick();
+        toggleLocale();
+      });
+      this.overlayEl.querySelector('#end-view-scene-btn')!.addEventListener('click', () => {
+        this.audio.playUiClick();
+        this.endingSceneOnly = true;
+        if (this.lastSnapshot) this.update(this.lastSnapshot);
+      });
+      this.overlayEl.querySelector('#end-restart-btn')!.addEventListener('click', () => {
+        this.sendCmd({ type: 'restart_run' });
+      });
+      this.overlayEl.querySelector('#end-lobby-btn')!.addEventListener('click', () => {
+        this.sendCmd({ type: 'return_lobby' });
+      });
+      this.overlayEl.querySelector('#end-leave-coop-btn')?.addEventListener('click', () => {
+        this.coopActions.leaveCoop();
+      });
+      return;
+    }
+
     this.overlayEl.innerHTML = `
-      <div class="end-shell pixel-box ${victory ? 'victory' : 'defeat'}">
+      <div class="end-shell pixel-box defeat">
         <div class="end-shell-lang">
           ${this.renderAudioBtnHtml('end-audio-btn')}
           ${renderLangToggleButton('end-lang-btn')}
         </div>
         <img class="anime-portrait end-portrait" src="${this.atlas.characters[player.characterId].portraitUrls[mood]}" alt="${charTxt.name}" />
-        <div class="end-kicker">${victory ? 'CHAPTER COMPLETE' : 'TRIAL FAILED'}</div>
-        <h2 class="end-title">${victory ? ui.endVictoryTitle : ui.endDefeatTitle}</h2>
+        <div class="end-kicker">TRIAL FAILED</div>
+        <h2 class="end-title">${ui.endDefeatTitle}</h2>
         <p class="end-sub">${endSubText}</p>
 
         <div class="end-stats-grid">
