@@ -1,6 +1,14 @@
 import type { RoomSnapshot, SimEvent } from '@shared/types.js';
 
-export type BgmTrackId = 'peaceful' | 'field' | 'frontier' | 'exam' | 'boss' | 'ending' | 'none';
+export type BgmTrackId =
+  | 'peaceful'
+  | 'field'
+  | 'frontier'
+  | 'exam'
+  | 'boss'
+  | 'finale_rain'
+  | 'ending'
+  | 'none';
 
 export interface AudioPrefs {
   muted: boolean;
@@ -16,6 +24,7 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'none'>, string> = {
   frontier: './assets/audio/bgm_frontier.mp3',
   exam: './assets/audio/bgm_exam.mp3',
   boss: './assets/audio/bgm_boss.mp3',
+  finale_rain: './assets/audio/bgm_finale_rain.mp3',
   ending: './assets/audio/bgm_ending.mp3',
 };
 
@@ -27,6 +36,7 @@ const BUNDLED_BGM_TRACKS: ReadonlySet<Exclude<BgmTrackId, 'none'>> = new Set([
   'frontier',
   'exam',
   'boss',
+  'finale_rain',
   'ending',
 ]);
 
@@ -216,8 +226,8 @@ export class AudioBus {
     let targetTrack: BgmTrackId = 'peaceful';
     if (snap.phase === 'PLAYING') {
       if (snap.stageId === 'stage_10_broken_barrier') {
-        // Dramatic climax audio arc: tense exam dry-gorge standoff ('exam') -> swells to 'boss' once the sky barrier shatters!
-        targetTrack = snap.barrierBroken && snap.bossActive ? 'boss' : 'exam';
+        // Complete 2-phase climax audio arc: oppressive dry standoff ('boss') -> radiant torrential reversal ('finale_rain') on sky-barrier shatter!
+        targetTrack = snap.barrierBroken ? 'finale_rain' : 'boss';
       } else if (snap.stageId === 'stage_9_exam_forest') {
         targetTrack = 'exam';
       } else if (snap.bossActive) {
@@ -419,7 +429,8 @@ export class AudioBus {
     if (!this.ctx || !this.bgmMaster) return;
     if (this.activeSlot?.trackId === track) return;
 
-    this.fadeOutActiveSlot(1.1);
+    const isSuddenRainReversal = track === 'finale_rain';
+    this.fadeOutActiveSlot(isSuddenRainReversal ? 0.45 : 1.1);
 
     const audio = new Audio(BGM_URLS[track]);
     audio.loop = true;
@@ -430,7 +441,7 @@ export class AudioBus {
     const gainNode = this.ctx.createGain();
     const now = this.ctx.currentTime;
     gainNode.gain.setValueAtTime(0.0001, now);
-    gainNode.gain.linearRampToValueAtTime(1.0, now + 1.2);
+    gainNode.gain.linearRampToValueAtTime(1.0, now + (isSuddenRainReversal ? 0.25 : 1.2));
 
     src.connect(gainNode);
     gainNode.connect(this.bgmMaster);
