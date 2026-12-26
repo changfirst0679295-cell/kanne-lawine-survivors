@@ -217,7 +217,7 @@ export interface StageConfig {
 
 export interface CutsceneNode {
   id: string;
-  speaker: CharacterId | 'narrator' | 'rival';
+  speaker: CharacterId | 'narrator' | 'rival' | 'frieren';
   speakerName: string;
   leftMood?: PortraitMood;
   rightMood?: PortraitMood;

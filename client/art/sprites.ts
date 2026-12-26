@@ -28,6 +28,7 @@ export interface SpriteAtlas {
   characters: Record<CharacterId, CharacterSpriteSet>;
   guestPortraits: {
     richter: string;
+    frieren: string;
   };
   enemies: Record<EnemyType, EnemySpriteSet>;
   skillIcons: Record<SkillId, HTMLCanvasElement>;
@@ -1719,6 +1720,7 @@ export function getSpriteAtlas(): SpriteAtlas {
     },
     guestPortraits: {
       richter: './assets/portraits/richter.png',
+      frieren: './assets/portraits/frieren.png',
     },
     enemies: {
       slime: buildEnemySpriteSet([SLIME_F1, SLIME_F2], SLIME_COLORS),

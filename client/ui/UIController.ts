@@ -1277,7 +1277,11 @@ export class UIController {
     const leftImg = this.atlas.characters.kanne.portraitUrls[leftMood];
     const rightImg = this.atlas.characters.lawine.portraitUrls[rightMood];
     const isRichterStandoff = rt.scriptId === 'intro_exam_finale';
+    const isFrierenReunion =
+      rt.scriptId === 'clear_exam_finale' &&
+      (rt.nodeId === 'bbf4' || rt.nodeId === 'bbf5' || rt.nodeId === 'bbf6' || rt.nodeId === 'bbf7');
     const richterName = getStageBossName('stage_10_broken_barrier', '利希塔', locale);
+    const frierenName = locale === 'en' ? 'Frieren' : '芙莉蓮';
 
     const moodBadge = (mood: string) => {
       if (mood === 'flustered') return '<span class="mood-badge flustered">💧</span>';
@@ -1317,7 +1321,20 @@ export class UIController {
             <div class="portrait-name rival-name">${richterName}</div>
           </div>
         `
-      : `${kannePortraitHtml}${lawinePortraitHtml}`;
+      : isFrierenReunion
+        ? `
+            <div class="cutscene-duo-group">
+              ${kannePortraitHtml}
+              ${lawinePortraitHtml}
+            </div>
+            <div class="portrait-frame right frieren ${node.speaker === 'frieren' ? 'active' : 'dim'}">
+              <div class="portrait-img-wrap">
+                <img class="anime-portrait" src="${this.atlas.guestPortraits.frieren}" alt="${frierenName}" />
+              </div>
+              <div class="portrait-name frieren-name">${frierenName}</div>
+            </div>
+          `
+        : `${kannePortraitHtml}${lawinePortraitHtml}`;
 
     this.overlayEl.innerHTML = `
       <div class="cutscene-shell">
@@ -1330,7 +1347,7 @@ export class UIController {
           </div>
         </div>
 
-        <div class="cutscene-stage ${isRichterStandoff ? 'standoff-stage' : ''}">
+        <div class="cutscene-stage ${isRichterStandoff || isFrierenReunion ? 'standoff-stage' : ''}">
           ${stagePortraitsHtml}
         </div>
 

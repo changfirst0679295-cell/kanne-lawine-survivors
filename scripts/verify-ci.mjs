@@ -57,6 +57,7 @@ const requiredDistFiles = [
   'dist/assets/portraits/kanne.png',
   'dist/assets/portraits/lawine.png',
   'dist/assets/portraits/richter.png',
+  'dist/assets/portraits/frieren.png',
 ];
 for (const rel of requiredDistFiles) {
   const full = path.join(ROOT, rel);

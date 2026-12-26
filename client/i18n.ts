@@ -883,12 +883,20 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
         text: 'Wait — that sky barrier really shattered out of nowhere…… Could Frieren actually have broken it? Look, the rain stopped and sunset light is pouring in! Coming all this way from that little courtyard fountain feels like a dream……',
       },
       bbf4: {
-        speakerName: 'Lawine',
-        text: 'Who knows — that elf on our squad is way more terrifying than she looks. Come on, Kanne — grab the Stille cage and let\'s head back to rendezvous. The next trial won\'t always bring a rainstorm on cue.',
+        speakerName: 'Frieren',
+        text: '……Mm. It took a little time to analyze, but I made it before the end. You two did very well — even I was surprised by the water magic Kanne unleashed in that rain.',
       },
       bbf5: {
+        speakerName: 'Lawine',
+        text: '……Honestly, there\'s no reading a mage like you. Come on, Kanne, quit grinning — grab the Stille cage and let\'s report in. The next exam won\'t always bring a rainstorm on cue.',
+      },
+      bbf6: {
+        speakerName: 'Frieren',
+        text: 'Then let\'s head back. Before the sun sets completely, let\'s pick up something warm to eat and celebrate passing the First Exam.',
+      },
+      bbf7: {
         speakerName: 'Kanne',
-        text: 'Hehe, then I\'ll just count on the great prodigy Lawine to cover my back — let\'s go pass the rest of the exam together!',
+        text: 'Whoa — yes please! I\'ll be counting on both of you next time too — let\'s go pass the rest of the exam together!',
       },
     },
   },

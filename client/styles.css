@@ -1114,6 +1114,23 @@ body {
   color: #ffe7a8;
 }
 
+.portrait-frame.frieren img {
+  border-color: #b7dfd4;
+}
+
+.portrait-frame.frieren.active img {
+  border-color: #e6fff7;
+  box-shadow:
+    0 0 20px rgba(176, 238, 220, 0.5),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.portrait-name.frieren-name {
+  background: #1c3638;
+  border-color: #9bd6c8;
+  color: #e8fff9;
+}
+
 .portrait-frame {
   display: flex;
   flex-direction: column;
@@ -1198,6 +1215,12 @@ body {
   background: #593714;
   border-color: #f0ba58;
   color: #ffe7a8;
+}
+
+.speaker-frieren {
+  background: #1f4547;
+  border-color: #a8e4d4;
+  color: #ebfff9;
 }
 
 .speaker-narrator {
