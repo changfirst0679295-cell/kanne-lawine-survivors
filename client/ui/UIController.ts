@@ -1276,6 +1276,8 @@ export class UIController {
     const rightMood = node.rightMood ?? 'neutral';
     const leftImg = this.atlas.characters.kanne.portraitUrls[leftMood];
     const rightImg = this.atlas.characters.lawine.portraitUrls[rightMood];
+    const isRichterStandoff = rt.scriptId === 'intro_exam_finale';
+    const richterName = getStageBossName('stage_10_broken_barrier', '利希塔', locale);
 
     const moodBadge = (mood: string) => {
       if (mood === 'flustered') return '<span class="mood-badge flustered">💧</span>';
@@ -1283,6 +1285,39 @@ export class UIController {
       if (mood === 'smile') return '<span class="mood-badge smile">✦</span>';
       return '';
     };
+
+    const kannePortraitHtml = `
+      <div class="portrait-frame left ${node.activeSide === 'left' ? 'active' : 'dim'} mood-${leftMood}">
+        <div class="portrait-img-wrap">
+          <img class="anime-portrait" src="${leftImg}" alt="${kanneName}" />
+          ${node.activeSide === 'left' ? moodBadge(leftMood) : ''}
+        </div>
+        <div class="portrait-name">${kanneName}</div>
+      </div>
+    `;
+    const lawinePortraitHtml = `
+      <div class="portrait-frame right ${node.activeSide === 'right' ? 'active' : 'dim'} mood-${rightMood}">
+        <div class="portrait-img-wrap">
+          <img class="anime-portrait" src="${rightImg}" alt="${lawineName}" />
+          ${node.activeSide === 'right' ? moodBadge(rightMood) : ''}
+        </div>
+        <div class="portrait-name">${lawineName}</div>
+      </div>
+    `;
+    const stagePortraitsHtml = isRichterStandoff
+      ? `
+          <div class="cutscene-duo-group">
+            ${kannePortraitHtml}
+            ${lawinePortraitHtml}
+          </div>
+          <div class="portrait-frame right rival ${node.speaker === 'rival' ? 'active' : 'dim'}">
+            <div class="portrait-img-wrap">
+              <img class="anime-portrait" src="${this.atlas.guestPortraits.richter}" alt="${richterName}" />
+            </div>
+            <div class="portrait-name rival-name">${richterName}</div>
+          </div>
+        `
+      : `${kannePortraitHtml}${lawinePortraitHtml}`;
 
     this.overlayEl.innerHTML = `
       <div class="cutscene-shell">
@@ -1295,22 +1330,8 @@ export class UIController {
           </div>
         </div>
 
-        <div class="cutscene-stage">
-          <div class="portrait-frame left ${node.activeSide === 'left' ? 'active' : 'dim'} mood-${leftMood}">
-            <div class="portrait-img-wrap">
-              <img class="anime-portrait" src="${leftImg}" alt="${kanneName}" />
-              ${node.activeSide === 'left' ? moodBadge(leftMood) : ''}
-            </div>
-            <div class="portrait-name">${kanneName}</div>
-          </div>
-
-          <div class="portrait-frame right ${node.activeSide === 'right' ? 'active' : 'dim'} mood-${rightMood}">
-            <div class="portrait-img-wrap">
-              <img class="anime-portrait" src="${rightImg}" alt="${lawineName}" />
-              ${node.activeSide === 'right' ? moodBadge(rightMood) : ''}
-            </div>
-            <div class="portrait-name">${lawineName}</div>
-          </div>
+        <div class="cutscene-stage ${isRichterStandoff ? 'standoff-stage' : ''}">
+          ${stagePortraitsHtml}
         </div>
 
         <div class="dialogue-box pixel-box">

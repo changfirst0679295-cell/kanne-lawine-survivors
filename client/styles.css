@@ -1091,6 +1091,29 @@ body {
   z-index: 1;
 }
 
+.cutscene-duo-group {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.portrait-frame.rival img {
+  border-color: #e6a84c;
+}
+
+.portrait-frame.rival.active img {
+  border-color: #ffd67a;
+  box-shadow:
+    0 0 18px rgba(240, 178, 72, 0.52),
+    0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.portrait-name.rival-name {
+  background: #3a2410;
+  border-color: #d99b43;
+  color: #ffe7a8;
+}
+
 .portrait-frame {
   display: flex;
   flex-direction: column;
