@@ -1175,9 +1175,9 @@ export class GameEngine {
         } else if (kind === 'frost_fan') {
           this.fireBossFanVolley(x, y, ang, 7, 0.16, 'frost', 164, 24);
         } else if (kind === 'earth_nova') {
-          this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'earth', 154, 19);
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'earth', 166, 19);
         } else if (kind === 'earth_fan') {
-          this.fireBossFanVolley(x, y, ang, 7, 0.16, 'earth', 176, 19);
+          this.fireBossFanVolley(x, y, ang, 7, 0.16, 'earth', 188, 19);
         } else {
           this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
@@ -3397,7 +3397,7 @@ export class GameEngine {
           e.channelMax = 0;
           e.bossAttackKind = 'none';
           const count = e.bossPhase >= 3 ? 18 : 16;
-          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 156, e.bossPhase >= 3 ? 22 : 19);
+          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 168, e.bossPhase >= 3 ? 22 : 19);
           this.bossSecondVolleyTimer = 0.30;
           this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: 0.2, kind: 'earth_nova' };
           e.attackCooldown = e.bossPhase >= 3 ? 0.72 : 0.92;
@@ -3784,16 +3784,16 @@ export class GameEngine {
             } else if (e.bossAttackKind === 'stone_volley') {
               const stoneDmg = e.bossPhase >= 3 ? 22 : e.bossPhase === 2 ? 20 : 18;
               const shardCnt = e.bossPhase >= 3 ? 9 : e.bossPhase === 2 ? 8 : 7;
-              const stoneSpd = e.bossPhase >= 3 ? 192 : e.bossPhase === 2 ? 182 : 172;
+              const stoneSpd = e.bossPhase >= 3 ? 204 : e.bossPhase === 2 ? 194 : 185;
               this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.15, 'earth', stoneSpd, stoneDmg);
               // Formidable staggered twin-wave stone salvo even in Phase 1!
-              this.bossSecondVolleyTimer = 0.28;
+              this.bossSecondVolleyTimer = 0.25;
               this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.08, kind: 'earth_fan' };
             } else if (e.bossAttackKind === 'boulder_ring') {
               const count = e.bossPhase >= 3 ? 18 : e.bossPhase === 2 ? 16 : 14;
-              const spd = e.bossPhase >= 3 ? 162 : e.bossPhase === 2 ? 154 : 148;
+              const spd = e.bossPhase >= 3 ? 172 : e.bossPhase === 2 ? 164 : 158;
               this.fireBossNovaVolley(e.x, e.y, ang, count, 'earth', spd, e.bossPhase >= 3 ? 21 : 19);
-              this.bossSecondVolleyTimer = 0.32;
+              this.bossSecondVolleyTimer = 0.30;
               this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'earth_nova' };
             } else if (e.bossAttackKind === 'earth_bastion') {
               // Post-rainstorm: no repeating shield refills — shields only reform at scripted HP milestones (62%, 32%)
