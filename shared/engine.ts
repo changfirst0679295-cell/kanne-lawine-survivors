@@ -1555,7 +1555,7 @@ export class GameEngine {
     }
 
     const shieldMax =
-      type === 'boss_earth_mage' ? Math.round(2600 * coopHpScale) : 0;
+      type === 'boss_earth_mage' ? Math.round(3400 * coopHpScale) : 0;
 
     this.enemies.push({
       id: this.nextEntityId++,
@@ -3201,7 +3201,7 @@ export class GameEngine {
           }
         }
         const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-        e.shieldMax = Math.round(3200 * coopMult);
+        e.shieldMax = Math.round(4200 * coopMult);
         e.shield = e.shieldMax;
         this.pickups.push({
           id: this.nextEntityId++,
@@ -3236,7 +3236,7 @@ export class GameEngine {
         this.earthShieldRegenTimer -= SIM_DT;
         if (this.earthShieldRegenTimer <= 0) {
           const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-          e.shieldMax = Math.round(2600 * coopMult);
+          e.shieldMax = Math.round(3400 * coopMult);
           e.shield = e.shieldMax;
           this.tickEvents.push({
             type: 'shatter',
@@ -3257,7 +3257,7 @@ export class GameEngine {
       ) {
         this.earthDesperation62Triggered = true;
         const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-        e.shieldMax = Math.round(3000 * coopMult);
+        e.shieldMax = Math.round(4000 * coopMult);
         e.shield = e.shieldMax;
         if (alivePlayers.length > 0) {
           this.spawnEarthWalls(stage, alivePlayers[0], 2);
@@ -3339,7 +3339,7 @@ export class GameEngine {
         } else if (e.type === 'boss_earth_mage') {
           // Pure zero-mob Phase 3: frantically reforms Earth Shield & raises 3 earthen stone walls!
           const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-          e.shieldMax = Math.round(3200 * coopMult);
+          e.shieldMax = Math.round(4400 * coopMult);
           e.shield = e.shieldMax;
           if (alivePlayers.length > 0) {
             this.spawnEarthWalls(stage, alivePlayers[0], 3);
@@ -3799,7 +3799,7 @@ export class GameEngine {
               // Post-rainstorm: no repeating shield refills — shields only reform at scripted HP milestones (62%, 32%)
               if (!this.barrierBroken) {
                 const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-                e.shieldMax = Math.round(2800 * coopMult);
+                e.shieldMax = Math.round(3600 * coopMult);
                 e.shield = e.shieldMax;
               }
               if (target) {
