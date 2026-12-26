@@ -1,6 +1,6 @@
 import type { RoomSnapshot, SimEvent } from '@shared/types.js';
 
-export type BgmTrackId = 'peaceful' | 'field' | 'frontier' | 'exam' | 'boss' | 'none';
+export type BgmTrackId = 'peaceful' | 'field' | 'frontier' | 'exam' | 'boss' | 'ending' | 'none';
 
 export interface AudioPrefs {
   muted: boolean;
@@ -16,6 +16,7 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'none'>, string> = {
   frontier: './assets/audio/bgm_frontier.mp3',
   exam: './assets/audio/bgm_exam.mp3',
   boss: './assets/audio/bgm_boss.mp3',
+  ending: './assets/audio/bgm_ending.mp3',
 };
 
 // Tracks currently bundled in public/assets/audio/ — added one by one so uncreated
@@ -26,6 +27,7 @@ const BUNDLED_BGM_TRACKS: ReadonlySet<Exclude<BgmTrackId, 'none'>> = new Set([
   'frontier',
   'exam',
   'boss',
+  'ending',
 ]);
 
 // D-major Celtic pentatonic scale (Hz) for musical XP crystal pickup climbs
@@ -232,8 +234,14 @@ export class AudioBus {
       }
     } else if (snap.phase === 'GAME_OVER') {
       targetTrack = 'none';
+    } else if (
+      snap.phase === 'VICTORY' ||
+      (snap.phase === 'CUTSCENE' && snap.cutscene?.scriptId === 'clear_exam_finale')
+    ) {
+      // Dedicated sunset acoustic finale theme flows seamlessly from epilogue dialogue through the sunset victory card
+      targetTrack = 'ending';
     } else {
-      // LOBBY, CUTSCENE (including clear_exam_finale), STAGE_PREP, and VICTORY sunset finale gently play peaceful BGM!
+      // LOBBY, standard CUTSCENE, and STAGE_PREP gently play peaceful academy BGM
       targetTrack = 'peaceful';
     }
 
