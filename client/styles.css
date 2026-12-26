@@ -1017,6 +1017,58 @@ body {
   flex-wrap: wrap;
 }
 
+.practice-stage-bar {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-color: #f0c264;
+  background: rgba(34, 28, 16, 0.9);
+}
+
+.practice-stage-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  color: #ffe8a3;
+}
+
+.practice-stage-label small {
+  font-size: 11px;
+  color: #d6c89d;
+}
+
+.practice-stage-select {
+  min-width: 310px;
+  max-width: 100%;
+  padding: 6px 10px;
+  background: #14182a;
+  color: #fff3cc;
+  border: 2px solid #d9a94e;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.practice-stage-select:focus {
+  outline: none;
+  border-color: #ffe285;
+}
+
+.practice-stage-notice {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffe8a3;
+  border-color: #f0c264;
+  background: rgba(34, 28, 16, 0.88);
+  text-align: center;
+}
+
 .story-toggle {
   display: flex;
   align-items: center;

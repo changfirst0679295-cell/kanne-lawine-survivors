@@ -1263,6 +1263,10 @@ export interface UiStrings {
   startSoloBtn: string;
   coopBtn: string;
   lobbyFooterHtml: string;
+  practiceStageLabel: string;
+  practiceStageHint: string;
+  practiceStageOption: (num: number, stageName: string, level: number, sp: number, ap: number) => string;
+  practiceRoomNotice: (num: number, stageName: string, level: number, sp: number, ap: number) => string;
 
   // Co-op modal & 2P room
   coopModalTitle: string;
@@ -1412,6 +1416,14 @@ const UI_ZH: UiStrings = {
   coopBtn: '👥 雙人連線合作',
   lobbyFooterHtml:
     '操作：<strong>WASD / 方向鍵</strong> 移動・自動詠唱・升級按 <strong>1 / 2 / 3</strong> 挑選強化・過關後於整備室配置術式與能力',
+  practiceStageLabel: '🎯 練習跳關・起始關卡',
+  practiceStageHint: '選第 2～10 關開戰會先進入整備室自由配點（單／雙人同步生效）',
+  practiceStageOption: (num, stageName, level, sp, ap) =>
+    num === 1
+      ? `第 1 關・${stageName}（預設起點）`
+      : `第 ${num} 關・${stageName}（LV ${level}｜${sp} SP / ${ap} AP）`,
+  practiceRoomNotice: (num, stageName, level, sp, ap) =>
+    `🎯 本房已設定跳關起始：第 ${num} 關・${stageName}（LV ${level}｜${sp} SP / ${ap} AP，開戰先入整備室自由配點）`,
 
   coopModalTitle: '👥 雙人連線合作',
   coopModalLeadHtml:
@@ -1595,6 +1607,14 @@ const UI_EN: UiStrings = {
   coopBtn: '👥 2P Online Co-op',
   lobbyFooterHtml:
     'Controls: <strong>WASD / Arrows</strong> to Move · Auto-Cast · Press <strong>1 / 2 / 3</strong> on Level-Up · Upgrade Spells & Stats in Prep Room',
+  practiceStageLabel: '🎯 Practice Jump · Starting Stage',
+  practiceStageHint: 'Stages 2–10 open in Prep Room with level/SP/AP for manual builds (Solo & 2P)',
+  practiceStageOption: (num, stageName, level, sp, ap) =>
+    num === 1
+      ? `Stage 1 · ${stageName} (Default Start)`
+      : `Stage ${num} · ${stageName} (LV ${level} | ${sp} SP / ${ap} AP)`,
+  practiceRoomNotice: (num, stageName, level, sp, ap) =>
+    `🎯 Practice Start Set: Stage ${num} · ${stageName} (LV ${level} | ${sp} SP / ${ap} AP — Prep Room opens first)`,
 
   coopModalTitle: '👥 2-Player Online Co-op',
   coopModalLeadHtml:

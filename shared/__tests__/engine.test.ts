@@ -1357,3 +1357,50 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   assert.equal(reachedVictory, true, 'Defeating Stage 10 Earth Mage must reach True Finale VICTORY');
   assert.equal(eng10.getSnapshot().lastBossBountyXp, 6000);
 });
+
+test('Practice jump (Option A): set_start_stage opens Prep Room with preset level/SP/AP for both Solo & 2P Co-op and syncs over wire', () => {
+  // 1. 2P Co-op jumps to Stage 10 (Richter) with story disabled
+  const coop = new GameEngine({ mode: 'coop', seed: 910, storyEnabled: false });
+  coop.addPlayer('p1', 'Host', 'kanne');
+  coop.addPlayer('p2', 'Partner', 'lawine');
+
+  // Invalid stageId is safely ignored
+  coop.handleCommand('p1', { type: 'set_start_stage', stageId: 'nonexistent_stage' });
+  assert.equal(coop.getSnapshot().startStageId, 'stage_1_courtyard');
+
+  // Host picks Stage 10 -> syncs cleanly over wire codec
+  coop.handleCommand('p1', { type: 'set_start_stage', stageId: 'stage_10_broken_barrier' });
+  const lobbyWire = decodeWireSnapshot(encodeWireSnapshot(coop.getSnapshot()));
+  assert.equal(lobbyWire.startStageId, 'stage_10_broken_barrier');
+
+  // Both ready up -> enters STAGE_PREP targeting stage_10_broken_barrier at LV 17 (25 SP / 25 AP)
+  coop.handleCommand('p1', { type: 'start_game' });
+  coop.handleCommand('p2', { type: 'start_game' });
+  const prepSnap = coop.getSnapshot();
+  assert.equal(prepSnap.phase, 'STAGE_PREP', 'Practice jump must enter Prep Room first for manual build allocation');
+  assert.equal(STAGES[prepSnap.stageId]?.nextStageId, 'stage_10_broken_barrier');
+  for (const pl of prepSnap.players) {
+    assert.equal(pl.level, 17);
+    assert.equal(pl.sp, 25);
+    assert.equal(pl.ap, 25);
+  }
+
+  // Players manually allocate Vitality (+22 HP) & learn a spell, then depart straight into Stage 10!
+  const p1MaxBefore = prepSnap.players.find((p) => p.id === 'p1')!.maxHp;
+  coop.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
+  coop.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'defense_barrier' });
+  assert.equal(coop.getSnapshot().players.find((p) => p.id === 'p1')!.maxHp, p1MaxBefore + 22);
+
+  coop.handleCommand('p1', { type: 'prep_ready', ready: true });
+  coop.handleCommand('p2', { type: 'prep_ready', ready: true });
+  const battleSnap = coop.getSnapshot();
+  assert.equal(battleSnap.phase, 'PLAYING');
+  assert.equal(battleSnap.stageId, 'stage_10_broken_barrier');
+
+  // Restarting run preserves the practice jump target and re-opens Prep Room cleanly
+  coop.handleCommand('p1', { type: 'restart_run' });
+  const retrySnap = coop.getSnapshot();
+  assert.equal(retrySnap.phase, 'STAGE_PREP');
+  assert.equal(retrySnap.players[0].level, 17);
+  assert.equal(retrySnap.players[0].sp, 25);
+});

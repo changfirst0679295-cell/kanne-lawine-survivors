@@ -7,7 +7,7 @@ import {
 } from './config/characters.js';
 import { CUTSCENES } from './config/cutscenes.js';
 import { QUICK_PERK_POOL, SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from './config/skills.js';
-import { INITIAL_STAGE_ID, STAGES } from './config/stages.js';
+import { INITIAL_STAGE_ID, PRACTICE_STAGE_PRESETS, STAGE_ORDER, STAGES } from './config/stages.js';
 import { STATS, getStatUpgradeCost } from './config/stats.js';
 import { FlowField } from './flowField.js';
 import { SeededRng } from './rng.js';
@@ -349,7 +349,8 @@ export class GameEngine {
   private readonly mode: RoomMode;
   private rng: SeededRng;
   private readonly initialSeed: number;
-  private readonly startStageId: string;
+  private startStageId: string;
+  private practiceStartPrep = false;
 
   private tick = 0;
   private phase: RoomPhase = 'LOBBY';
@@ -554,6 +555,17 @@ export class GameEngine {
         break;
       }
 
+      case 'set_start_stage': {
+        if (this.phase !== 'LOBBY') return;
+        if (!STAGES[cmd.stageId]) return;
+        this.startStageId = cmd.stageId;
+        this.practiceStartPrep = cmd.stageId !== INITIAL_STAGE_ID;
+        for (const p of this.players.values()) {
+          p.ready = false;
+        }
+        break;
+      }
+
       case 'start_game': {
         if (this.phase !== 'LOBBY') return;
         if (this.mode === 'coop' && this.players.size < 2) {
@@ -729,6 +741,29 @@ export class GameEngine {
     this.clearBattleEntities();
     for (const p of this.players.values()) {
       this.resetPlayerCharacter(p, p.characterId);
+    }
+
+    const startIdx = STAGE_ORDER.indexOf(this.startStageId);
+    const preset = PRACTICE_STAGE_PRESETS[this.startStageId];
+    if (this.practiceStartPrep && startIdx > 0 && preset) {
+      // Practice jump (Stage 2..10): set preceding stage so Prep Room cleanly targets startStageId,
+      // grant authentic cumulative level / SP / AP, and let solo or 2P players allocate manually!
+      const prevStageId = STAGE_ORDER[startIdx - 1];
+      this.stageId = prevStageId;
+      this.stageElapsed = 0;
+      this.cutscene = null;
+      const targetStage = STAGES[this.startStageId] ?? this.getStage();
+      this.positionPlayersAtSpawns(targetStage);
+      for (const p of this.players.values()) {
+        p.level = preset.level;
+        p.xp = 0;
+        p.xpToNext = Math.round(80 + (preset.level - 1) * 55 + Math.pow(preset.level - 1, 1.75) * 28);
+        p.sp = preset.sp;
+        p.ap = preset.ap;
+        p.ready = false;
+      }
+      this.phase = 'STAGE_PREP';
+      return;
     }
 
     const stage = this.getStage();
@@ -4612,6 +4647,7 @@ export class GameEngine {
       mode: this.mode,
       phase: this.phase,
       stageId: this.stageId,
+      startStageId: this.startStageId,
       stageElapsed: this.stageElapsed,
       stageDuration: stage.durationSec,
       objective: stage.objective ?? 'survive',

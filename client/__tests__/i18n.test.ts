@@ -169,6 +169,10 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
 
   const ui = getUiStrings('en');
   assertPureEnglish(ui.lobbyTitle, 'ui.lobbyTitle');
+  assertPureEnglish(ui.practiceStageLabel, 'ui.practiceStageLabel');
+  assertPureEnglish(ui.practiceStageHint, 'ui.practiceStageHint');
+  assertPureEnglish(ui.practiceStageOption(10, 'Äußerst · Parched Stone Gorge', 17, 25, 25), 'ui.practiceStageOption');
+  assertPureEnglish(ui.practiceRoomNotice(10, 'Äußerst · Parched Stone Gorge', 17, 25, 25), 'ui.practiceRoomNotice');
   assertPureEnglish(ui.coopModalTitle, 'ui.coopModalTitle');
   assertPureEnglish(ui.coopCreateBtn, 'ui.coopCreateBtn');
   assertPureEnglish(ui.coopJoinBtn, 'ui.coopJoinBtn');

@@ -1,3 +1,4 @@
+import { INITIAL_STAGE_ID } from './config/stages.js';
 import type {
   AcidPoolState,
   BeamEffectState,
@@ -144,6 +145,7 @@ export interface WireSnapshot {
   m: 0 | 1; // mode: 0=solo, 1=coop
   ph: number; // phase idx
   si: string; // stageId
+  ss?: string; // startStageId (omitted when default stage_1_courtyard -> 0 extra combat bytes)
   se: number; // stageElapsed
   sd: number; // stageDuration
   fl: number; // flags: objectiveBoss(1), bossActive(2), bossVictory(4), stageSweep(8), floodActive(16), storyEnabled(32), barrierBroken(64)
@@ -500,6 +502,7 @@ export function encodeWireSnapshot(snap: RoomSnapshot): WireSnapshot {
     }
     out.bi = bi;
   }
+  if (snap.startStageId && snap.startStageId !== INITIAL_STAGE_ID) out.ss = snap.startStageId;
   if (snap.frozenWaterZoneId) out.fw = snap.frozenWaterZoneId;
   if (snap.lastBossBountyXp > 0) out.bx = snap.lastBossBountyXp;
   if (snap.floodActive) out.fr = r1(snap.floodRemaining);
@@ -666,6 +669,7 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     mode,
     phase: PHASES[w.ph] ?? 'LOBBY',
     stageId: w.si,
+    startStageId: w.ss ?? INITIAL_STAGE_ID,
     stageElapsed: w.se,
     stageDuration: w.sd,
     objective: w.fl & 1 ? 'defeat_boss' : 'survive',

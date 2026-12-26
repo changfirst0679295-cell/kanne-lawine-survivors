@@ -781,3 +781,37 @@ export const STAGES: Record<string, StageConfig> = {
 };
 
 export const INITIAL_STAGE_ID = 'stage_1_courtyard';
+
+export interface PracticeStagePreset {
+  stageId: string;
+  stageNumber: number;
+  level: number;
+  sp: number;
+  ap: number;
+}
+
+export const STAGE_ORDER: readonly string[] = [
+  'stage_1_courtyard',
+  'stage_2_creek_woods',
+  'stage_2_dusk',
+  'stage_4_aqueduct',
+  'stage_5_canyon',
+  'stage_6_dry_riverbed',
+  'stage_7_fortress',
+  'stage_8_frost_ruins',
+  'stage_9_exam_forest',
+  'stage_10_broken_barrier',
+];
+
+export const PRACTICE_STAGE_PRESETS: Record<string, PracticeStagePreset> = {
+  stage_1_courtyard: { stageId: 'stage_1_courtyard', stageNumber: 1, level: 1, sp: 0, ap: 0 },
+  stage_2_creek_woods: { stageId: 'stage_2_creek_woods', stageNumber: 2, level: 3, sp: 3, ap: 3 },
+  stage_2_dusk: { stageId: 'stage_2_dusk', stageNumber: 3, level: 5, sp: 6, ap: 6 },
+  stage_4_aqueduct: { stageId: 'stage_4_aqueduct', stageNumber: 4, level: 7, sp: 9, ap: 9 },
+  stage_5_canyon: { stageId: 'stage_5_canyon', stageNumber: 5, level: 9, sp: 12, ap: 12 },
+  stage_6_dry_riverbed: { stageId: 'stage_6_dry_riverbed', stageNumber: 6, level: 11, sp: 15, ap: 15 },
+  stage_7_fortress: { stageId: 'stage_7_fortress', stageNumber: 7, level: 12, sp: 17, ap: 17 },
+  stage_8_frost_ruins: { stageId: 'stage_8_frost_ruins', stageNumber: 8, level: 13, sp: 19, ap: 19 },
+  stage_9_exam_forest: { stageId: 'stage_9_exam_forest', stageNumber: 9, level: 15, sp: 22, ap: 22 },
+  stage_10_broken_barrier: { stageId: 'stage_10_broken_barrier', stageNumber: 10, level: 17, sp: 25, ap: 25 },
+};

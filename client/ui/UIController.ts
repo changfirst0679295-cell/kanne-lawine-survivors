@@ -5,7 +5,7 @@ import {
 } from '@shared/config/characters.js';
 import { CUTSCENES } from '@shared/config/cutscenes.js';
 import { SKILLS, getLearnableSkillsForCharacter, getSkillUpgradeRequirement } from '@shared/config/skills.js';
-import { STAGES } from '@shared/config/stages.js';
+import { INITIAL_STAGE_ID, PRACTICE_STAGE_PRESETS, STAGE_ORDER, STAGES } from '@shared/config/stages.js';
 import { STAT_LIST, getStatUpgradeCost } from '@shared/config/stats.js';
 import {
   MAX_SKILL_LEVEL,
@@ -134,6 +134,9 @@ export class UIController {
   private lastPartnerCharId = '';
   private showCoopModal = false;
   private endingSceneOnly = false;
+  private readonly practiceMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('practice') === '1';
   private coopBusy = false;
   private coopError: { code: string; retryAfterSec?: number } | null = null;
   private coopFormState: {
@@ -578,6 +581,7 @@ export class UIController {
       this.endingSceneOnly ? 'scene' : 'card',
       snap.phase,
       snap.stageId,
+      snap.startStageId,
       snap.storyEnabled,
       snap.cutscene
         ? `${snap.cutscene.scriptId}:${snap.cutscene.nodeId}:${snap.cutscene.votesAdvance.length}:${snap.cutscene.votesSkip.length}`
@@ -984,6 +988,33 @@ export class UIController {
         ? `<div class="lobby-notice pixel-box"><span>${escapeHtml(this.lobbyNotice)}</span><button class="pixel-btn tiny-btn" id="dismiss-lobby-notice" type="button">✕</button></div>`
         : '';
 
+    const activeStartId = STAGES[snap.startStageId] ? snap.startStageId : INITIAL_STAGE_ID;
+    const activePreset = PRACTICE_STAGE_PRESETS[activeStartId] ?? PRACTICE_STAGE_PRESETS[INITIAL_STAGE_ID];
+    const practiceBarHtml = this.practiceMode
+      ? `
+        <div class="practice-stage-bar pixel-box">
+          <label class="practice-stage-label" for="practice-stage-select">
+            <strong>${ui.practiceStageLabel}</strong>
+            <small>${ui.practiceStageHint}</small>
+          </label>
+          <select class="practice-stage-select" id="practice-stage-select">
+            ${STAGE_ORDER.map((sid) => {
+              const pr = PRACTICE_STAGE_PRESETS[sid];
+              if (!pr) return '';
+              const sName = getStageName(sid, locale);
+              return `<option value="${sid}" ${sid === activeStartId ? 'selected' : ''}>${escapeHtml(ui.practiceStageOption(pr.stageNumber, sName, pr.level, pr.sp, pr.ap))}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      `
+      : activeStartId !== INITIAL_STAGE_ID
+        ? `
+          <div class="practice-stage-notice pixel-box">
+            ${escapeHtml(ui.practiceRoomNotice(activePreset.stageNumber, getStageName(activeStartId, locale), activePreset.level, activePreset.sp, activePreset.ap))}
+          </div>
+        `
+        : '';
+
     const actionsHtml = isCoop
       ? `
           <div class="lobby-actions">
@@ -1020,6 +1051,8 @@ export class UIController {
         ${coopRoomBannerHtml}
 
         <div class="char-grid">${cardsHtml}</div>
+
+        ${practiceBarHtml}
 
         <div class="lobby-controls pixel-box">
           <label class="story-toggle">
@@ -1087,6 +1120,12 @@ export class UIController {
         const id = btn.dataset.selectChar as 'kanne' | 'lawine';
         this.sendCmd({ type: 'select_character', characterId: id });
       });
+    });
+
+    this.overlayEl.querySelector('#practice-stage-select')?.addEventListener('change', (ev) => {
+      const sel = ev.currentTarget as HTMLSelectElement;
+      this.audio.playUiClick();
+      this.sendCmd({ type: 'set_start_stage', stageId: sel.value });
     });
 
     const toggle = this.overlayEl.querySelector<HTMLInputElement>('#story-toggle-input')!;

@@ -507,6 +507,7 @@ export interface RoomSnapshot {
   mode: RoomMode;
   phase: RoomPhase;
   stageId: string;
+  startStageId: string;
   stageElapsed: number;
   stageDuration: number;
   objective: 'survive' | 'defeat_boss';
@@ -550,6 +551,7 @@ export interface RoomSnapshot {
 export type ClientCommand =
   | { type: 'select_character'; characterId: CharacterId }
   | { type: 'set_story_enabled'; enabled: boolean }
+  | { type: 'set_start_stage'; stageId: string }
   | { type: 'start_game' }
   | { type: 'input'; dx: number; dy: number }
   | { type: 'pick_quick_perk'; index: 0 | 1 | 2 }

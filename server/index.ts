@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Duplex } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import { STAGES } from '../shared/config/stages.js';
 import { GameEngine } from '../shared/engine.js';
 import {
   SIM_TICK_RATE,
@@ -64,6 +65,10 @@ export function parseClientCommand(raw: unknown): ClientCommand | null {
     case 'set_story_enabled':
       return typeof obj.enabled === 'boolean'
         ? { type: 'set_story_enabled', enabled: obj.enabled }
+        : null;
+    case 'set_start_stage':
+      return typeof obj.stageId === 'string' && Boolean(STAGES[obj.stageId])
+        ? { type: 'set_start_stage', stageId: obj.stageId }
         : null;
     case 'start_game':
       return { type: 'start_game' };
