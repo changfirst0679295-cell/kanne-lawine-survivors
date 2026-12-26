@@ -1677,12 +1677,12 @@ export class GameEngine {
     }
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).damageMult;
-      // Stage 10 Torrential Overdrive: sky-shatter rain surges far beyond ordinary water empowerment!
+      // Stage 10 Torrential Overdrive: moderate rain lift stacked atop Kanne's full Water Empower (no 5x melt!)
       if (this.barrierBroken) {
-        mult *= 1.35;
+        mult *= 1.12;
       }
     } else if (element === 'ice' && this.barrierBroken) {
-      mult *= 1.2;
+      mult *= 1.10;
     }
     return mult;
   }
@@ -1692,10 +1692,10 @@ export class GameEngine {
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).areaMult;
       if (this.barrierBroken) {
-        mult *= 1.35;
+        mult *= 1.20;
       }
     } else if (element === 'ice' && this.barrierBroken) {
-      mult *= 1.2;
+      mult *= 1.15;
     }
     return mult;
   }
@@ -1705,12 +1705,12 @@ export class GameEngine {
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).cooldownMult;
       if (this.barrierBroken) {
-        mult *= 0.72;
+        mult *= 0.88;
       }
     } else if (element === 'ice' && this.barrierBroken) {
-      mult *= 0.78;
+      mult *= 0.90;
     } else if (this.barrierBroken) {
-      mult *= 0.85;
+      mult *= 0.92;
     }
     if (player.rushTimer > 0) {
       mult *= 0.82;
@@ -1886,9 +1886,8 @@ export class GameEngine {
 
     switch (skillId) {
       case 'water_bolt': {
-        // Empowered Kanne gains +1 pierce at Lv.3+, +1 orb in Lv.6+, AND +1 torrential orb in Stage 10 downpour!
-        const shotCount =
-          lv.count + (waterEmp.active && level >= 6 ? 1 : 0) + (this.barrierBroken ? 1 : 0);
+        // Empowered Kanne gains +1 pierce at Lv.3+ and +1 bolt at Lv.6+ (no extra 5th rain bolt so Boss doesn't melt!)
+        const shotCount = lv.count + (waterEmp.active && level >= 6 ? 1 : 0);
         const bonusPierce = waterEmp.active && level >= 3 ? 1 : 0;
         const targets = this.findNearestEnemies(player.x, player.y, shotCount, 335);
         if (targets.length === 0) return false;
@@ -2682,7 +2681,7 @@ export class GameEngine {
 
       if (this.barrierBroken) {
         const shieldBreakMult =
-          element === 'water' ? 2.4 : element === 'ice' ? 2.2 : 1.5;
+          element === 'water' ? 1.55 : element === 'ice' ? 1.45 : 1.25;
         finalDamage = Math.round(finalDamage * shieldBreakMult);
         isCrit = true;
       }

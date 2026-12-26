@@ -1311,7 +1311,7 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   assert.ok(shatterSnap.rainSurge > 0 && shatterSnap.rainSurge < 1, 'Rain floodwater must visibly surge up over time');
   assert.equal(shatterSnap.activeBanner?.title, '★ 蒼白結界破碎！傾盆大雨傾瀉而下！');
 
-  // Verify Torrential Overdrive 2.4x water shield shred + continuous Wet + wire codec round-trip!
+  // Verify Torrential Overdrive 1.55x water shield shred + continuous Wet + wire codec round-trip!
   const rainSnap = eng10.step();
   assert.equal(rainSnap.players[0].inWaterSource, true, 'Torrential rain must grant Kanne permanent natural water');
   assert.ok(rainSnap.enemies.find((e) => e.isBoss)!.wetTimer > 0, 'Torrential rain must keep Earth Mage continuously Wet');
@@ -1320,8 +1320,8 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   i10.damageEnemy(earthBoss, p10, 200, 'water', 0);
   assert.equal(
     shieldBeforeRainHit - earthBoss.shield,
-    480,
-    'Torrential Overdrive water spells must deal 2.4x shield-shred damage (200 -> 480)',
+    310,
+    'Torrential Overdrive water spells must deal 1.55x shield-shred damage (200 -> 310)',
   );
 
   const decodedRain = decodeWireSnapshot(encodeWireSnapshot(rainSnap));
