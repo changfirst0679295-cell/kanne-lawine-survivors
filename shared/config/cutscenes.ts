@@ -568,8 +568,18 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
   intro_exam_forest: {
     id: 'intro_exam_forest',
     title: '歐伊薩斯特・無雨的結界深林',
-    startNodeId: 'ef1',
+    startNodeId: 'ef0',
     nodes: {
+      ef0: {
+        id: 'ef0',
+        speaker: 'narrator',
+        speakerName: '旁白',
+        leftMood: 'flustered',
+        rightMood: 'neutral',
+        activeSide: 'none',
+        text: '—— 魔法都市歐伊薩斯特，一級魔法使第一次測驗考場。濃密的烏雲早已壓低在樹海上方，豆大的雨點打在籠罩天際的蒼白結界上劈啪作響，卻沒有半滴落進無風的密林。',
+        nextNodeId: 'ef1',
+      },
       ef1: {
         id: 'ef1',
         speaker: 'kanne',
@@ -577,7 +587,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'flustered',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '抬頭看上面那層灰白色的巨大天幕……外頭明明積滿了厚重的烏雲，考場裡卻連一滴雨都落不下來。這種環境根本是專門針對我的吧……',
+        text: '聽上面劈啪作響的雨聲……明明頭頂就積著那麼大一場暴雨，結界底下卻乾得連一滴雨都落不下來。這種考場根本是專門針對我的吧……',
         nextNodeId: 'ef2',
       },
       ef2: {
@@ -635,7 +645,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '別露出一副要哭的臉。那位精靈大人臨走前看著天上的結界說過一句「有點礙事」——在結界破掉、雨水落下來之前，我會替妳撐出活路！',
+        text: '別露出一副要哭的臉。頭頂那陣劈啪作響的雨聲越來越大了，那位精靈大人走之前可說過「結界有點礙事」——在轉機到來之前，我會替妳撐出活路！',
         nextNodeId: null,
       },
     },
@@ -644,8 +654,18 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
   intro_exam_finale: {
     id: 'intro_exam_finale',
     title: '最終決戰・乾涸石谷的對峙',
-    startNodeId: 'bb1',
+    startNodeId: 'bb0',
     nodes: {
+      bb0: {
+        id: 'bb0',
+        speaker: 'narrator',
+        speakerName: '旁白',
+        leftMood: 'neutral',
+        rightMood: 'neutral',
+        activeSide: 'none',
+        text: '—— 轟隆的悶雷滾過蒼白天幕，傾盆大雨在結界外瘋狂敲打、劈啪作響，彷彿隨時要壓垮這片灰白的天空。然而石谷之內依舊乾燥得揚起沙塵，沉重的腳步聲正緩緩逼近。',
+        nextNodeId: 'bb1',
+      },
       bb1: {
         id: 'bb1',
         speaker: 'lawine',
@@ -653,7 +673,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'neutral',
         rightMood: 'angry',
         activeSide: 'right',
-        text: '他走進石谷了——沉重得驚人的大地魔力，看來打算一口氣把我們連同隕鐵鳥一起解決。',
+        text: '他走進石谷了——身上覆著厚實得驚人的土黃色大地防禦，看來打算一口氣把我們連同隕鐵鳥一起解決。',
         nextNodeId: 'bb2',
       },
       bb2: {
@@ -663,7 +683,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'angry',
         rightMood: 'neutral',
         activeSide: 'left',
-        text: '就算現在幾乎沒有水，我也絕不會把背後留給妳一個人扛！只要撐到天空裂開的那一刻——',
+        text: '就算現在幾乎沒有水，我也絕不會把背後留給妳一個人扛！不管還要撐多久——',
         nextNodeId: 'bb3',
       },
       bb3: {
@@ -673,7 +693,7 @@ export const CUTSCENES: Record<string, CutsceneScript> = {
         leftMood: 'smile',
         rightMood: 'smile',
         activeSide: 'right',
-        text: '這才像話。別被飛岩砸中了，康涅——撐過這一陣，就讓這座石谷見識妳真正的操水魔法！',
+        text: '這才像話。別被飛岩砸中了，康涅——打破他的防護罩，拼死撐下去！',
         nextNodeId: null,
       },
     },

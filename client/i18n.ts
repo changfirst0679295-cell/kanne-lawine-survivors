@@ -788,9 +788,13 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
   intro_exam_forest: {
     title: 'Äußerst · Rainless Barrier Woods',
     nodes: {
+      ef0: {
+        speakerName: 'Narrator',
+        text: '— Äußerst, grounds of the First-Class Mage First Exam. Heavy storm clouds hang low over the sea of trees; fat raindrops drum and crackle against the pale sky barrier overhead, yet not a single drop reaches the breathless woods below.',
+      },
       ef1: {
         speakerName: 'Kanne',
-        text: 'Look up at that huge pale dome overhead…… Storm clouds are packed thick outside, yet not a single raindrop gets through into the exam grounds. This place feels designed just to bully me……',
+        text: 'Listen to that rain crackling overhead…… A whole downpour is hammering right above us, yet not a single drop makes it through the barrier. This exam ground feels designed just to bully me……',
       },
       ef2: {
         speakerName: 'Lawine',
@@ -816,7 +820,7 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       efc3: {
         speakerName: 'Lawine',
-        text: 'Drop that look before you start crying. Remember how that elf stared up at the barrier and called it "in the way" before she left? Until the sky cracks open and the rain pours down, I\'ll hold the line for you!',
+        text: 'Drop that look before you start crying. Hear how hard the rain is hammering the dome now? That elf did call the barrier "in the way" before she left — until our opening comes, I\'ll hold the line for you!',
       },
     },
   },
@@ -824,17 +828,21 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
   intro_exam_finale: {
     title: 'Final Duel · Standoff in the Dry Gorge',
     nodes: {
+      bb0: {
+        speakerName: 'Narrator',
+        text: '— Muffled thunder rolls across the pale dome as torrential rain drums and crackles relentlessly against the barrier outside, as if the grey sky itself might buckle. Yet inside the stone gorge the air stays bone-dry and dusty — and heavy footsteps draw near.',
+      },
       bb1: {
         speakerName: 'Lawine',
-        text: 'He\'s stepped into the gorge — that earth mana feels heavy enough to crush bone. He intends to take us out and claim the Stille in one sweep.',
+        text: 'He\'s stepped into the gorge — wrapped in an impossibly thick ochre barrier of earth mana. He intends to wipe us out and take the Stille in one sweep.',
       },
       bb2: {
         speakerName: 'Kanne',
-        text: 'Even with barely a drop of water left, I\'m not leaving you to shoulder this alone! As long as we hold on until the sky breaks open——',
+        text: 'Even with barely a drop of water left, I\'m not leaving you to shoulder this alone! No matter how long we have to hold out——',
       },
       bb3: {
         speakerName: 'Lawine',
-        text: 'Now you\'re talking. Don\'t get flattened by flying boulders, Kanne — weather this storm, and show this whole gorge what your water magic can really do!',
+        text: 'Now you\'re talking. Don\'t get flattened by flying boulders, Kanne — crack that earth shield and hold on for dear life!',
       },
     },
   },
@@ -942,6 +950,10 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
   '✦ 土黃防護罩擊破！本體暴露破防！': {
     title: '✦ Ochre Earth Shield Broken! Body Exposed!',
     subtitle: 'His shield will reform in seconds — pour everything into his HP now!',
+  },
+  '⚡ 天幕外的雨聲劈啪作響、愈發急促……': {
+    title: '⚡ Rain Hammers and Crackles Fiercer Beyond the Dome……',
+    subtitle: 'A faint tremor shudders across the pale sky barrier — grit your teeth and hold on!',
   },
 };
 

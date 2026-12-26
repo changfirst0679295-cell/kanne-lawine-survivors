@@ -382,6 +382,7 @@ export class GameEngine {
   private floodActive = false;
   private floodRemaining = 0;
   private barrierBroken = false;
+  private barrierCrackWhispered = false;
   private rainSurge = 0;
   private earthShieldRegenTimer = 0;
   private nextFloodAtSec = Infinity;
@@ -796,6 +797,7 @@ export class GameEngine {
     this.floodActive = false;
     this.floodRemaining = 0;
     this.barrierBroken = false;
+    this.barrierCrackWhispered = false;
     this.rainSurge = 0;
     this.earthShieldRegenTimer = 0;
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
@@ -3069,6 +3071,27 @@ export class GameEngine {
         e.vx = 0;
         e.vy = 0;
         continue;
+      }
+
+      // Subtle mid-duel atmospheric foreshadowing (no timer spoiler!) around 35s of holding out in Stage 10
+      if (
+        e.isBoss &&
+        e.type === 'boss_earth_mage' &&
+        !this.barrierBroken &&
+        !this.barrierCrackWhispered &&
+        this.bossBattleElapsed >= 35
+      ) {
+        this.barrierCrackWhispered = true;
+        this.activeBanner = {
+          title: '⚡ 天幕外的雨聲劈啪作響、愈發急促……',
+          subtitle: '蒼白結界似乎傳來了一絲細微震顫——再咬牙撐住！',
+          ttl: 3.0,
+        };
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
       }
 
       // Stage 10 Climax: Sky Barrier Shatters unannounced after holding out for 1 full minute (60s) in the dry gorge!
