@@ -1,6 +1,6 @@
 import type { RoomSnapshot, SimEvent } from '@shared/types.js';
 
-export type BgmTrackId = 'peaceful' | 'field' | 'frontier' | 'boss' | 'none';
+export type BgmTrackId = 'peaceful' | 'field' | 'frontier' | 'exam' | 'boss' | 'none';
 
 export interface AudioPrefs {
   muted: boolean;
@@ -14,6 +14,7 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'none'>, string> = {
   peaceful: './assets/audio/bgm_peaceful.mp3',
   field: './assets/audio/bgm_field.mp3',
   frontier: './assets/audio/bgm_frontier.mp3',
+  exam: './assets/audio/bgm_exam.mp3',
   boss: './assets/audio/bgm_boss.mp3',
 };
 
@@ -23,6 +24,7 @@ const BUNDLED_BGM_TRACKS: ReadonlySet<Exclude<BgmTrackId, 'none'>> = new Set([
   'peaceful',
   'field',
   'frontier',
+  'exam',
   'boss',
 ]);
 
@@ -212,16 +214,17 @@ export class AudioBus {
     let targetTrack: BgmTrackId = 'peaceful';
     if (snap.phase === 'PLAYING') {
       if (snap.stageId === 'stage_10_broken_barrier') {
-        // Dramatic climax audio arc: tense dry-gorge standoff ('frontier') -> swells to 'boss' once the sky barrier shatters!
-        targetTrack = snap.barrierBroken && snap.bossActive ? 'boss' : 'frontier';
+        // Dramatic climax audio arc: tense exam dry-gorge standoff ('exam') -> swells to 'boss' once the sky barrier shatters!
+        targetTrack = snap.barrierBroken && snap.bossActive ? 'boss' : 'exam';
+      } else if (snap.stageId === 'stage_9_exam_forest') {
+        targetTrack = 'exam';
       } else if (snap.bossActive) {
         targetTrack = 'boss';
       } else if (
         snap.stageId === 'stage_5_canyon' ||
         snap.stageId === 'stage_6_dry_riverbed' ||
         snap.stageId === 'stage_7_fortress' ||
-        snap.stageId === 'stage_8_frost_ruins' ||
-        snap.stageId === 'stage_9_exam_forest'
+        snap.stageId === 'stage_8_frost_ruins'
       ) {
         targetTrack = 'frontier';
       } else {
