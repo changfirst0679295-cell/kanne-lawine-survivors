@@ -198,7 +198,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_earth_mage: {
     radius: 19,
-    maxHp: 10200,
+    maxHp: 13500,
     speed: 74,
     contactDamage: 26,
     xpValue: 0,
@@ -2720,7 +2720,7 @@ export class GameEngine {
           enemy.channelTimer = 0;
           enemy.channelMax = 0;
           enemy.bossAttackKind = 'none';
-          enemy.stunTimer = 2.05;
+          enemy.stunTimer = 1.8;
           enemy.attackCooldown = this.barrierBroken ? 0.85 : 1.0;
           if (this.bossStunRewardCooldown <= 0) {
             this.bossStunRewardCooldown = 20;
@@ -2735,11 +2735,11 @@ export class GameEngine {
           }
           this.activeBanner = {
             title: '★ 大地防護罩粉碎・大招中斷！',
-            subtitle: '岩盾碎裂且暈眩 2.0 秒 — 把握本體破防窗口全力輸出！',
+            subtitle: '岩盾碎裂且暈眩 1.8 秒 — 把握本體破防窗口全力輸出！',
             ttl: 2.3,
           };
         } else {
-          enemy.stunTimer = 1.55;
+          enemy.stunTimer = 1.25;
           if (this.bossStunRewardCooldown <= 0) {
             this.bossStunRewardCooldown = 22;
             this.pickups.push({
