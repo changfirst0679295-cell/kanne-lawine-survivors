@@ -1555,7 +1555,7 @@ export class GameEngine {
     }
 
     const shieldMax =
-      type === 'boss_earth_mage' ? Math.round(3400 * coopHpScale) : 0;
+      type === 'boss_earth_mage' ? Math.round(6500 * coopHpScale) : 0;
 
     this.enemies.push({
       id: this.nextEntityId++,
@@ -2705,7 +2705,7 @@ export class GameEngine {
 
       if (enemy.shield <= 0) {
         const stage = this.getStage();
-        this.earthShieldRegenTimer = this.barrierBroken ? 4.2 : 4.6;
+        this.earthShieldRegenTimer = this.barrierBroken ? 4.2 : 2.0;
         this.tickEvents.push({
           type: 'shatter',
           x: enemy.x,
@@ -3224,8 +3224,8 @@ export class GameEngine {
         continue;
       }
 
-      // Pre-60s dry standoff: Richter passively regenerates his ochre Earth Shield every ~4.6s to stay overwhelming!
-      // Post-60s rainstorm: NO boring 4s stall loop — he only slams up desperation shields at 62% HP, 32% HP, and Earth Bastion!
+      // Pre-60s dry standoff: Richter quickly reforms a massive 6500 ochre Earth Shield after 2.0s to stay overwhelming!
+      // Post-60s rainstorm: NO boring stall loop — he only slams up milestone shields at 60s, 62% HP, and 32% HP!
       if (
         e.isBoss &&
         e.type === 'boss_earth_mage' &&
@@ -3236,7 +3236,7 @@ export class GameEngine {
         this.earthShieldRegenTimer -= SIM_DT;
         if (this.earthShieldRegenTimer <= 0) {
           const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-          e.shieldMax = Math.round(3400 * coopMult);
+          e.shieldMax = Math.round(6500 * coopMult);
           e.shield = e.shieldMax;
           this.tickEvents.push({
             type: 'shatter',
@@ -3799,7 +3799,7 @@ export class GameEngine {
               // Post-rainstorm: no repeating shield refills — shields only reform at scripted HP milestones (62%, 32%)
               if (!this.barrierBroken) {
                 const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-                e.shieldMax = Math.round(3600 * coopMult);
+                e.shieldMax = Math.round(7000 * coopMult);
                 e.shield = e.shieldMax;
               }
               if (target) {

@@ -1268,17 +1268,17 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   assert.equal(drySnap.enemies.filter((e) => !e.isBoss).length, 0, 'Stage 10 must have ZERO minions');
   assert.equal(drySnap.barrierBroken, false, 'Sky barrier must stay intact during the first 60s');
   assert.equal(drySnap.players[0].inWaterSource, false, 'Kanne must NOT have natural water in dry center gorge');
-  assert.equal(drySnap.bossShield, 3400, 'Earth Mage must spawn with full 3400 ochre Earth Shield');
+  assert.equal(drySnap.bossShield, 6500, 'Earth Mage must spawn with full 6500 ochre Earth Shield');
 
   // Verify Earth Shield blocks ALL HP damage until broken, then stuns & regenerates!
   const earthBoss = i10.enemies.find((e) => e.isBoss)!;
   const startHp = earthBoss.hp;
   i10.damageEnemy(earthBoss, p10, 500, 'water', 0);
   assert.equal(earthBoss.hp, startHp, 'Boss HP must take ZERO damage while Earth Shield holds');
-  assert.equal(earthBoss.shield, 2900, 'Earth Shield must absorb incoming damage');
+  assert.equal(earthBoss.shield, 6000, 'Earth Shield must absorb incoming damage');
 
   // Break the shield -> Boss stuns and shield regenerates after timer expires
-  i10.damageEnemy(earthBoss, p10, 3200, 'water', 0);
+  i10.damageEnemy(earthBoss, p10, 6200, 'water', 0);
   assert.equal(earthBoss.shield, 0, 'Earth Shield must shatter to 0');
   assert.ok(earthBoss.stunTimer >= 1.1, 'Breaking Earth Shield must stun Boss for punish window');
   earthBoss.stunTimer = 0;
