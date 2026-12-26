@@ -2,6 +2,7 @@ import type {
   AcidPoolState,
   BeamEffectState,
   CharacterId,
+  DynamicWallState,
   ElementType,
   EnemyProjectileState,
   EnemyState,
@@ -54,6 +55,7 @@ const BOSS_ATTACKS: readonly EnemyState['bossAttackKind'][] = [
   'earth_spikes',
   'boulder_ring',
   'earth_bastion',
+  'raise_walls',
 ];
 const BOSS_ATTACK_TO_IDX = new Map<EnemyState['bossAttackKind'], number>(
   BOSS_ATTACKS.map((k, i) => [k, i]),
@@ -144,11 +146,13 @@ export interface WireSnapshot {
   si: string; // stageId
   se: number; // stageElapsed
   sd: number; // stageDuration
-  fl: number; // flags: objectiveBoss(1), bossActive(2), bossVictory(4), stageSweep(8), floodActive(16), storyEnabled(32)
-  bi?: [string | null, string | null, 1 | 2 | 3, number, number, number]; // bossName, bossTitle, bossPhase, bossHp, bossMaxHp, bossElapsedSec
+  fl: number; // flags: objectiveBoss(1), bossActive(2), bossVictory(4), stageSweep(8), floodActive(16), storyEnabled(32), barrierBroken(64)
+  bi?: [string | null, string | null, 1 | 2 | 3, number, number, number, number?, number?]; // bossName, bossTitle, bossPhase, bossHp, bossMaxHp, bossElapsedSec, bossShield?, bossShieldMax?
   fw?: string | null; // frozenWaterZoneId
   bx?: number; // lastBossBountyXp
   fr?: number; // floodRemaining
+  rs?: number; // rainSurge 0..100 when ramping
+  dw?: number[][]; // dynamicWalls: [id, x, y, w, h, delay, maxDelay, ttl, maxTtl]
   cs?: RoomSnapshot['cutscene'];
   p: WirePlayer[];
   e: WireEnemy[];
@@ -339,6 +343,8 @@ function decodeEnemy(t: WireEnemy): EnemyState {
     radius: t[6],
     hp: t[7],
     maxHp: t[8],
+    shield: 0,
+    shieldMax: 0,
     speed: 0,
     contactDamage: 0,
     xpValue: 0,
@@ -481,7 +487,7 @@ export function encodeWireSnapshot(snap: RoomSnapshot): WireSnapshot {
   };
 
   if (snap.bossActive || snap.bossName) {
-    out.bi = [
+    const bi: NonNullable<WireSnapshot['bi']> = [
       snap.bossName,
       snap.bossTitle,
       snap.bossPhase,
@@ -489,10 +495,28 @@ export function encodeWireSnapshot(snap: RoomSnapshot): WireSnapshot {
       r0(snap.bossMaxHp),
       r1(snap.bossElapsedSec),
     ];
+    if (snap.bossShieldMax > 0) {
+      bi.push(r0(snap.bossShield), r0(snap.bossShieldMax));
+    }
+    out.bi = bi;
   }
   if (snap.frozenWaterZoneId) out.fw = snap.frozenWaterZoneId;
   if (snap.lastBossBountyXp > 0) out.bx = snap.lastBossBountyXp;
   if (snap.floodActive) out.fr = r1(snap.floodRemaining);
+  if (snap.barrierBroken && snap.rainSurge < 0.999) out.rs = Math.round(snap.rainSurge * 100);
+  if (snap.dynamicWalls.length > 0) {
+    out.dw = snap.dynamicWalls.map((dw) => [
+      dw.id,
+      r0(dw.x),
+      r0(dw.y),
+      r0(dw.w),
+      r0(dw.h),
+      r2(dw.delay),
+      r2(dw.maxDelay),
+      r1(dw.ttl),
+      r1(dw.maxTtl),
+    ]);
+  }
   if (snap.cutscene) out.cs = snap.cutscene;
   if (snap.events.length > 0) out.ev = snap.events.map(roundEventCoords);
   if (snap.activeBanner) {
@@ -613,6 +637,30 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     variant: t[6] === 1 ? 'frost' : 'acid',
   }));
 
+  const dynamicWalls: DynamicWallState[] = (w.dw ?? []).map((t) => ({
+    id: t[0],
+    x: t[1],
+    y: t[2],
+    w: t[3],
+    h: t[4],
+    delay: t[5],
+    maxDelay: t[6],
+    ttl: t[7],
+    maxTtl: t[8],
+  }));
+
+  const bossShield = w.bi && w.bi[6] !== undefined ? w.bi[6] : 0;
+  const bossShieldMax = w.bi && w.bi[7] !== undefined ? w.bi[7] : 0;
+  const enemies = w.e.map(decodeEnemy);
+  if (bossShieldMax > 0) {
+    const boss = enemies.find((e) => e.isBoss);
+    if (boss) {
+      boss.shield = bossShield;
+      boss.shieldMax = bossShieldMax;
+    }
+  }
+  const barrierBroken = Boolean(w.fl & 64);
+
   return {
     tick: w.t,
     mode,
@@ -627,6 +675,8 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     bossPhase: w.bi ? w.bi[2] : 1,
     bossHp: w.bi ? w.bi[3] : 0,
     bossMaxHp: w.bi ? w.bi[4] : 0,
+    bossShield,
+    bossShieldMax,
     bossElapsedSec: w.bi && w.bi[5] !== undefined ? w.bi[5] : 0,
     bossVictoryActive: Boolean(w.fl & 4),
     stageSweepActive: Boolean(w.fl & 8),
@@ -634,11 +684,12 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     lastBossBountyXp: w.bx ?? 0,
     floodActive: Boolean(w.fl & 16),
     floodRemaining: w.fr ?? 0,
-    barrierBroken: Boolean(w.fl & 64),
+    barrierBroken,
+    rainSurge: barrierBroken ? (w.rs !== undefined ? w.rs / 100 : 1) : 0,
     storyEnabled: Boolean(w.fl & 32),
     cutscene: w.cs ?? null,
     players: w.p.map(decodePlayer),
-    enemies: w.e.map(decodeEnemy),
+    enemies,
     projectiles,
     enemyProjectiles,
     waterOrbs,
@@ -649,6 +700,7 @@ export function decodeWireSnapshot(w: WireSnapshot): RoomSnapshot {
     supplyCrates,
     hazardZones,
     acidPools,
+    dynamicWalls,
     events: w.ev ?? [],
     activeBanner: w.bn ? { title: w.bn[0], subtitle: w.bn[1], ttl: w.bn[2] } : null,
     activeHint: w.ht ?? null,

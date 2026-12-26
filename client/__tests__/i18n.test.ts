@@ -136,9 +136,11 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
     ['stage_4_aqueduct', '⚠ 魔力枯竭（50%）！', '久戰耗損魔力！移速 -50%、冷卻 ×2、受擊傷害 ×2！'],
     ['stage_4_aqueduct', '⚠ 魔力枯竭（75%）！', '移速 -75%、冷卻 ×4、受擊傷害 ×4——60 秒後將力竭癱瘓！'],
     ['stage_8_frost_ruins', '✖ 魔力耗盡・力竭癱瘓！', '已無力移動與施放魔法，防禦結界徹底消散！'],
-    ['stage_10_broken_barrier', '⚠ BOSS 降臨 — 石谷大地魔導士！', '阻截隕鐵鳥的敵對魔導士（先在乾涸石谷中閃避飛岩與地裂，撐到天際結界破碎迎來暴雨逆轉！）'],
-    ['stage_10_broken_barrier', '★ 蒼白結界破碎！傾盆大雨傾瀉而下！', '全場化為無盡活水領域！康涅水源全解放、全敵持續潮濕！'],
-    ['stage_10_broken_barrier', '🔥 石谷大地魔導士・背水一戰！', '巨岩風暴與連環裂地全面加速——在暴雨中一鼓作氣決勝負！'],
+    ['stage_10_broken_barrier', '⚠ BOSS 降臨 — 石谷大地魔導士！', '阻截隕鐵鳥的敵對魔導士（純粹魔導決戰！先擊破土黃色大地防護罩才能傷及本體，善用岩壁在無水絕境撐下去！）'],
+    ['stage_10_broken_barrier', '★ 蒼白結界破碎！傾盆大雨傾瀉而下！', '全谷積水瞬間暴漲！進入「蒼穹暴雨・魔力解放」——破盾與術式全面質變！'],
+    ['stage_10_broken_barrier', '🔥 石谷大地魔導士・背水一戰！', '土黃護盾重築、巨岩風暴與裂地岩牆全面加速——在暴雨中轟碎他的防線！'],
+    ['stage_10_broken_barrier', '★ 大地防護罩粉碎・大招中斷！', '岩盾碎裂且暈眩 1.8 秒 — 把握本體破防窗口全力輸出！'],
+    ['stage_10_broken_barrier', '✦ 土黃防護罩擊破！本體暴露破防！', '護盾將於數秒後重聚 — 趁現在對本體傾瀉火力！'],
     ['stage_10_broken_barrier', '★ 討伐成功 — 石谷大地魔導士 擊破！', '爆出巨額魔力結晶（+6000 XP・額外 +1 SP / +1 AP）— 全圖吸收升級中！'],
   ];
 
@@ -184,7 +186,11 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
   assertPureEnglish(ui.prepBountyPill(4600), 'ui.prepBountyPill');
   assertPureEnglish(ui.prepDepartBtn('Azure Frost Ruins'), 'ui.prepDepartBtn');
   assertPureEnglish(ui.hudWaterActive(30), 'ui.hudWaterActive');
+  assertPureEnglish(ui.hudTorrentialKanne, 'ui.hudTorrentialKanne');
+  assertPureEnglish(ui.hudTorrentialLawine, 'ui.hudTorrentialLawine');
   assertPureEnglish(ui.hudRainstormBadge, 'ui.hudRainstormBadge');
+  assertPureEnglish(ui.hudBossShieldLabel(2200, 2600), 'ui.hudBossShieldLabel');
+  assertPureEnglish(ui.hudBossShieldBroken, 'ui.hudBossShieldBroken');
   assertPureEnglish(ui.hudBossChannelOne('4.2'), 'ui.hudBossChannelOne');
   assertPureEnglish(ui.hudBossEarthBastion('2.4'), 'ui.hudBossEarthBastion');
   assertPureEnglish(ui.hudBossPhase2Earth, 'ui.hudBossPhase2Earth');

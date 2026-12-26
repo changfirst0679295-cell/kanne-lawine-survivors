@@ -20,6 +20,7 @@ import {
   type CharacterId,
   type ClientCommand,
   type CutsceneRuntimeState,
+  type DynamicWallState,
   type ElementType,
   type EnemyProjectileState,
   type EnemyState,
@@ -197,9 +198,9 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_earth_mage: {
     radius: 19,
-    maxHp: 15500,
-    speed: 56,
-    contactDamage: 24,
+    maxHp: 16500,
+    speed: 74,
+    contactDamage: 26,
     xpValue: 0,
     armorPct: 0,
     isElite: true,
@@ -295,6 +296,7 @@ function isLineBlockedByWall(
   x2: number,
   y2: number,
   stage: StageConfig,
+  dynamicWalls?: readonly DynamicWallState[],
 ): boolean {
   for (const obs of stage.obstacles) {
     // Only solid tall walls/pillars/rocks block straight line-of-sight beams (fountains, crates, braziers do not)
@@ -312,6 +314,14 @@ function isLineBlockedByWall(
       }
     } else if (obs.shape === 'circle' && obs.r) {
       if (pointToSegmentDist(obs.x, obs.y, x1, y1, x2, y2) <= obs.r) {
+        return true;
+      }
+    }
+  }
+  if (dynamicWalls) {
+    for (const dw of dynamicWalls) {
+      if (dw.delay > 0) continue;
+      if (segmentIntersectsRect(x1, y1, x2, y2, dw.x, dw.y, dw.w * 0.5, dw.h * 0.5)) {
         return true;
       }
     }
@@ -361,6 +371,7 @@ export class GameEngine {
   private supplyCrates: SupplyCrateState[] = [];
   private hazardZones: HazardZoneState[] = [];
   private acidPools: AcidPoolState[] = [];
+  private dynamicWalls: DynamicWallState[] = [];
   private tickEvents: SimEvent[] = [];
   private flowField = new FlowField();
 
@@ -371,6 +382,8 @@ export class GameEngine {
   private floodActive = false;
   private floodRemaining = 0;
   private barrierBroken = false;
+  private rainSurge = 0;
+  private earthShieldRegenTimer = 0;
   private nextFloodAtSec = Infinity;
   private bossSpawned = false;
   private bossDefeated = false;
@@ -783,6 +796,8 @@ export class GameEngine {
     this.floodActive = false;
     this.floodRemaining = 0;
     this.barrierBroken = false;
+    this.rainSurge = 0;
+    this.earthShieldRegenTimer = 0;
     this.nextFloodAtSec = stage.floodCycle ? stage.floodCycle.firstAtSec : Infinity;
     this.bossSpawned = false;
     this.bossDefeated = false;
@@ -864,6 +879,7 @@ export class GameEngine {
     this.supplyCrates = [];
     this.hazardZones = [];
     this.acidPools = [];
+    this.dynamicWalls = [];
     this.orbitHitCooldowns.clear();
     this.frostCoreHitCooldowns.clear();
   }
@@ -1029,6 +1045,7 @@ export class GameEngine {
     this.updateProjectiles(stage);
     this.updateEnemyProjectiles(stage);
     this.updateHazardZones();
+    this.updateDynamicWalls(stage);
     this.updateAcidPools();
     this.updateWaterOrbs();
     this.updateIcicles();
@@ -1103,6 +1120,10 @@ export class GameEngine {
       }
     }
 
+    if (this.barrierBroken && this.rainSurge < 1) {
+      this.rainSurge = Math.min(1, this.rainSurge + SIM_DT / 3.5);
+    }
+
     if (this.bossSecondVolleyTimer > 0) {
       this.bossSecondVolleyTimer -= SIM_DT;
       if (this.bossSecondVolleyTimer <= 0 && this.bossSecondVolleyOrigin) {
@@ -1115,9 +1136,9 @@ export class GameEngine {
         } else if (kind === 'frost_fan') {
           this.fireBossFanVolley(x, y, ang, 7, 0.16, 'frost', 164, 24);
         } else if (kind === 'earth_nova') {
-          this.fireBossNovaVolley(x, y, ang + Math.PI / 14, 14, 'earth', 146, 22);
+          this.fireBossNovaVolley(x, y, ang + Math.PI / 16, 16, 'earth', 166, 24);
         } else if (kind === 'earth_fan') {
-          this.fireBossFanVolley(x, y, ang, 6, 0.17, 'earth', 162, 22);
+          this.fireBossFanVolley(x, y, ang, 7, 0.16, 'earth', 188, 24);
         } else {
           this.fireBossFanVolley(x, y, ang, 4, 0.22, 'wisp');
         }
@@ -1221,7 +1242,7 @@ export class GameEngine {
           stage.boss.type === 'boss_frost_wyrm'
             ? '小心冰翼突襲與召喚魔物潮，蓄力時優先擊碎雙冰核！'
             : stage.boss.type === 'boss_earth_mage'
-              ? '先在乾涸石谷中閃避飛岩與地裂，撐到天際結界破碎迎來暴雨逆轉！'
+              ? '純粹魔導決戰！先擊破土黃色大地防護罩才能傷及本體，善用岩壁在無水絕境撐下去！'
               : '引導衝撞石牆可造成破防暈眩！';
         this.activeBanner = {
           title: `⚠ BOSS 降臨 — ${stage.boss.name}！`,
@@ -1236,38 +1257,39 @@ export class GameEngine {
       }
 
       if (this.bossSpawned) {
-        // 0-XP support spawns during boss duel (Stage 8 Frost Wyrm summons heavy escalating swarms!)
+        // Stage 10 Earth Mage is an anime-faithful zero-mob boss duel!
+        if (stage.boss.type === 'boss_earth_mage') {
+          return;
+        }
+        // 0-XP support spawns during Stage 4 & Stage 8 boss duels
         this.spawnTimer -= SIM_DT;
         const nonCoreCount = this.enemies.filter((e) => e.type !== 'frost_core').length;
         const activeBoss = this.enemies.find((e) => e.isBoss && e.hp > 0);
         const phase = activeBoss?.bossPhase ?? 1;
         const isFrostWyrm = stage.boss.type === 'boss_frost_wyrm';
-        const isEarthMage = stage.boss.type === 'boss_earth_mage';
-        const cap =
-          isFrostWyrm || isEarthMage
-            ? phase >= 3
-              ? 9
-              : phase === 2
-                ? 7
-                : 5
-            : phase >= 3
-              ? 13
-              : phase === 2
-                ? 11
-                : 9;
+        const cap = isFrostWyrm
+          ? phase >= 3
+            ? 9
+            : phase === 2
+              ? 7
+              : 5
+          : phase >= 3
+            ? 13
+            : phase === 2
+              ? 11
+              : 9;
         if (this.spawnTimer <= 0 && nonCoreCount < cap) {
-          const baseInterval =
-            isFrostWyrm || isEarthMage
-              ? phase >= 3
-                ? 2.8
-                : phase === 2
-                  ? 3.8
-                  : 5.0
-              : phase >= 3
-                ? 1.65
-                : phase === 2
-                  ? 2.0
-                  : 2.5;
+          const baseInterval = isFrostWyrm
+            ? phase >= 3
+              ? 2.8
+              : phase === 2
+                ? 3.8
+                : 5.0
+            : phase >= 3
+              ? 1.65
+              : phase === 2
+                ? 2.0
+                : 2.5;
           this.spawnTimer = this.players.size > 1 ? baseInterval * 0.78 : baseInterval;
           let supportType: EnemyType;
           if (isFrostWyrm) {
@@ -1278,14 +1300,6 @@ export class GameEngine {
                 : roll < 0.75
                   ? 'canyon_hawk'
                   : 'dash_wolf';
-          } else if (isEarthMage) {
-            const roll = this.rng.next();
-            supportType =
-              roll < 0.50
-                ? 'rock_beetle'
-                : roll < 0.80
-                  ? 'canyon_hawk'
-                  : 'phantom_eye';
           } else {
             const roll = this.rng.next();
             supportType = roll < 0.50 ? 'aqueduct_wisp' : roll < 0.80 ? 'dash_wolf' : 'slime';
@@ -1320,6 +1334,7 @@ export class GameEngine {
         });
       }
     }
+    if (wave.maxEnemies <= 0) return;
 
     // Check elite spawn (supports multi-elite pushes in tougher out-of-school stages!)
     if (
@@ -1430,6 +1445,8 @@ export class GameEngine {
       radius: tpl.radius,
       hp: maxHp,
       maxHp,
+      shield: 0,
+      shieldMax: 0,
       speed: tpl.speed,
       contactDamage,
       xpValue: isBossSupportMob ? 0 : tpl.xpValue,
@@ -1498,6 +1515,9 @@ export class GameEngine {
       }
     }
 
+    const shieldMax =
+      type === 'boss_earth_mage' ? Math.round(2600 * coopHpScale) : 0;
+
     this.enemies.push({
       id: this.nextEntityId++,
       type,
@@ -1508,6 +1528,8 @@ export class GameEngine {
       radius: tpl.radius,
       hp: maxHp,
       maxHp,
+      shield: shieldMax,
+      shieldMax,
       speed: tpl.speed,
       contactDamage: tpl.contactDamage,
       xpValue: tpl.xpValue,
@@ -1567,6 +1589,8 @@ export class GameEngine {
         radius: tpl.radius,
         hp: maxHp,
         maxHp,
+        shield: 0,
+        shieldMax: 0,
         speed: 0,
         contactDamage: 0,
         xpValue: 0,
@@ -1614,6 +1638,12 @@ export class GameEngine {
     }
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).damageMult;
+      // Stage 10 Torrential Overdrive: sky-shatter rain surges far beyond ordinary water empowerment!
+      if (this.barrierBroken) {
+        mult *= 1.35;
+      }
+    } else if (element === 'ice' && this.barrierBroken) {
+      mult *= 1.2;
     }
     return mult;
   }
@@ -1622,6 +1652,11 @@ export class GameEngine {
     let mult = 1 + player.stats.area * 0.06 + player.stageBonuses.areaPct;
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).areaMult;
+      if (this.barrierBroken) {
+        mult *= 1.35;
+      }
+    } else if (element === 'ice' && this.barrierBroken) {
+      mult *= 1.2;
     }
     return mult;
   }
@@ -1630,6 +1665,13 @@ export class GameEngine {
     let mult = Math.max(0.42, 1 - player.stats.haste * 0.04 - player.stageBonuses.hastePct);
     if (element === 'water') {
       mult *= this.getPlayerWaterEmpower(player).cooldownMult;
+      if (this.barrierBroken) {
+        mult *= 0.72;
+      }
+    } else if (element === 'ice' && this.barrierBroken) {
+      mult *= 0.78;
+    } else if (this.barrierBroken) {
+      mult *= 0.85;
     }
     if (player.rushTimer > 0) {
       mult *= 0.82;
@@ -1805,8 +1847,9 @@ export class GameEngine {
 
     switch (skillId) {
       case 'water_bolt': {
-        // Empowered Kanne gains +1 pierce at Lv.3+ and draws +1 extra water orb in late-game Lv.6+!
-        const shotCount = waterEmp.active && level >= 6 ? lv.count + 1 : lv.count;
+        // Empowered Kanne gains +1 pierce at Lv.3+, +1 orb in Lv.6+, AND +1 torrential orb in Stage 10 downpour!
+        const shotCount =
+          lv.count + (waterEmp.active && level >= 6 ? 1 : 0) + (this.barrierBroken ? 1 : 0);
         const bonusPierce = waterEmp.active && level >= 3 ? 1 : 0;
         const targets = this.findNearestEnemies(player.x, player.y, shotCount, 335);
         if (targets.length === 0) return false;
@@ -1838,12 +1881,13 @@ export class GameEngine {
       }
 
       case 'tidal_orb': {
-        // Mid-close range heavy water smash (no full-screen sniping!)
-        const targets = this.findNearestEnemies(player.x, player.y, lv.count, 210);
+        // Mid-close range heavy water smash (no full-screen sniping!) — gains +1 giant orb in Stage 10 rainstorm!
+        const orbCount = lv.count + (this.barrierBroken ? 1 : 0);
+        const targets = this.findNearestEnemies(player.x, player.y, orbCount, this.barrierBroken ? 280 : 210);
         if (targets.length === 0) return false;
         const stage = this.getStage();
         const pad = stage.wallThickness + 20;
-        for (let i = 0; i < lv.count; i++) {
+        for (let i = 0; i < orbCount; i++) {
           const target = targets[i % targets.length];
           const ox = Math.max(pad, Math.min(stage.width - pad, target.x + this.rng.range(-12, 12)));
           const oy = Math.max(pad, Math.min(stage.height - pad, target.y + this.rng.range(-12, 12)));
@@ -1998,6 +2042,20 @@ export class GameEngine {
           }
         }
       }
+      if (!hitWall && this.dynamicWalls.length > 0) {
+        for (const dw of this.dynamicWalls) {
+          if (dw.delay > 0) continue;
+          if (
+            proj.x + proj.radius > dw.x - dw.w / 2 &&
+            proj.x - proj.radius < dw.x + dw.w / 2 &&
+            proj.y + proj.radius > dw.y - dw.h / 2 &&
+            proj.y - proj.radius < dw.y + dw.h / 2
+          ) {
+            hitWall = true;
+            break;
+          }
+        }
+      }
       if (hitWall) continue;
 
       const owner = this.players.get(proj.ownerId);
@@ -2115,6 +2173,20 @@ export class GameEngine {
           }
         }
       }
+      if (!blocked && this.dynamicWalls.length > 0) {
+        for (const dw of this.dynamicWalls) {
+          if (dw.delay > 0) continue;
+          if (
+            ep.x + ep.radius > dw.x - dw.w / 2 &&
+            ep.x - ep.radius < dw.x + dw.w / 2 &&
+            ep.y + ep.radius > dw.y - dw.h / 2 &&
+            ep.y - ep.radius < dw.y + dw.h / 2
+          ) {
+            blocked = true;
+            break;
+          }
+        }
+      }
       if (blocked) continue;
 
       let hitPlayer = false;
@@ -2160,6 +2232,104 @@ export class GameEngine {
     }
 
     this.hazardZones = alive;
+  }
+
+  private spawnEarthWalls(stage: StageConfig, target: PlayerState, count: number): void {
+    const padX = stage.wallThickness + 62;
+    const padY = stage.wallThickness + 56;
+    const maxWalls = 4;
+    for (let i = 0; i < count; i++) {
+      if (this.dynamicWalls.length >= maxWalls) {
+        // Retire oldest erupted wall so arena stays fresh & never clogs
+        const oldIdx = this.dynamicWalls.findIndex((w) => w.delay <= 0);
+        if (oldIdx >= 0) this.dynamicWalls.splice(oldIdx, 1);
+        else break;
+      }
+      const horizontal = (this.tick + i) % 2 === 0;
+      const w = horizontal ? 92 : 24;
+      const h = horizontal ? 24 : 92;
+      const ang = (i / Math.max(1, count)) * Math.PI * 2 + this.rng.range(-0.45, 0.45);
+      const dist = this.rng.range(76, 138);
+      const wx = Math.max(padX, Math.min(stage.width - padX, target.x + target.vx * 0.35 + Math.cos(ang) * dist));
+      const wy = Math.max(padY, Math.min(stage.height - padY, target.y + target.vy * 0.35 + Math.sin(ang) * dist));
+      // Avoid stacking right on top of permanent pillars
+      if (stage.obstacles.some((o) => Math.hypot(o.x - wx, o.y - wy) < 62)) continue;
+      if (this.dynamicWalls.some((o) => Math.hypot(o.x - wx, o.y - wy) < 66)) continue;
+      this.dynamicWalls.push({
+        id: this.nextEntityId++,
+        x: Math.round(wx),
+        y: Math.round(wy),
+        w,
+        h,
+        delay: 0.78,
+        maxDelay: 0.78,
+        ttl: 8.5,
+        maxTtl: 8.5,
+      });
+    }
+  }
+
+  private updateDynamicWalls(stage: StageConfig): void {
+    if (this.dynamicWalls.length === 0) return;
+    const alive: DynamicWallState[] = [];
+    const alivePlayers = [...this.players.values()].filter((p) => !p.downed);
+
+    for (const dw of this.dynamicWalls) {
+      if (dw.delay > 0) {
+        dw.delay -= SIM_DT;
+        if (dw.delay <= 0) {
+          dw.delay = 0;
+          this.tickEvents.push({
+            type: 'hazard_detonate',
+            x: dw.x,
+            y: dw.y,
+            radius: Math.round(Math.max(dw.w, dw.h) * 0.42),
+          });
+          // Damage & push out any player caught right on top of the erupting earth wall
+          const wallObs: ObstacleDef = {
+            id: `dw_${dw.id}`,
+            kind: 'canyon_rock',
+            shape: 'rect',
+            x: dw.x,
+            y: dw.y,
+            w: dw.w,
+            h: dw.h,
+          };
+          for (const p of alivePlayers) {
+            if (
+              Math.abs(p.x - dw.x) < dw.w / 2 + 7 &&
+              Math.abs(p.y - dw.y) < dw.h / 2 + 7
+            ) {
+              if (p.invulnTicks <= 0) {
+                this.hurtPlayer(p, 22);
+              }
+              this.pushOutOfObstacle(p, 8, wallObs);
+            }
+          }
+          for (const e of this.enemies) {
+            if (e.hp > 0) {
+              this.pushOutOfObstacle(e, e.radius, wallObs);
+            }
+          }
+        }
+        alive.push(dw);
+      } else {
+        dw.ttl -= SIM_DT;
+        if (dw.ttl > 0) {
+          alive.push(dw);
+        } else {
+          // Wall crumbles gently into dust
+          this.tickEvents.push({
+            type: 'shatter',
+            x: dw.x,
+            y: dw.y,
+            radius: 26,
+          });
+        }
+      }
+    }
+    this.dynamicWalls = alive;
+    void stage;
   }
 
   private updateAcidPools(): void {
@@ -2417,6 +2587,113 @@ export class GameEngine {
     let isShatter = false;
     let isFreeze = false;
 
+    // Stage 10 Earth Mage Renewable Earth-Yellow Protective Barrier:
+    // Blocks ALL HP damage until shattered! Torrential Overdrive (after 60s sky shatter) shreds shields dramatically!
+    if (enemy.shield > 0) {
+      if (element === 'water') {
+        enemy.wetTimer = Math.max(enemy.wetTimer, 4.2);
+      } else if (element === 'ice') {
+        enemy.slowTimer = Math.max(enemy.slowTimer, 1.2);
+        if (enemy.wetTimer > 0) {
+          const iceMult = attacker.characterId === 'lawine' ? 1.32 : 1.15;
+          finalDamage = Math.round(finalDamage * iceMult);
+          isCrit = true;
+          isShatter = true;
+          this.tickEvents.push({
+            type: 'shatter',
+            x: enemy.x,
+            y: enemy.y,
+            radius: 36,
+          });
+        }
+      }
+
+      if (this.barrierBroken) {
+        const shieldBreakMult =
+          element === 'water' ? 2.4 : element === 'ice' ? 2.2 : 1.5;
+        finalDamage = Math.round(finalDamage * shieldBreakMult);
+        isCrit = true;
+      }
+
+      const dealtShield = Math.max(1, finalDamage);
+      enemy.shield = Math.max(0, enemy.shield - dealtShield);
+      enemy.hitFlashTicks = 3;
+      attacker.damageDealt += dealtShield;
+
+      this.tickEvents.push({
+        type: 'damage',
+        x: enemy.x + this.rng.range(-5, 5),
+        y: enemy.y - enemy.radius - 4,
+        amount: dealtShield,
+        element,
+        isCrit,
+        isShatter,
+        isFreeze: false,
+        isShieldHit: true,
+      });
+
+      if (enemy.shield <= 0) {
+        const stage = this.getStage();
+        this.earthShieldRegenTimer = this.barrierBroken ? 4.2 : 4.6;
+        this.tickEvents.push({
+          type: 'shatter',
+          x: enemy.x,
+          y: enemy.y,
+          radius: 64,
+        });
+        this.tickEvents.push({ type: 'boss_stun', x: enemy.x, y: enemy.y });
+
+        const wasChanneling = enemy.channelTimer > 0;
+        if (wasChanneling) {
+          enemy.channelTimer = 0;
+          enemy.channelMax = 0;
+          enemy.bossAttackKind = 'none';
+          enemy.stunTimer = 1.8;
+          enemy.attackCooldown = this.barrierBroken ? 0.85 : 1.0;
+          if (this.bossStunRewardCooldown <= 0) {
+            this.bossStunRewardCooldown = 20;
+            this.pickups.push({
+              id: this.nextEntityId++,
+              kind: 'herb',
+              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, enemy.x)),
+              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, enemy.y + 18)),
+              value: 24,
+              magnetTargetId: null,
+            });
+          }
+          this.activeBanner = {
+            title: '★ 大地防護罩粉碎・大招中斷！',
+            subtitle: '岩盾碎裂且暈眩 1.8 秒 — 把握本體破防窗口全力輸出！',
+            ttl: 2.3,
+          };
+        } else {
+          enemy.stunTimer = 1.25;
+          if (this.bossStunRewardCooldown <= 0) {
+            this.bossStunRewardCooldown = 22;
+            this.pickups.push({
+              id: this.nextEntityId++,
+              kind: 'herb',
+              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, enemy.x)),
+              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, enemy.y + 18)),
+              value: 18,
+              magnetTargetId: null,
+            });
+          }
+          this.activeBanner = {
+            title: '✦ 土黃防護罩擊破！本體暴露破防！',
+            subtitle: '護盾將於數秒後重聚 — 趁現在對本體傾瀉火力！',
+            ttl: 2.0,
+          };
+        }
+        this.tickEvents.push({
+          type: 'wave_banner',
+          title: this.activeBanner.title,
+          subtitle: this.activeBanner.subtitle,
+        });
+      }
+      return;
+    }
+
     // Wall-slam stun shatters Boss water-pressure armor and deals +45% guard-break crit!
     // Otherwise Boss Phase 2/3 armor OR heavy stone-shelled foes (rock_beetle 35% armor)
     // reduce chip damage — EXCEPT empowered Kanne's high-mass physical water strikes punch through 60% of armor!
@@ -2518,6 +2795,15 @@ export class GameEngine {
     }
 
     enemy.hp -= finalDamage;
+    // Stage 10 pre-60s climax guard: if an over-leveled build somehow pushes Earth Mage to 25% HP before the sky breaks,
+    // he slams up a fresh fortified Earth Shield so players always experience the 1-minute rainstorm reversal!
+    if (enemy.type === 'boss_earth_mage' && !this.barrierBroken && enemy.hp < Math.ceil(enemy.maxHp * 0.25)) {
+      enemy.hp = Math.ceil(enemy.maxHp * 0.25);
+      if (enemy.shieldMax > 0) {
+        enemy.shield = enemy.shieldMax;
+        enemy.stunTimer = 0;
+      }
+    }
     enemy.hitFlashTicks = 3;
     attacker.damageDealt += finalDamage;
 
@@ -2558,6 +2844,7 @@ export class GameEngine {
       this.lastBossBountyXp = bountyXp;
       this.hazardZones = [];
       this.acidPools = [];
+      this.dynamicWalls = [];
       this.enemyProjectiles = [];
       this.frozenWaterZoneId = null;
       this.frozenWaterZoneTimer = 0;
@@ -2784,36 +3071,38 @@ export class GameEngine {
         continue;
       }
 
-      // Stage 10 Climax: Sky Barrier Shatters at <= 65% Boss HP OR after 38s of holding out in the parched gorge!
+      // Stage 10 Climax: Sky Barrier Shatters unannounced after holding out for 1 full minute (60s) in the dry gorge!
       if (
         e.isBoss &&
         e.type === 'boss_earth_mage' &&
         !this.barrierBroken &&
-        (e.hp <= e.maxHp * 0.65 || this.bossBattleElapsed >= 38)
+        this.bossBattleElapsed >= 60
       ) {
         this.barrierBroken = true;
-        e.wetTimer = Math.max(e.wetTimer, 2.2);
+        this.rainSurge = 0.02;
+        e.wetTimer = Math.max(e.wetTimer, 2.5);
         e.bossPhase = 2;
-        e.phaseInvulnTimer = 0.85;
+        e.phaseInvulnTimer = 0.9;
         e.bossAttackKind = 'none';
         e.telegraphTimer = 0;
         e.channelTimer = 0;
         e.channelMax = 0;
         e.attackCooldown = 0.85;
-        this.spawnEnemy(stage, 'rock_beetle');
-        this.spawnEnemy(stage, 'canyon_hawk');
+        const coopMult = this.players.size > 1 ? 1.7 : 1.0;
+        e.shieldMax = Math.round(3200 * coopMult);
+        e.shield = e.shieldMax;
         this.pickups.push({
           id: this.nextEntityId++,
           kind: 'herb',
           x: Math.round(stage.width / 2),
           y: Math.round(stage.height / 2),
-          value: 25,
+          value: 30,
           magnetTargetId: null,
         });
         this.activeBanner = {
           title: '★ 蒼白結界破碎！傾盆大雨傾瀉而下！',
-          subtitle: '全場化為無盡活水領域！康涅水源全解放、全敵持續潮濕！',
-          ttl: 3.4,
+          subtitle: '全谷積水瞬間暴漲！進入「蒼穹暴雨・魔力解放」——破盾與術式全面質變！',
+          ttl: 3.6,
         };
         this.tickEvents.push({
           type: 'wave_banner',
@@ -2821,6 +3110,22 @@ export class GameEngine {
           subtitle: this.activeBanner.subtitle,
         });
         continue;
+      }
+
+      // Stage 10 Earth Mage continuously regenerates his ochre Earth Shield after it breaks!
+      if (e.isBoss && e.type === 'boss_earth_mage' && e.shield <= 0 && e.shieldMax > 0) {
+        this.earthShieldRegenTimer -= SIM_DT;
+        if (this.earthShieldRegenTimer <= 0) {
+          const coopMult = this.players.size > 1 ? 1.7 : 1.0;
+          e.shieldMax = Math.round((this.barrierBroken ? 3200 : 2600) * coopMult);
+          e.shield = e.shieldMax;
+          this.tickEvents.push({
+            type: 'shatter',
+            x: e.x,
+            y: e.y,
+            radius: 44,
+          });
+        }
       }
 
       // Boss 3-Phase Escalation (65% HP -> Phase 2 Armor, 30%/35% HP -> Phase 3 Final Overload / Berserk!)
@@ -2867,10 +3172,10 @@ export class GameEngine {
       }
 
       const phase3Threshold =
-        e.type === 'boss_frost_wyrm' || e.type === 'boss_earth_mage' ? 0.35 : 0.30;
+        e.type === 'boss_earth_mage' ? 0.38 : e.type === 'boss_frost_wyrm' ? 0.35 : 0.30;
       if (e.isBoss && e.bossPhase === 2 && e.hp <= e.maxHp * phase3Threshold) {
         e.bossPhase = 3;
-        e.phaseInvulnTimer = 1.0;
+        e.phaseInvulnTimer = 0.9;
         e.bossAttackKind = 'none';
         e.channelTimer = 0;
         e.channelMax = 0;
@@ -2895,11 +3200,16 @@ export class GameEngine {
             ttl: 2.6,
           };
         } else if (e.type === 'boss_earth_mage') {
-          this.spawnEnemy(stage, 'rock_beetle');
-          this.spawnEnemy(stage, 'canyon_hawk');
+          // Pure zero-mob Phase 3: instantly reforms Earth Shield & raises 3 earthen stone walls!
+          const coopMult = this.players.size > 1 ? 1.7 : 1.0;
+          e.shieldMax = Math.round(3500 * coopMult);
+          e.shield = e.shieldMax;
+          if (alivePlayers.length > 0) {
+            this.spawnEarthWalls(stage, alivePlayers[0], 3);
+          }
           this.activeBanner = {
             title: '🔥 石谷大地魔導士・背水一戰！',
-            subtitle: '巨岩風暴與連環裂地全面加速——在暴雨中一鼓作氣決勝負！',
+            subtitle: '土黃護盾重築、巨岩風暴與裂地岩牆全面加速——在暴雨中轟碎他的防線！',
             ttl: 2.6,
           };
         } else {
@@ -2919,29 +3229,29 @@ export class GameEngine {
         continue;
       }
 
-      // Stage 10 Earth Mage rhythmic quake channel (Earth Bastion: drops quake rings -> stone burst -> brief punish opening!)
+      // Stage 10 Earth Mage fortified quake channel (Earth Bastion: drops quake rings -> massive 16-way stone burst unless shield is shattered!)
       if (e.isBoss && e.type === 'boss_earth_mage' && e.channelTimer > 0) {
         e.channelTimer = Math.max(0, e.channelTimer - SIM_DT);
         e.vx = 0;
         e.vy = 0;
-        e.animPhase += SIM_DT * 5.5;
-        if (alivePlayers.length > 0 && e.channelTimer > 0.6) {
+        e.animPhase += SIM_DT * 6;
+        if (alivePlayers.length > 0 && e.channelTimer > 0.55) {
           this.bossChannelHarassTimer -= SIM_DT;
           if (this.bossChannelHarassTimer <= 0) {
-            this.bossChannelHarassTimer = 1.3;
+            this.bossChannelHarassTimer = 1.08;
             const pad = stage.wallThickness + 34;
             for (let r = 0; r < 3; r++) {
               const pT = alivePlayers[r % alivePlayers.length];
               const oa = this.rng.range(0, Math.PI * 2);
-              const od = r === 0 ? 10 : 54;
+              const od = r === 0 ? 10 : 56;
               this.hazardZones.push({
                 id: this.nextEntityId++,
-                x: Math.max(pad, Math.min(stage.width - pad, pT.x + pT.vx * 0.25 + Math.cos(oa) * od)),
-                y: Math.max(pad, Math.min(stage.height - pad, pT.y + pT.vy * 0.25 + Math.sin(oa) * od)),
-                radius: 42,
-                damage: e.bossPhase >= 3 ? 24 : 20,
-                delay: 0.66 + r * 0.14,
-                maxDelay: 0.66 + r * 0.14,
+                x: Math.max(pad, Math.min(stage.width - pad, pT.x + pT.vx * 0.28 + Math.cos(oa) * od)),
+                y: Math.max(pad, Math.min(stage.height - pad, pT.y + pT.vy * 0.28 + Math.sin(oa) * od)),
+                radius: 44,
+                damage: e.bossPhase >= 3 ? 28 : 24,
+                delay: 0.6 + r * 0.12,
+                maxDelay: 0.6 + r * 0.12,
               });
             }
           }
@@ -2949,23 +3259,11 @@ export class GameEngine {
         if (e.channelTimer <= 0) {
           e.channelMax = 0;
           e.bossAttackKind = 'none';
-          const count = e.bossPhase >= 3 ? 14 : 12;
-          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 142, e.bossPhase >= 3 ? 24 : 20);
-          // Brief post-bastion recovery window (guard-break punish + herb on cooldown!)
-          e.stunTimer = 1.25;
-          e.attackCooldown = e.bossPhase >= 3 ? 0.95 : 1.25;
-          this.tickEvents.push({ type: 'boss_stun', x: e.x, y: e.y });
-          if (this.bossStunRewardCooldown <= 0) {
-            this.bossStunRewardCooldown = 24;
-            this.pickups.push({
-              id: this.nextEntityId++,
-              kind: 'herb',
-              x: Math.max(stage.wallThickness + 24, Math.min(stage.width - stage.wallThickness - 24, e.x)),
-              y: Math.max(stage.wallThickness + 24, Math.min(stage.height - stage.wallThickness - 24, e.y + 18)),
-              value: 22,
-              magnetTargetId: null,
-            });
-          }
+          const count = e.bossPhase >= 3 ? 18 : 16;
+          this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 168, e.bossPhase >= 3 ? 28 : 24);
+          this.bossSecondVolleyTimer = 0.30;
+          this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: 0.2, kind: 'earth_nova' };
+          e.attackCooldown = e.bossPhase >= 3 ? 0.72 : 0.92;
         }
         continue;
       }
@@ -3347,26 +3645,30 @@ export class GameEngine {
                 });
               }
             } else if (e.bossAttackKind === 'stone_volley') {
-              const stoneDmg = e.bossPhase >= 3 ? 25 : e.bossPhase === 2 ? 22 : 19;
-              const shardCnt = e.bossPhase >= 3 ? 8 : e.bossPhase === 2 ? 7 : 5;
-              const stoneSpd = e.bossPhase >= 3 ? 168 : 156;
-              this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.17, 'earth', stoneSpd, stoneDmg);
-              if (e.bossPhase >= 2) {
-                this.bossSecondVolleyTimer = 0.28;
-                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.09, kind: 'earth_fan' };
-              }
+              const stoneDmg = e.bossPhase >= 3 ? 27 : e.bossPhase === 2 ? 25 : 22;
+              const shardCnt = e.bossPhase >= 3 ? 9 : e.bossPhase === 2 ? 8 : 7;
+              const stoneSpd = e.bossPhase >= 3 ? 204 : e.bossPhase === 2 ? 194 : 185;
+              this.fireBossFanVolley(e.x, e.y, ang, shardCnt, 0.15, 'earth', stoneSpd, stoneDmg);
+              // Formidable staggered twin-wave stone salvo even in Phase 1!
+              this.bossSecondVolleyTimer = 0.25;
+              this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: ang + 0.08, kind: 'earth_fan' };
             } else if (e.bossAttackKind === 'boulder_ring') {
-              const count = e.bossPhase >= 3 ? 16 : 12;
-              this.fireBossNovaVolley(e.x, e.y, ang, count, 'earth', 142, e.bossPhase >= 3 ? 24 : 21);
-              if (e.bossPhase >= 3) {
-                this.bossSecondVolleyTimer = 0.34;
-                this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'earth_nova' };
-              }
+              const count = e.bossPhase >= 3 ? 18 : e.bossPhase === 2 ? 16 : 14;
+              const spd = e.bossPhase >= 3 ? 172 : e.bossPhase === 2 ? 164 : 158;
+              this.fireBossNovaVolley(e.x, e.y, ang, count, 'earth', spd, e.bossPhase >= 3 ? 26 : 23);
+              this.bossSecondVolleyTimer = 0.30;
+              this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'earth_nova' };
             } else if (e.bossAttackKind === 'earth_bastion') {
-              const dur = e.bossPhase >= 3 ? 2.8 : 3.2;
+              const coopMult = this.players.size > 1 ? 1.7 : 1.0;
+              e.shieldMax = Math.round((this.barrierBroken ? 3400 : 2800) * coopMult);
+              e.shield = e.shieldMax;
+              if (target) {
+                this.spawnEarthWalls(stage, target, e.bossPhase >= 2 ? 2 : 1);
+              }
+              const dur = e.bossPhase >= 3 ? 3.4 : 3.8;
               e.channelTimer = dur;
               e.channelMax = dur;
-              this.bossChannelHarassTimer = 0.25;
+              this.bossChannelHarassTimer = 0.22;
             } else if (e.bossAttackKind === 'charge') {
               const chargeSpd = e.bossPhase >= 3 ? 286 : e.bossPhase === 2 ? 268 : 242;
               e.dashTimer = 0.70;
@@ -3530,8 +3832,8 @@ export class GameEngine {
                 const txB = moveDir.dy;
                 const tyB = -moveDir.dx;
                 const probeDist = e.radius + 20;
-                const blockedA = isLineBlockedByWall(e.x, e.y, e.x + txA * probeDist, e.y + tyA * probeDist, stage);
-                const blockedB = isLineBlockedByWall(e.x, e.y, e.x + txB * probeDist, e.y + tyB * probeDist, stage);
+                const blockedA = isLineBlockedByWall(e.x, e.y, e.x + txA * probeDist, e.y + tyA * probeDist, stage, this.dynamicWalls);
+                const blockedB = isLineBlockedByWall(e.x, e.y, e.x + txB * probeDist, e.y + tyB * probeDist, stage, this.dynamicWalls);
                 let pickA = true;
                 if (blockedA !== blockedB) {
                   pickA = !blockedA;
@@ -3608,43 +3910,50 @@ export class GameEngine {
                   e.telegraphTargetY = target.y;
                 }
               } else if (e.type === 'boss_earth_mage') {
-                const patterns: Array<'stone_volley' | 'earth_spikes' | 'boulder_ring' | 'earth_bastion'> =
+                const patterns: Array<'stone_volley' | 'earth_spikes' | 'raise_walls' | 'boulder_ring' | 'earth_bastion'> =
                   e.bossPhase >= 3
-                    ? ['earth_spikes', 'stone_volley', 'boulder_ring', 'earth_spikes', 'earth_bastion']
+                    ? ['earth_spikes', 'stone_volley', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion']
                     : e.bossPhase === 2
-                      ? ['stone_volley', 'earth_spikes', 'boulder_ring', 'earth_spikes', 'earth_bastion']
-                      : ['stone_volley', 'earth_spikes', 'stone_volley', 'earth_spikes'];
+                      ? ['stone_volley', 'earth_spikes', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion']
+                      : ['stone_volley', 'earth_spikes', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion'];
                 let pick = patterns[e.bossPatternIdx % patterns.length];
                 e.bossPatternIdx += 1;
-                // Anti-wall-cheese: if player hides behind a gorge pillar, swap stone_volley -> over-pillar earth_spikes!
-                if (pick === 'stone_volley' && isLineBlockedByWall(e.x, e.y, target.x, target.y, stage)) {
+                // Anti-wall-cheese: if player hides behind a gorge pillar or rising wall, swap stone_volley -> over-wall earth_spikes!
+                if (
+                  pick === 'stone_volley' &&
+                  isLineBlockedByWall(e.x, e.y, target.x, target.y, stage, this.dynamicWalls)
+                ) {
                   pick = 'earth_spikes';
                 }
-                e.attackCooldown = e.bossPhase >= 3 ? 0.85 : e.bossPhase === 2 ? 1.15 : 1.45;
+                e.attackCooldown = e.bossPhase >= 3 ? 0.72 : e.bossPhase === 2 ? 0.85 : 1.05;
                 if (pick === 'earth_spikes') {
-                  // Cast earth_spikes ON THE MOVE (fluid combat, zero awkward stopping!)
+                  // Cast relentless pursuing earth_spikes ON THE MOVE!
                   e.bossAttackKind = 'none';
                   const pad = stage.wallThickness + 30;
-                  const ringCount = e.bossPhase >= 3 ? 6 : e.bossPhase === 2 ? 5 : 4;
-                  const ringDmg = e.bossPhase >= 3 ? 26 : e.bossPhase === 2 ? 22 : 19;
-                  const baseDelay = e.bossPhase >= 3 ? 0.58 : 0.66;
+                  const ringCount = e.bossPhase >= 3 ? 7 : e.bossPhase === 2 ? 6 : 5;
+                  const ringDmg = e.bossPhase >= 3 ? 28 : e.bossPhase === 2 ? 26 : 24;
+                  const baseDelay = e.bossPhase >= 3 ? 0.52 : e.bossPhase === 2 ? 0.55 : 0.58;
                   for (let r = 0; r < ringCount; r++) {
-                    const leadX = target.x + target.vx * (0.25 * r);
-                    const leadY = target.y + target.vy * (0.25 * r);
+                    const leadX = target.x + target.vx * (0.24 * r);
+                    const leadY = target.y + target.vy * (0.24 * r);
                     this.hazardZones.push({
                       id: this.nextEntityId++,
-                      x: Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-18, 18))),
-                      y: Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-18, 18))),
-                      radius: e.bossPhase >= 3 ? 44 : 40,
+                      x: Math.max(pad, Math.min(stage.width - pad, leadX + this.rng.range(-16, 16))),
+                      y: Math.max(pad, Math.min(stage.height - pad, leadY + this.rng.range(-16, 16))),
+                      radius: e.bossPhase >= 3 ? 45 : 42,
                       damage: ringDmg,
-                      delay: baseDelay + r * 0.14,
-                      maxDelay: baseDelay + r * 0.14,
+                      delay: baseDelay + r * 0.12,
+                      maxDelay: baseDelay + r * 0.12,
                     });
                   }
+                } else if (pick === 'raise_walls') {
+                  // Raise temporary ochre rock walls ON THE MOVE (reshapes arena & blocks projectiles!)
+                  e.bossAttackKind = 'none';
+                  this.spawnEarthWalls(stage, target, e.bossPhase >= 2 ? 3 : 2);
                 } else {
                   e.bossAttackKind = pick;
                   const telegraphDur =
-                    pick === 'earth_bastion' ? 0.45 : pick === 'boulder_ring' ? 0.52 : 0.50;
+                    pick === 'earth_bastion' ? 0.42 : pick === 'boulder_ring' ? 0.46 : 0.44;
                   e.telegraphTimer = telegraphDur;
                   e.telegraphMax = telegraphDur;
                   e.telegraphTargetX = target.x;
@@ -4058,6 +4367,25 @@ export class GameEngine {
           hitWall = true;
         }
       }
+      if (this.dynamicWalls.length > 0) {
+        for (const dw of this.dynamicWalls) {
+          if (dw.delay > 0) continue;
+          const bx = actor.x;
+          const by = actor.y;
+          this.pushOutOfObstacle(actor, radius, {
+            id: `dw_${dw.id}`,
+            kind: 'canyon_rock',
+            shape: 'rect',
+            x: dw.x,
+            y: dw.y,
+            w: dw.w,
+            h: dw.h,
+          });
+          if (Math.abs(actor.x - bx) > 0.25 || Math.abs(actor.y - by) > 0.25) {
+            hitWall = true;
+          }
+        }
+      }
     }
 
     actor.x = Math.max(minX, Math.min(maxX, actor.x));
@@ -4122,7 +4450,7 @@ export class GameEngine {
       if (e.hp <= 0) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= maxRange) {
-        if (losStage && isLineBlockedByWall(x, y, e.x, e.y, losStage)) continue;
+        if (losStage && isLineBlockedByWall(x, y, e.x, e.y, losStage, this.dynamicWalls)) continue;
         // Prioritize nearby Frost Cores so swarming support mobs never hijack skills away from the crystal!
         const score = e.type === 'frost_core' && d <= 195 ? d * 0.22 : d;
         scored.push({ enemy: e, score });
@@ -4159,6 +4487,8 @@ export class GameEngine {
       bossPhase: activeBoss ? activeBoss.bossPhase : 1,
       bossHp: activeBoss ? Math.max(0, activeBoss.hp) : 0,
       bossMaxHp: activeBoss ? activeBoss.maxHp : 0,
+      bossShield: activeBoss ? Math.max(0, activeBoss.shield) : 0,
+      bossShieldMax: activeBoss ? activeBoss.shieldMax : 0,
       bossElapsedSec: activeBoss ? this.bossBattleElapsed : 0,
       bossVictoryActive: this.bossDefeated && this.bossClearDelay > 0,
       stageSweepActive: this.stageClearSweep,
@@ -4167,6 +4497,7 @@ export class GameEngine {
       floodActive: this.floodActive,
       floodRemaining: this.floodRemaining,
       barrierBroken: this.barrierBroken,
+      rainSurge: this.rainSurge,
       storyEnabled: this.storyEnabled,
       cutscene: this.cutscene
         ? {
@@ -4193,6 +4524,7 @@ export class GameEngine {
       supplyCrates: this.supplyCrates.map((sc) => ({ ...sc })),
       hazardZones: this.hazardZones.map((hz) => ({ ...hz })),
       acidPools: this.acidPools.map((ap) => ({ ...ap })),
+      dynamicWalls: this.dynamicWalls.map((dw) => ({ ...dw })),
       events: [...this.tickEvents],
       activeBanner: this.activeBanner ? { ...this.activeBanner } : null,
       activeHint: this.phase === 'PLAYING' ? this.getActiveHint(stage) : null,

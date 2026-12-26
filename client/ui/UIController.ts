@@ -107,6 +107,9 @@ export class UIController {
   private hudBossTickLow!: HTMLElement;
   private hudBossFill!: HTMLElement;
   private hudBossHpText!: HTMLElement;
+  private hudBossShieldTrack!: HTMLElement;
+  private hudBossShieldFill!: HTMLElement;
+  private hudBossShieldText!: HTMLElement;
   private hudEliteWrap!: HTMLElement;
   private hudEliteTitle!: HTMLElement;
   private hudEliteFill!: HTMLElement;
@@ -420,6 +423,10 @@ export class UIController {
               <span class="boss-tick" style="left: 65%"></span>
               <span class="bar-label" id="hud-boss-hp-text">14500 / 14500</span>
             </div>
+            <div class="bar-track boss-shield-track hidden" id="hud-boss-shield-track">
+              <div class="bar-fill boss-shield-fill" id="hud-boss-shield-fill"></div>
+              <span class="bar-label" id="hud-boss-shield-text"></span>
+            </div>
           </div>
           <div class="hud-flood-badge pixel-box hidden" id="hud-flood-badge"></div>
           <div class="hud-elite-wrap pixel-box hidden" id="hud-elite-wrap">
@@ -483,6 +490,9 @@ export class UIController {
     this.hudBossTickLow = this.hudEl.querySelector('#hud-boss-tick-low')!;
     this.hudBossFill = this.hudEl.querySelector('#hud-boss-fill')!;
     this.hudBossHpText = this.hudEl.querySelector('#hud-boss-hp-text')!;
+    this.hudBossShieldTrack = this.hudEl.querySelector('#hud-boss-shield-track')!;
+    this.hudBossShieldFill = this.hudEl.querySelector('#hud-boss-shield-fill')!;
+    this.hudBossShieldText = this.hudEl.querySelector('#hud-boss-shield-text')!;
     this.hudEliteWrap = this.hudEl.querySelector('#hud-elite-wrap')!;
     this.hudEliteTitle = this.hudEl.querySelector('#hud-elite-title')!;
     this.hudEliteFill = this.hudEl.querySelector('#hud-elite-fill')!;
@@ -602,16 +612,21 @@ export class UIController {
 
     const kanneEmpowered =
       player.characterId === 'kanne' && (player.inWaterSource || player.waterChargeTimer > 0);
-    if (kanneEmpowered) {
+    if (snap.barrierBroken) {
+      this.hudWaterBadge.classList.remove('hidden', 'carrying');
+      this.hudWaterBadge.classList.add('overdrive');
+      this.hudWaterBadge.textContent =
+        player.characterId === 'kanne' ? ui.hudTorrentialKanne : ui.hudTorrentialLawine;
+    } else if (kanneEmpowered) {
       const bonus = getKanneWaterEmpowerBonus(player.level, true);
-      this.hudWaterBadge.classList.remove('hidden');
+      this.hudWaterBadge.classList.remove('hidden', 'overdrive');
       this.hudWaterBadge.classList.toggle('carrying', !player.inWaterSource);
       this.hudWaterBadge.textContent = player.inWaterSource
         ? ui.hudWaterActive(bonus.damagePctLabel)
         : ui.hudWaterCarry(Math.ceil(player.waterChargeTimer), bonus.damagePctLabel);
     } else {
       this.hudWaterBadge.classList.add('hidden');
-      this.hudWaterBadge.classList.remove('carrying');
+      this.hudWaterBadge.classList.remove('carrying', 'overdrive');
     }
     this.hudRushBadge.classList.toggle('hidden', player.rushTimer <= 0);
 
@@ -707,7 +722,7 @@ export class UIController {
       this.hudBossWrap.classList.remove('hidden');
       this.hudBossWrap.classList.toggle('phase-2', snap.bossPhase === 2);
       this.hudBossWrap.classList.toggle('phase-3', snap.bossPhase >= 3);
-      this.hudBossTickLow.style.left = isFrostWyrm || isEarthMage ? '35%' : '30%';
+      this.hudBossTickLow.style.left = isEarthMage ? '38%' : isFrostWyrm ? '35%' : '30%';
       this.hudBossName.textContent = getStageBossName(snap.stageId, snap.bossName, locale);
       const liveCores = isFrostWyrm
         ? snap.enemies.filter((e) => e.type === 'frost_core' && e.hp > 0).length
@@ -735,6 +750,19 @@ export class UIController {
       const bossPct = Math.max(0, Math.min(100, (snap.bossHp / snap.bossMaxHp) * 100));
       this.hudBossFill.style.width = `${bossPct.toFixed(1)}%`;
       this.hudBossHpText.textContent = `${Math.ceil(snap.bossHp)} / ${snap.bossMaxHp}`;
+
+      if (snap.bossShieldMax > 0) {
+        const sPct = Math.max(0, Math.min(100, (snap.bossShield / snap.bossShieldMax) * 100));
+        this.hudBossShieldTrack.classList.remove('hidden');
+        this.hudBossShieldTrack.classList.toggle('broken', snap.bossShield <= 0);
+        this.hudBossShieldFill.style.width = `${sPct.toFixed(1)}%`;
+        this.hudBossShieldText.textContent =
+          snap.bossShield > 0
+            ? ui.hudBossShieldLabel(Math.ceil(snap.bossShield), snap.bossShieldMax)
+            : ui.hudBossShieldBroken;
+      } else {
+        this.hudBossShieldTrack.classList.add('hidden');
+      }
 
       const exhaust = getBossManaExhaustion(snap.bossElapsedSec);
       const remToNext = Math.max(0, Math.ceil(exhaust.nextThresholdSec - snap.bossElapsedSec));

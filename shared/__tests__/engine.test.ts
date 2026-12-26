@@ -1231,7 +1231,7 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   }
   assert.equal(sawStage9Ambush, true, 'Stage 9 Exam Forest should trigger periodic rival earth-spike ambushes');
 
-  // 2. Stage 10: dry Phase 1 -> Barrier Shatter at <= 65% HP -> full-arena rainstorm empower + wet enemies + wire sync -> VICTORY
+  // 2. Stage 10: zero-mob duel -> renewable Earth Shield -> mandatory 60s survival -> rainstorm surge & overdrive -> VICTORY
   const eng10 = new GameEngine({
     mode: 'solo',
     seed: 1010,
@@ -1244,49 +1244,85 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   const i10 = eng10 as unknown as {
     stageElapsed: number;
     bossBattleElapsed: number;
+    earthShieldRegenTimer: number;
+    damageEnemy: (e: unknown, p: unknown, dmg: number, elem: 'water' | 'ice' | 'arcane', freeze: number) => void;
+    spawnEarthWalls: (stage: unknown, target: unknown, count: number) => void;
     players: Map<string, { x: number; y: number; hp: number; maxHp: number; level: number; stats: Record<string, number> }>;
-    enemies: Array<{ id: number; type: string; isBoss: boolean; hp: number; maxHp: number; bossPhase: number; x: number; y: number; wetTimer: number }>;
+    enemies: Array<{ id: number; type: string; isBoss: boolean; hp: number; maxHp: number; shield: number; shieldMax: number; stunTimer: number; phaseInvulnTimer: number; bossPhase: number; x: number; y: number; wetTimer: number }>;
   };
   const p10 = i10.players.get('p1')!;
-  p10.maxHp = 600;
-  p10.hp = 600;
+  p10.maxHp = 800;
+  p10.hp = 800;
   p10.level = 16;
   p10.stats.power = 12;
 
-  // Spawn Earth Mage Boss
-  i10.enemies = [];
-  i10.stageElapsed = 24.95;
-  for (let t = 0; t < 6; t++) eng10.step();
-
-  // Move Kanne far from the tiny corner seep puddle (164, 154) into dry center gorge
+  // Step through the 2s entrance -> zero vanguard mobs, Boss arrives cleanly with full ochre Earth Shield!
+  for (let t = 0; t < 2.2 * SIM_TICK_RATE; t++) eng10.step();
   p10.x = 700;
   p10.y = 420;
   const drySnap = eng10.step();
-  assert.equal(drySnap.bossActive, true, 'Earth Mage Boss must spawn after 25s vanguard');
-  assert.equal(drySnap.barrierBroken, false, 'Sky barrier must still be intact in early Phase 1');
-  assert.equal(drySnap.players[0].inWaterSource, false, 'Kanne must NOT have natural water in dry center gorge before shatter');
+  assert.equal(drySnap.bossActive, true, 'Earth Mage Boss must spawn after 2s entrance');
+  assert.equal(drySnap.enemies.filter((e) => !e.isBoss).length, 0, 'Stage 10 must have ZERO minions');
+  assert.equal(drySnap.barrierBroken, false, 'Sky barrier must stay intact during the first 60s');
+  assert.equal(drySnap.players[0].inWaterSource, false, 'Kanne must NOT have natural water in dry center gorge');
+  assert.equal(drySnap.bossShield, 2600, 'Earth Mage must spawn with full 2600 ochre Earth Shield');
 
-  // Drop Boss HP to <= 65% to trigger Barrier Shatter climax!
+  // Verify Earth Shield blocks ALL HP damage until broken, then stuns & regenerates!
   const earthBoss = i10.enemies.find((e) => e.isBoss)!;
-  assert.equal(earthBoss.type, 'boss_earth_mage');
-  earthBoss.hp = Math.floor(earthBoss.maxHp * 0.64);
+  const startHp = earthBoss.hp;
+  i10.damageEnemy(earthBoss, p10, 500, 'water', 0);
+  assert.equal(earthBoss.hp, startHp, 'Boss HP must take ZERO damage while Earth Shield holds');
+  assert.equal(earthBoss.shield, 2100, 'Earth Shield must absorb incoming damage');
+
+  // Break the shield -> Boss stuns and shield regenerates after timer expires
+  i10.damageEnemy(earthBoss, p10, 2500, 'water', 0);
+  assert.equal(earthBoss.shield, 0, 'Earth Shield must shatter to 0');
+  assert.ok(earthBoss.stunTimer >= 1.1, 'Breaking Earth Shield must stun Boss for punish window');
+  earthBoss.stunTimer = 0;
+  i10.earthShieldRegenTimer = 0.02;
+  eng10.step();
+  assert.ok(earthBoss.shield > 0, 'Earth Shield must regenerate cleanly after cooldown');
+
+  // Even dropping Boss HP to 50% before 60s must NOT trigger early barrier shatter!
+  earthBoss.hp = Math.floor(earthBoss.maxHp * 0.5);
+  i10.bossBattleElapsed = 42.0;
+  const pre60Snap = eng10.step();
+  assert.equal(pre60Snap.barrierBroken, false, 'Sky barrier must NOT break before 60s elapsed');
+
+  // Spawn temporary rising earth walls and verify they exist & sync over wire codec
+  i10.spawnEarthWalls(STAGES.stage_10_broken_barrier, p10, 2);
+  assert.ok(eng10.getSnapshot().dynamicWalls.length >= 1, 'Earth Mage must raise temporary earth walls');
+
+  // At 60.0s: unannounced Sky Barrier Shatter -> rainSurge climbs, Torrential Overdrive shreds shield 2.4x!
+  i10.bossBattleElapsed = 60.0;
   const shatterSnap = eng10.step();
-  assert.equal(shatterSnap.barrierBroken, true, 'Barrier must shatter when Earth Mage drops to <= 65% HP');
+  assert.equal(shatterSnap.barrierBroken, true, 'Sky barrier must shatter at 60s Boss elapsed');
   assert.equal(shatterSnap.bossPhase, 2, 'Barrier shatter must escalate Earth Mage to Phase 2');
+  assert.ok(shatterSnap.rainSurge > 0 && shatterSnap.rainSurge < 1, 'Rain floodwater must visibly surge up over time');
   assert.equal(shatterSnap.activeBanner?.title, '★ 蒼白結界破碎！傾盆大雨傾瀉而下！');
 
-  // Step once more so player water check + continuous rain wet status update
+  // Verify Torrential Overdrive 2.4x water shield shred + continuous Wet + wire codec round-trip!
   const rainSnap = eng10.step();
-  assert.equal(rainSnap.players[0].inWaterSource, true, 'Torrential rain must grant Kanne permanent natural water anywhere');
-  const rainBoss = rainSnap.enemies.find((e) => e.isBoss)!;
-  assert.ok(rainBoss.wetTimer > 0, 'Torrential rain must keep Earth Mage continuously Wet for Lawine Frost crits');
+  assert.equal(rainSnap.players[0].inWaterSource, true, 'Torrential rain must grant Kanne permanent natural water');
+  assert.ok(rainSnap.enemies.find((e) => e.isBoss)!.wetTimer > 0, 'Torrential rain must keep Earth Mage continuously Wet');
+  const shieldBeforeRainHit = earthBoss.shield;
+  earthBoss.phaseInvulnTimer = 0;
+  i10.damageEnemy(earthBoss, p10, 200, 'water', 0);
+  assert.equal(
+    shieldBeforeRainHit - earthBoss.shield,
+    480,
+    'Torrential Overdrive water spells must deal 2.4x shield-shred damage (200 -> 480)',
+  );
 
-  // Wire codec round-trip must preserve barrierBroken via bit 64!
   const decodedRain = decodeWireSnapshot(encodeWireSnapshot(rainSnap));
   assert.equal(decodedRain.barrierBroken, true, 'Wire codec must preserve barrierBroken=true');
-  assert.equal(decodeWireSnapshot(encodeWireSnapshot(drySnap)).barrierBroken, false, 'Wire codec must preserve barrierBroken=false');
+  assert.equal(decodedRain.bossShieldMax, rainSnap.bossShieldMax, 'Wire codec must preserve bossShieldMax');
+  assert.ok(decodedRain.rainSurge > 0, 'Wire codec must preserve rainSurge');
+  assert.equal(decodedRain.dynamicWalls.length, rainSnap.dynamicWalls.length, 'Wire codec must preserve dynamicWalls');
 
-  // Defeat Earth Mage -> 16 golden crystals -> True Finale VICTORY!
+  // Defeat Earth Mage with shield broken -> True Finale VICTORY & 0 minions spawned!
+  earthBoss.shield = 0;
+  i10.earthShieldRegenTimer = 99;
   earthBoss.hp = 1;
   earthBoss.x = p10.x + 28;
   earthBoss.y = p10.y;
@@ -1301,21 +1337,4 @@ test('Stage 9 Exam Forest (earth-spike ambushes) & Stage 10 Broken Barrier Final
   }
   assert.equal(reachedVictory, true, 'Defeating Stage 10 Earth Mage must reach True Finale VICTORY');
   assert.equal(eng10.getSnapshot().lastBossBountyXp, 6000);
-
-  // 3. Also verify fallback 38s time trigger for Barrier Shatter (so dry low-DPS builds never soft-lock!)
-  const eng10Time = new GameEngine({
-    mode: 'solo',
-    seed: 1011,
-    storyEnabled: false,
-    initialStageId: 'stage_10_broken_barrier',
-  });
-  eng10Time.addPlayer('p1', 'KanneSlow', 'kanne');
-  eng10Time.handleCommand('p1', { type: 'start_game' });
-  const i10t = eng10Time as unknown as { stageElapsed: number; bossBattleElapsed: number };
-  i10t.stageElapsed = 24.95;
-  for (let t = 0; t < 6; t++) eng10Time.step();
-  assert.equal(eng10Time.getSnapshot().barrierBroken, false);
-  i10t.bossBattleElapsed = 38.0;
-  const timeSnap = eng10Time.step();
-  assert.equal(timeSnap.barrierBroken, true, 'Barrier must also shatter automatically at 38s Boss battle elapsed');
 });

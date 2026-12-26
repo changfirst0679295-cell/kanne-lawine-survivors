@@ -293,6 +293,8 @@ export interface EnemyState {
   radius: number;
   hp: number;
   maxHp: number;
+  shield: number;
+  shieldMax: number;
   speed: number;
   contactDamage: number;
   xpValue: number;
@@ -313,7 +315,8 @@ export interface EnemyState {
     | 'stone_volley'
     | 'earth_spikes'
     | 'boulder_ring'
-    | 'earth_bastion';
+    | 'earth_bastion'
+    | 'raise_walls';
   bossPatternIdx: number;
   phaseInvulnTimer: number;
   channelTimer: number;
@@ -446,6 +449,18 @@ export interface AcidPoolState {
   variant?: 'acid' | 'frost';
 }
 
+export interface DynamicWallState {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  delay: number;
+  maxDelay: number;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface CutsceneRuntimeState {
   scriptId: string;
   nodeId: string;
@@ -464,6 +479,7 @@ export type SimEvent =
       isCrit: boolean;
       isShatter: boolean;
       isFreeze: boolean;
+      isShieldHit?: boolean;
     }
   | {
       type: 'skill_cast';
@@ -500,6 +516,8 @@ export interface RoomSnapshot {
   bossPhase: 1 | 2 | 3;
   bossHp: number;
   bossMaxHp: number;
+  bossShield: number;
+  bossShieldMax: number;
   bossElapsedSec: number;
   bossVictoryActive: boolean;
   stageSweepActive: boolean;
@@ -508,6 +526,7 @@ export interface RoomSnapshot {
   floodActive: boolean;
   floodRemaining: number;
   barrierBroken: boolean;
+  rainSurge: number;
   storyEnabled: boolean;
   cutscene: CutsceneRuntimeState | null;
   players: PlayerState[];
@@ -522,6 +541,7 @@ export interface RoomSnapshot {
   supplyCrates: SupplyCrateState[];
   hazardZones: HazardZoneState[];
   acidPools: AcidPoolState[];
+  dynamicWalls: DynamicWallState[];
   events: SimEvent[];
   activeBanner: { title: string; subtitle: string; ttl: number } | null;
   activeHint: string | null;

@@ -504,11 +504,11 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
     waves: [
       {
         bannerTitle: 'Parched Stone Gorge · Retreat Sealed by Rock Walls!',
-        bannerSubtitle: 'Clear the vanguard beasts and brace for the Earth Mage',
+        bannerSubtitle: 'No minions — face the Earth Mage directly and endure the dry onslaught!',
       },
     ],
     tutorialHints: [
-      'Water is scarce in this dry gorge — survive the early onslaught or wear him down until the sky barrier shatters!',
+      'He continuously raises an ochre Earth Shield that blocks all HP damage until shattered — use his rising stone walls as cover and hold your ground!',
     ],
   },
 };
@@ -929,11 +929,19 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
   },
   '★ 蒼白結界破碎！傾盆大雨傾瀉而下！': {
     title: '★ The Pale Barrier Shatters! Torrential Rain Pours Down!',
-    subtitle: 'The entire gorge becomes an endless water domain — Kanne empowered & all foes Wet!',
+    subtitle: 'Floodwater surges across the gorge! Torrential Overdrive unleashed — shred his Earth Shield!',
   },
   '🔥 石谷大地魔導士・背水一戰！': {
     title: '🔥 Stone Gorge Earth Mage · Desperate Last Stand!',
-    subtitle: 'Boulder storms & chain earth spikes accelerate — finish the duel in the rain!',
+    subtitle: 'Earth Shield reformed & rising rock walls accelerating — shatter his defense in the rain!',
+  },
+  '★ 大地防護罩粉碎・大招中斷！': {
+    title: '★ Earth Shield Shattered · Channel Canceled!',
+    subtitle: 'Barrier broken & Boss stunned for 1.8s — punish his exposed body!',
+  },
+  '✦ 土黃防護罩擊破！本體暴露破防！': {
+    title: '✦ Ochre Earth Shield Broken! Body Exposed!',
+    subtitle: 'His shield will reform in seconds — pour everything into his HP now!',
   },
 };
 
@@ -985,7 +993,7 @@ export function localizeBanner(
     const tip = isFrostWyrm
       ? 'Watch for wing dives & summoned waves — shatter both Frost Cores while it channels!'
       : isEarthMage
-        ? 'Evade flying boulders & earth spikes in the dry gorge until the sky barrier breaks!'
+        ? 'Pure duel! Shatter his ochre Earth Shield to hurt him, and use rising walls as cover!'
         : 'Lure its charge into stone walls to break its guard and stun it!';
     return {
       title: `⚠ BOSS ARRIVES — ${bossName}!`,
@@ -1288,12 +1296,16 @@ export interface UiStrings {
   hudKillsLabel: string;
   hudWaterActive: (pct: number) => string;
   hudWaterCarry: (secs: number, pct: number) => string;
+  hudTorrentialKanne: string;
+  hudTorrentialLawine: string;
   hudVanguardCaption: string;
   hudBossVictory: string;
   hudBossDuel: string;
   hudSweepTimer: string;
   hudFloodBadge: (secs: number) => string;
   hudRainstormBadge: string;
+  hudBossShieldLabel: (cur: number, max: number) => string;
+  hudBossShieldBroken: string;
   hudEliteTitle: (isSchoolStage: boolean) => string;
   hudBossChannelOne: (secs: string) => string;
   hudBossChannelMulti: (secs: string, cores: number) => string;
@@ -1450,12 +1462,16 @@ const UI_ZH: UiStrings = {
   hudKillsLabel: '擊倒',
   hudWaterActive: (pct) => `💧 水源注魔 +${pct}%`,
   hudWaterCarry: (secs, pct) => `💧 水勢 ${secs}s (+${pct}%)`,
+  hudTorrentialKanne: '🌧 暴雨解放・激流全開',
+  hudTorrentialLawine: '❄ 冰雨解放・凍裂破盾',
   hudVanguardCaption: '前哨',
   hudBossVictory: '★ 討伐成功！',
   hudBossDuel: '⚠ BOSS 決戰',
   hudSweepTimer: '★ 回收結晶…',
   hudFloodBadge: (secs) => `🌊 水閘漲潮・全圖滿水 ${secs}s`,
-  hudRainstormBadge: '🌧 結界破碎・傾盆暴雨（全場活水！）',
+  hudRainstormBadge: '🌧 蒼穹暴雨・魔力解放（全谷淹水・破盾特攻！）',
+  hudBossShieldLabel: (cur, max) => `🛡 大地防護罩 ${cur} / ${max}`,
+  hudBossShieldBroken: '✦ 護盾擊破！本體暴露（即將重聚）',
   hudEliteTitle: (isSchoolStage) => (isSchoolStage ? '⚠ 演習菁英魔偶' : '⚠ 菁英魔物'),
   hudBossChannelOne: (secs) => `✦ 詠唱 ${secs}s・剩 1 核（護盾龜裂！）`,
   hudBossChannelMulti: (secs, cores) => `❄ 詠唱 ${secs}s・剩 ${cores} 核！`,
@@ -1486,7 +1502,7 @@ const UI_ZH: UiStrings = {
   endVictorySub: (charName) =>
     `${charName}在蒼白結界破碎後的傾盆暴雨中擊敗了石谷大地魔導士，順利護住隕鐵鳥、通過一級魔法使第一次測驗！從魔法學校的午後庭院出發，這段並肩走來的旅途終於迎來雨過天晴的耀眼時刻。`,
   endDefeatEarthSub: (stageName, secs) =>
-    `在「${stageName}」堅持了 ${secs} 秒。前期善用岩柱遮蔽飛岩並避開地裂紅圈，撐到天際結界破碎迎來暴雨後，全場皆為活水且敵人持續潮濕，是全力反擊的絕佳契機！`,
+    `在「${stageName}」堅持了 ${secs} 秒。石谷大地魔導士的土黃色防護罩會擋下所有傷害，必須擊破才能傷及本體；善用他掀起的岩壁擋掉飛岩並堅持撐下去，必有轉機！`,
   endDefeatFrostSub: (stageName, secs) =>
     `在「${stageName}」堅持了 ${secs} 秒。對戰霜鎧古龍時善用冰柱遮蔽吐息，古龍蓄力時優先擊碎場上的「魔力冰核」即可削弱或中斷極寒大招。`,
   endDefeatBossSub: (stageName, secs) =>
@@ -1616,12 +1632,16 @@ const UI_EN: UiStrings = {
   hudKillsLabel: 'Kills',
   hudWaterActive: (pct) => `💧 Water Surge +${pct}%`,
   hudWaterCarry: (secs, pct) => `💧 Flow ${secs}s (+${pct}%)`,
+  hudTorrentialKanne: '🌧 Torrential Deluge',
+  hudTorrentialLawine: '❄ Glacial Downpour',
   hudVanguardCaption: 'Vanguard',
   hudBossVictory: '★ VICTORY!',
   hudBossDuel: '⚠ BOSS DUEL',
   hudSweepTimer: '★ Collecting…',
   hudFloodBadge: (secs) => `🌊 Sluice Surge · Flooded ${secs}s`,
-  hudRainstormBadge: '🌧 Barrier Shattered · Torrential Rain (Arena Flooded!)',
+  hudRainstormBadge: '🌧 Torrential Overdrive · Flooded Arena & Shield-Break Surge!',
+  hudBossShieldLabel: (cur, max) => `🛡 Earth Shield ${cur} / ${max}`,
+  hudBossShieldBroken: '✦ Shield Shattered! Exposed (Reforming soon)',
   hudEliteTitle: (isSchoolStage) => (isSchoolStage ? '⚠ Practice Elite Golem' : '⚠ Elite Monster'),
   hudBossChannelOne: (secs) => `✦ Channel ${secs}s · 1 Core Left (Cracked!)`,
   hudBossChannelMulti: (secs, cores) => `❄ Channel ${secs}s · ${cores} Cores Left!`,
@@ -1652,7 +1672,7 @@ const UI_EN: UiStrings = {
   endVictorySub: (charName) =>
     `${charName} defeated the Stone Gorge Earth Mage amid the pouring downpour after the sky barrier shattered, protecting the Stille and passing the First-Class Mage First Exam! From the afternoon courtyard of magic school to clear skies over Äußerst, their shared journey shines bright.`,
   endDefeatEarthSub: (stageName, secs) =>
-    `Held out for ${secs}s in "${stageName}". Use gorge rocks to block stone volleys and sidestep earth spikes — once the sky barrier shatters into torrential rain, the whole arena becomes natural water and every foe stays Wet!`,
+    `Held out for ${secs}s in "${stageName}". The Earth Mage's ochre shield blocks all HP damage until shattered — use his rising rock walls to block stone volleys and endure until the tide turns!`,
   endDefeatFrostSub: (stageName, secs) =>
     `Held out for ${secs}s in "${stageName}". Shield behind ice pillars against frost breath, and shatter the Frost Cores while the Wyrm channels to weaken or cancel its cataclysm.`,
   endDefeatBossSub: (stageName, secs) =>

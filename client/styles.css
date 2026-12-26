@@ -316,6 +316,13 @@ body {
   color: #b4ecff;
 }
 
+.hud-water-pill.overdrive {
+  background: linear-gradient(90deg, rgba(24, 118, 210, 0.72), rgba(52, 186, 245, 0.72));
+  border-color: #aef4ff;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(102, 224, 255, 0.55);
+}
+
 .hud-rush-pill {
   font-size: 10px;
   font-weight: 700;
@@ -561,6 +568,28 @@ body {
   margin-bottom: 0;
   border-color: #8f3b52;
   background: rgba(16, 10, 22, 0.88);
+}
+
+.bar-track.boss-shield-track {
+  height: 10px;
+  margin-top: 3px;
+  margin-bottom: 0;
+  border-color: #c98f32;
+  background: rgba(28, 18, 8, 0.9);
+}
+
+.bar-track.boss-shield-track.broken {
+  border-color: #6b5332;
+  opacity: 0.75;
+}
+
+.boss-shield-fill {
+  background: linear-gradient(90deg, #9c621c 0%, #e09e34 55%, #ffe388 100%);
+}
+
+.bar-track.boss-shield-track .bar-label {
+  font-size: 9px;
+  color: #fff5cc;
 }
 
 .boss-tick {

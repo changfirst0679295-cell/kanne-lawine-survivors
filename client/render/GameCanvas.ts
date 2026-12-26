@@ -1,6 +1,7 @@
 import { CHARACTERS, getBossManaExhaustion } from '@shared/config/characters.js';
 import { STAGES, INITIAL_STAGE_ID } from '@shared/config/stages.js';
 import type {
+  DynamicWallState,
   EnemyState,
   ObstacleDef,
   PlayerState,
@@ -149,21 +150,29 @@ export class GameCanvas {
   private handleSimEvent(ev: SimEvent, localPlayerId?: string): void {
     switch (ev.type) {
       case 'damage': {
-        const color = ev.isShatter
-          ? '#ffe873'
-          : ev.element === 'ice'
-            ? '#a6ecff'
-            : ev.element === 'water'
-              ? '#59d6ff'
-              : '#fff3c4';
-        const label = ev.isFreeze
-          ? getCanvasText('freeze', ev.amount)
+        const color = ev.isShieldHit
+          ? ev.isShatter
+            ? '#fff29c'
+            : '#f5be52'
           : ev.isShatter
-            ? getCanvasText('shatter', ev.amount)
-            : `${ev.amount}`;
-        this.spawnText(ev.x, ev.y, label, color, ev.isCrit || ev.isShatter);
+            ? '#ffe873'
+            : ev.element === 'ice'
+              ? '#a6ecff'
+              : ev.element === 'water'
+                ? '#59d6ff'
+                : '#fff3c4';
+        const label = ev.isShieldHit
+          ? `🛡 ${ev.amount}`
+          : ev.isFreeze
+            ? getCanvasText('freeze', ev.amount)
+            : ev.isShatter
+              ? getCanvasText('shatter', ev.amount)
+              : `${ev.amount}`;
+        this.spawnText(ev.x, ev.y, label, color, ev.isCrit || ev.isShatter || Boolean(ev.isShieldHit));
 
-        if (ev.element === 'water') {
+        if (ev.isShieldHit) {
+          this.burstParticles(ev.x, ev.y, 5, '#e6a840', 54, 0.28);
+        } else if (ev.element === 'water') {
           this.burstParticles(ev.x, ev.y, 4, '#59d6ff', 42, 0.28);
         } else if (ev.element === 'ice') {
           this.burstParticles(ev.x, ev.y, 4, '#c4f4ff', 48, 0.28);
@@ -548,7 +557,7 @@ export class GameCanvas {
       this.drawFloodSurgeFloor(ctx, stage);
     }
     if (snapshot?.barrierBroken) {
-      this.drawRainstormFloor(ctx, stage);
+      this.drawRainstormFloor(ctx, stage, snapshot.rainSurge);
     }
 
     // 4. Giant water orb targets, icicle warnings, enemy telegraphs, pickups & supply crates
@@ -564,6 +573,13 @@ export class GameCanvas {
       // Boss ground shockwave danger zones (clear pulsing red rings before detonation!)
       for (const hz of snapshot.hazardZones) {
         this.drawHazardWarning(ctx, hz.x, hz.y, hz.radius, 1 - hz.delay / hz.maxDelay);
+      }
+
+      // Stage 10 Earth Mage rising earth wall rumble telegraphs!
+      for (const dw of snapshot.dynamicWalls) {
+        if (dw.delay > 0) {
+          this.drawDynamicWallWarning(ctx, dw);
+        }
       }
 
       // Bubbling toxic Swamp Toad acid pools & Frost Wyrm chilling frost trails!
@@ -623,6 +639,16 @@ export class GameCanvas {
         sortY: getObstacleSortY(obs),
         draw: () => this.drawObstacle(ctx, obs, baked, stage.theme),
       });
+    }
+    if (snapshot) {
+      for (const dw of snapshot.dynamicWalls) {
+        if (dw.delay <= 0) {
+          drawList.push({
+            sortY: dw.y + dw.h / 2,
+            draw: () => this.drawDynamicEarthWall(ctx, dw),
+          });
+        }
+      }
     }
 
     if (snapshot && (snapshot.phase === 'PLAYING' || snapshot.phase === 'CUTSCENE')) {
@@ -711,7 +737,7 @@ export class GameCanvas {
       ctx.fillRect(0, 0, VIEW_W, 2);
     }
     if (snapshot?.barrierBroken) {
-      this.drawRainstormOverlay(ctx);
+      this.drawRainstormOverlay(ctx, snapshot.rainSurge);
     }
     if (this.barrierFlashTimer > 0) {
       this.drawBarrierShatterFlash(ctx);
@@ -862,6 +888,19 @@ export class GameCanvas {
               if (penX < penY) nx += dx >= 0 ? penX : -penX;
               else ny += dy >= 0 ? penY : -penY;
             }
+          }
+        }
+        for (const dw of snapshot.dynamicWalls) {
+          if (dw.delay > 0) continue;
+          const halfW = dw.w / 2 + 8;
+          const halfH = dw.h / 2 + 8;
+          const dx = nx - dw.x;
+          const dy = ny - dw.y;
+          if (Math.abs(dx) < halfW && Math.abs(dy) < halfH) {
+            const penX = halfW - Math.abs(dx);
+            const penY = halfH - Math.abs(dy);
+            if (penX < penY) nx += dx >= 0 ? penX : -penX;
+            else ny += dy >= 0 ? penY : -penY;
           }
         }
 
@@ -1397,26 +1436,67 @@ export class GameCanvas {
     ctx.restore();
   }
 
-  private drawRainstormFloor(ctx: CanvasRenderingContext2D, stage: StageConfig): void {
+  private drawRainstormFloor(
+    ctx: CanvasRenderingContext2D,
+    stage: StageConfig,
+    rainSurge = 1,
+  ): void {
     const w = stage.wallThickness;
-    const pulse = 0.14 + Math.sin(this.visualTime * 3.6) * 0.03;
+    const surge = Math.max(0.05, Math.min(1, rainSurge));
+    const pulse = (0.20 + Math.sin(this.visualTime * 3.8) * 0.04) * surge;
     ctx.save();
-    // Rain-slicked wet stone gorge floor (signals full-arena natural water!)
-    ctx.fillStyle = `rgba(42, 166, 232, ${pulse.toFixed(3)})`;
+    // Rising storm-flooded stone gorge water sheet (surges visibly across the arena over 3.5s!)
+    ctx.fillStyle = `rgba(38, 168, 238, ${pulse.toFixed(3)})`;
     ctx.fillRect(w, w, stage.width - w * 2, stage.height - w * 2);
 
+    // Expanding rainwater pools swelling across the stone gorge floor as rainSurge ramps 0 -> 1!
+    const poolCenters = [
+      { x: stage.width * 0.5, y: stage.height * 0.5 },
+      { x: stage.width * 0.24, y: stage.height * 0.30 },
+      { x: stage.width * 0.76, y: stage.height * 0.30 },
+      { x: stage.width * 0.24, y: stage.height * 0.72 },
+      { x: stage.width * 0.76, y: stage.height * 0.72 },
+      { x: stage.width * 0.5, y: stage.height * 0.82 },
+    ];
+    for (let i = 0; i < poolCenters.length; i++) {
+      const pc = poolCenters[i];
+      const rx = (52 + surge * 215) * (0.92 + Math.sin(this.visualTime * 2.4 + i) * 0.04);
+      const ry = rx * 0.66;
+      ctx.fillStyle = `rgba(32, 148, 224, ${(0.18 * surge).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(pc.x), Math.round(pc.y), rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (surge < 0.98) {
+        ctx.strokeStyle = `rgba(176, 242, 255, ${(0.55 * (1 - surge * 0.5)).toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    // Animated rushing rainwater glint bars when arena is flooded
+    if (surge > 0.3) {
+      ctx.fillStyle = `rgba(186, 246, 255, ${(0.34 * surge).toFixed(3)})`;
+      const offset = Math.floor(this.visualTime * 34) % 64;
+      for (let y = w + 18; y < stage.height - w - 12; y += 42) {
+        for (let x = w + ((offset + y) % 64); x < stage.width - w - 16; x += 64) {
+          ctx.fillRect(x, y, 11, 1);
+          ctx.fillRect(x + 3, y + 2, 5, 1);
+        }
+      }
+    }
+
     // Zero-allocation deterministic rain puddle ripples across the stone floor
-    ctx.strokeStyle = 'rgba(186, 244, 255, 0.42)';
+    ctx.strokeStyle = 'rgba(186, 244, 255, 0.48)';
     ctx.lineWidth = 1;
-    const step = 92;
-    for (let y = w + 34; y < stage.height - w - 24; y += step) {
-      for (let x = w + 38; x < stage.width - w - 24; x += step) {
+    const step = 84;
+    for (let y = w + 30; y < stage.height - w - 22; y += step) {
+      for (let x = w + 34; x < stage.width - w - 22; x += step) {
         const seed = (x * 7 + y * 13) % 100;
-        const phase = (this.visualTime * 1.45 + seed * 0.01) % 1;
+        const phase = (this.visualTime * 1.65 + seed * 0.01) % 1;
         const rx = Math.round(x + ((seed * 3) % 28) - 14);
         const ry = Math.round(y + ((seed * 5) % 22) - 11);
-        const r = 2 + phase * 8;
-        ctx.globalAlpha = (1 - phase) * 0.52;
+        const r = 2 + phase * (7 + surge * 4);
+        ctx.globalAlpha = (1 - phase) * (0.35 + surge * 0.3);
         ctx.beginPath();
         ctx.ellipse(rx, ry, r, r * 0.56, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -1425,19 +1505,81 @@ export class GameCanvas {
     ctx.restore();
   }
 
-  private drawRainstormOverlay(ctx: CanvasRenderingContext2D): void {
+  private drawDynamicWallWarning(ctx: CanvasRenderingContext2D, dw: DynamicWallState): void {
+    const progress = dw.maxDelay > 0 ? 1 - dw.delay / dw.maxDelay : 0.5;
+    const flash = progress > 0.68 && Math.floor(this.visualTime * 20) % 2 === 0;
+    const left = Math.round(dw.x - dw.w / 2);
+    const top = Math.round(dw.y - dw.h / 2);
+    ctx.save();
+    ctx.fillStyle = flash ? 'rgba(255, 198, 86, 0.42)' : 'rgba(222, 138, 42, 0.24)';
+    ctx.fillRect(left, top, dw.w, dw.h);
+    ctx.strokeStyle = flash ? '#fff0a6' : '#f2a846';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(left + 0.5, top + 0.5, dw.w - 1, dw.h - 1);
+    ctx.setLineDash([]);
+    // Expanding inner rumble bar showing exact wall eruption timing
+    const iw = Math.max(4, Math.round(dw.w * progress));
+    const ih = Math.max(4, Math.round(dw.h * progress));
+    ctx.fillStyle = 'rgba(255, 224, 128, 0.32)';
+    ctx.fillRect(Math.round(dw.x - iw / 2), Math.round(dw.y - ih / 2), iw, ih);
+    ctx.restore();
+  }
+
+  private drawDynamicEarthWall(ctx: CanvasRenderingContext2D, dw: DynamicWallState): void {
+    const left = Math.round(dw.x - dw.w / 2);
+    const top = Math.round(dw.y - dw.h / 2 - 10);
+    const totalH = dw.h + 10;
+    ctx.save();
+    // Soft blink in final 1.2s before wall crumbles
+    if (dw.ttl < 1.2 && Math.floor(this.visualTime * 10) % 2 === 0) {
+      ctx.globalAlpha = 0.62;
+    }
+    // Shadow
+    ctx.fillStyle = 'rgba(24, 14, 6, 0.48)';
+    ctx.fillRect(left + 2, top + totalH - 3, dw.w, 6);
+    // Dark outline
+    ctx.fillStyle = '#24160a';
+    ctx.fillRect(left, top, dw.w, totalH);
+    // Stratified ochre-gold conjured earth front face
+    ctx.fillStyle = '#875422';
+    ctx.fillRect(left + 2, top + totalH - 13, dw.w - 4, 11);
+    ctx.fillStyle = '#c48332';
+    ctx.fillRect(left + 2, top + totalH - 9, dw.w - 4, 2);
+    // Conjured ochre-amber top mesa surface
+    ctx.fillStyle = '#bd7f30';
+    ctx.fillRect(left + 2, top + 2, dw.w - 4, totalH - 15);
+    ctx.fillStyle = '#f2c15e';
+    ctx.fillRect(left + 3, top + 2, dw.w - 6, 3);
+    // Glowing golden earth-mana veins pulsing along the conjured wall
+    ctx.fillStyle = 'rgba(255, 232, 138, 0.72)';
+    if (dw.w >= dw.h) {
+      for (let bx = left + 14; bx < left + dw.w - 10; bx += 22) {
+        ctx.fillRect(bx, top + 5, 2, totalH - 9);
+      }
+    } else {
+      for (let by = top + 14; by < top + totalH - 10; by += 20) {
+        ctx.fillRect(left + 4, by, dw.w - 8, 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawRainstormOverlay(ctx: CanvasRenderingContext2D, rainSurge = 1): void {
+    const surge = Math.max(0.25, Math.min(1, rainSurge));
     ctx.save();
     // Cool dramatic storm cast across the stone gorge
-    ctx.fillStyle = 'rgba(18, 48, 86, 0.14)';
+    ctx.fillStyle = `rgba(18, 48, 86, ${(0.08 + surge * 0.08).toFixed(3)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // Zero-allocation crisp diagonal pixel rain streaks sweeping across viewport
-    ctx.strokeStyle = 'rgba(182, 238, 255, 0.52)';
+    // Zero-allocation crisp diagonal pixel rain streaks intensifying as the storm builds!
+    ctx.strokeStyle = 'rgba(186, 240, 255, 0.56)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     const t = this.visualTime;
-    for (let i = 0; i < 44; i++) {
-      const speed = 260 + (i % 4) * 42;
+    const count = Math.round(22 + surge * 34);
+    for (let i = 0; i < count; i++) {
+      const speed = 270 + (i % 4) * 44;
       const rx = ((i * 53 + Math.floor(t * (speed * 0.28) * -1)) % (VIEW_W + 40) + (VIEW_W + 40)) % (VIEW_W + 40) - 20;
       const ry = ((i * 37 + Math.floor(t * speed)) % (VIEW_H + 32)) - 16;
       const len = 8 + (i % 3) * 3;
@@ -1446,10 +1588,11 @@ export class GameCanvas {
     }
     ctx.stroke();
 
-    // Subtle specular bright drops
-    ctx.fillStyle = 'rgba(225, 252, 255, 0.58)';
-    for (let i = 0; i < 14; i++) {
-      const phase = (t * 2.6 + i * 0.19) % 1;
+    // Specular rain splash flecks
+    ctx.fillStyle = 'rgba(225, 252, 255, 0.62)';
+    const splashCount = Math.round(8 + surge * 10);
+    for (let i = 0; i < splashCount; i++) {
+      const phase = (t * 2.8 + i * 0.19) % 1;
       if (phase > 0.24) continue;
       const sx = (i * 97 + Math.floor(t * 17) * 29) % (VIEW_W - 24) + 12;
       const sy = (i * 61 + Math.floor(t * 13) * 31) % (VIEW_H - 24) + 12;
@@ -1895,10 +2038,19 @@ export class GameCanvas {
       }
     }
 
-    // Flood or rainstorm active tint on minimap!
+    // Flood or surging rainstorm tint on minimap!
     if (snapshot.floodActive || snapshot.barrierBroken) {
-      ctx.fillStyle = 'rgba(56, 186, 245, 0.28)';
+      const alpha = snapshot.barrierBroken ? 0.1 + snapshot.rainSurge * 0.26 : 0.28;
+      ctx.fillStyle = `rgba(56, 186, 245, ${alpha.toFixed(2)})`;
       ctx.fillRect(mx + wx, my + wy, mw - wx * 2, mh - wy * 2);
+    }
+
+    // Dynamic rising earth walls on minimap (bright ochre-gold!)
+    for (const dw of snapshot.dynamicWalls) {
+      ctx.fillStyle = dw.delay > 0 ? 'rgba(255, 212, 110, 0.5)' : 'rgba(235, 174, 68, 0.92)';
+      const rw = Math.max(2, Math.round(dw.w * sx));
+      const rh = Math.max(2, Math.round(dw.h * sy));
+      ctx.fillRect(Math.round(mx + (dw.x - dw.w / 2) * sx), Math.round(my + (dw.y - dw.h / 2) * sy), rw, rh);
     }
 
     // Obstacles (draw ruin_wall, canyon_rock, river_ledge & ice_pillar accurately!)
@@ -2368,8 +2520,73 @@ export class GameCanvas {
       ctx.fillRect(ex + enemy.radius, ey - 2 - dropY, 2, 3);
     }
 
-    // Boss Phase 2/3 Armor shimmer (visibly shatters while stunned!)
-    if (enemy.isBoss && enemy.bossPhase >= 2 && enemy.stunTimer <= 0) {
+    // Stage 10 Earth Mage Renewable Earth-Yellow Protective Barrier (thick ochre-gold hex dome with cracks!)
+    if (enemy.shield > 0 && enemy.shieldMax > 0) {
+      const shieldRatio = Math.max(0, Math.min(1, enemy.shield / enemy.shieldMax));
+      const domeR = enemy.radius + 7;
+      const rot = this.visualTime * 0.55;
+      ctx.save();
+      ctx.fillStyle =
+        enemy.hitFlashTicks > 0 ? 'rgba(255, 232, 145, 0.38)' : 'rgba(214, 152, 42, 0.24)';
+      ctx.strokeStyle = enemy.hitFlashTicks > 0 ? '#fff6bd' : '#f2be52';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = rot + (i * Math.PI) / 3;
+        const hx = ex + Math.cos(ang) * domeR;
+        const hy = ey + 1 + Math.sin(ang) * domeR;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner warm ochre trim
+      ctx.strokeStyle = 'rgba(148, 92, 22, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = rot + (i * Math.PI) / 3;
+        const hx = ex + Math.cos(ang) * (domeR - 2.5);
+        const hy = ey + 1 + Math.sin(ang) * (domeR - 2.5);
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      // Visible shield fracture cracks as the Earth Shield wears down (< 65% and < 35%)!
+      if (shieldRatio < 0.65) {
+        ctx.strokeStyle = '#3b2009';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(ex - domeR * 0.65, ey - 5);
+        ctx.lineTo(ex - 3, ey + 1);
+        ctx.lineTo(ex - domeR * 0.3, ey + 11);
+        if (shieldRatio < 0.35) {
+          ctx.moveTo(ex + domeR * 0.6, ey - 7);
+          ctx.lineTo(ex + 4, ey + 2);
+          ctx.lineTo(ex + domeR * 0.45, ey + 10);
+          ctx.moveTo(ex - 3, ey + 1);
+          ctx.lineTo(ex + 4, ey + 2);
+        }
+        ctx.stroke();
+      }
+
+      // Orbiting ochre earthen plates reinforcing the protective barrier
+      for (let k = 0; k < 3; k++) {
+        const a = -this.visualTime * 1.9 + (k * Math.PI * 2) / 3;
+        const px = Math.round(ex + Math.cos(a) * (domeR + 2));
+        const py = Math.round(ey + 1 + Math.sin(a) * (domeR + 2));
+        ctx.fillStyle = '#2b1908';
+        ctx.fillRect(px - 2, py - 2, 5, 5);
+        ctx.fillStyle = '#f5c75c';
+        ctx.fillRect(px - 1, py - 1, 3, 3);
+      }
+      ctx.restore();
+    } else if (enemy.isBoss && enemy.bossPhase >= 2 && enemy.stunTimer <= 0) {
+      // Boss Phase 2/3 Armor shimmer (visibly shatters while stunned!)
       ctx.save();
       const shieldR = enemy.radius + 5;
       const isEarthMage = enemy.type === 'boss_earth_mage';
@@ -2485,6 +2702,14 @@ export class GameCanvas {
         Math.max(1, Math.round(bw * ratio)),
         enemy.isBoss ? 2 : 1,
       );
+      // Thin golden-ochre overhead Earth Shield gauge right above Boss HP bar!
+      if (enemy.shield > 0 && enemy.shieldMax > 0) {
+        const sRatio = Math.max(0, Math.min(1, enemy.shield / enemy.shieldMax));
+        ctx.fillStyle = '#241608';
+        ctx.fillRect(ex - bw / 2 - 1, barY - 4, bw + 2, 3);
+        ctx.fillStyle = '#f2be52';
+        ctx.fillRect(ex - bw / 2, barY - 3, Math.max(1, Math.round(bw * sRatio)), 2);
+      }
     }
   }
 
