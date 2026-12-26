@@ -716,6 +716,61 @@ function bakeForestFloor(stage: StageConfig, theme: ForestThemeColors): HTMLCanv
     }
   }
 
+  // 2b. Woodland ponds / shallow forest pools (used by Stage 9 Barrier Deepwoods)
+  for (const wz of stage.waterZones) {
+    const cx = Math.round(wz.x);
+    const cy = Math.round(wz.y);
+    const rx = Math.round(wz.wetRadius * 0.94);
+    const ry = Math.round(wz.wetRadius * 0.78);
+
+    // Soft damp-earth halo marking Kanne's water-source radius
+    ctx.fillStyle = 'rgba(42, 118, 152, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, wz.buffRadius, Math.round(wz.buffRadius * 0.84), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sandy mossy pond bank
+    ctx.fillStyle = theme.bankSand;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + 5, ry + 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark crisp shoreline edge
+    ctx.fillStyle = '#173859';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Layered clear woodland pool water
+    ctx.fillStyle = theme.waterShallow;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx - 1, ry - 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.waterMid;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(8, rx - 6), Math.max(6, ry - 5), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.waterDeep;
+    ctx.beginPath();
+    ctx.ellipse(cx + 1, cy + 1, Math.max(5, rx - 12), Math.max(4, ry - 10), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Water-surface pixel highlights & shoreline stones
+    ctx.fillStyle = '#c4f6ff';
+    ctx.fillRect(cx - 10, cy - 6, 9, 2);
+    ctx.fillRect(cx + 4, cy + 4, 6, 1);
+    ctx.fillRect(cx - 4, cy + 6, 4, 1);
+
+    ctx.fillStyle = '#4e6372';
+    ctx.fillRect(cx - rx - 2, cy - 3, 5, 3);
+    ctx.fillRect(cx + rx - 2, cy + 4, 5, 3);
+    ctx.fillStyle = theme.canopyLight;
+    ctx.fillRect(cx - rx + 4, cy + ry - 2, 4, 3);
+    ctx.fillRect(cx + rx - 8, cy - ry, 4, 3);
+  }
+
   // 3. Dense organic forest treeline border framing the bounded practice clearing!
   const w = stage.wallThickness;
   ctx.fillStyle = theme.canopyDark;
