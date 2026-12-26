@@ -2720,7 +2720,7 @@ export class GameEngine {
           enemy.channelTimer = 0;
           enemy.channelMax = 0;
           enemy.bossAttackKind = 'none';
-          enemy.stunTimer = 1.8;
+          enemy.stunTimer = 2.05;
           enemy.attackCooldown = this.barrierBroken ? 0.85 : 1.0;
           if (this.bossStunRewardCooldown <= 0) {
             this.bossStunRewardCooldown = 20;
@@ -2735,11 +2735,11 @@ export class GameEngine {
           }
           this.activeBanner = {
             title: '★ 大地防護罩粉碎・大招中斷！',
-            subtitle: '岩盾碎裂且暈眩 1.8 秒 — 把握本體破防窗口全力輸出！',
+            subtitle: '岩盾碎裂且暈眩 2.0 秒 — 把握本體破防窗口全力輸出！',
             ttl: 2.3,
           };
         } else {
-          enemy.stunTimer = 1.25;
+          enemy.stunTimer = 1.55;
           if (this.bossStunRewardCooldown <= 0) {
             this.bossStunRewardCooldown = 22;
             this.pickups.push({
@@ -2751,11 +2751,17 @@ export class GameEngine {
               magnetTargetId: null,
             });
           }
-          this.activeBanner = {
-            title: '✦ 土黃防護罩擊破！本體暴露破防！',
-            subtitle: '護盾將於數秒後重聚 — 趁現在對本體傾瀉火力！',
-            ttl: 2.0,
-          };
+          this.activeBanner = this.barrierBroken
+            ? {
+                title: '✦ 土黃防護罩擊破！暴雨破防！',
+                subtitle: '大雨中護盾不再循環重築 — 趁現在對本體傾瀉火力！',
+                ttl: 2.0,
+              }
+            : {
+                title: '✦ 土黃防護罩擊破！本體暴露破防！',
+                subtitle: '護盾將於數秒後重聚 — 趁現在對本體傾瀉火力！',
+                ttl: 2.0,
+              };
         }
         this.tickEvents.push({
           type: 'wave_banner',
@@ -3791,9 +3797,12 @@ export class GameEngine {
               this.bossSecondVolleyTimer = 0.32;
               this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang, kind: 'earth_nova' };
             } else if (e.bossAttackKind === 'earth_bastion') {
-              const coopMult = this.players.size > 1 ? 1.7 : 1.0;
-              e.shieldMax = Math.round((this.barrierBroken ? 3400 : 2800) * coopMult);
-              e.shield = e.shieldMax;
+              // Post-rainstorm: no repeating shield refills — shields only reform at scripted HP milestones (62%, 32%)
+              if (!this.barrierBroken) {
+                const coopMult = this.players.size > 1 ? 1.7 : 1.0;
+                e.shieldMax = Math.round(2800 * coopMult);
+                e.shield = e.shieldMax;
+              }
               if (target) {
                 this.spawnEarthWalls(stage, target, e.bossPhase >= 2 ? 2 : 1);
               }
@@ -4042,12 +4051,14 @@ export class GameEngine {
                   e.telegraphTargetY = target.y;
                 }
               } else if (e.type === 'boss_earth_mage') {
+                // Pre-60s dry standoff includes repeating earth_bastion shield refills;
+                // Post-60s rainstorm removes repeating shield refills — only scripted milestone shields (60s, 62% HP, 32% HP)!
                 const patterns: Array<'stone_volley' | 'earth_spikes' | 'raise_walls' | 'boulder_ring' | 'earth_bastion'> =
-                  e.bossPhase >= 3
-                    ? ['earth_spikes', 'stone_volley', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion']
-                    : e.bossPhase === 2
-                      ? ['stone_volley', 'earth_spikes', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion']
-                      : ['stone_volley', 'earth_spikes', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion'];
+                  this.barrierBroken
+                    ? e.bossPhase >= 3
+                      ? ['earth_spikes', 'stone_volley', 'raise_walls', 'boulder_ring', 'earth_spikes']
+                      : ['stone_volley', 'earth_spikes', 'raise_walls', 'boulder_ring', 'earth_spikes']
+                    : ['stone_volley', 'earth_spikes', 'raise_walls', 'boulder_ring', 'earth_spikes', 'earth_bastion'];
                 let pick = patterns[e.bossPatternIdx % patterns.length];
                 e.bossPatternIdx += 1;
                 // Anti-wall-cheese: if player hides behind a gorge pillar or rising wall, swap stone_volley -> over-wall earth_spikes!

@@ -973,7 +973,11 @@ const EN_STATIC_BANNERS: Record<string, { title: string; subtitle: string }> = {
   },
   '★ 大地防護罩粉碎・大招中斷！': {
     title: '★ Earth Shield Shattered · Channel Canceled!',
-    subtitle: 'Barrier broken & Boss stunned for 1.8s — punish his exposed body!',
+    subtitle: 'Barrier broken & Boss stunned for 2.0s — punish his exposed body!',
+  },
+  '✦ 土黃防護罩擊破！暴雨破防！': {
+    title: '✦ Ochre Earth Shield Shattered in the Rain!',
+    subtitle: 'No repeating shield refills in the downpour — pour everything into his HP now!',
   },
   '✦ 土黃防護罩擊破！本體暴露破防！': {
     title: '✦ Ochre Earth Shield Broken! Body Exposed!',
