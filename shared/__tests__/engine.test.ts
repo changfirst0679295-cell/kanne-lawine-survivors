@@ -118,10 +118,10 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
     `After Stage 1 (LV ${engine.getSnapshot().players[0].level}), skill must not rush past Lv.2, got Lv.${wbSlot.level}`,
   );
 
-  // Valid AP allocation: vitality increases maxHp by 12
+  // Valid AP allocation: vitality increases maxHp by 22
   const maxHpBefore = engine.getSnapshot().players[0].maxHp;
   engine.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
-  assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 12);
+  assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 22);
 
   // Ready -> enters Stage 2 linear intro cutscene -> Stage 2 Creek Woods gameplay!
   engine.handleCommand('p1', { type: 'prep_ready', ready: true });

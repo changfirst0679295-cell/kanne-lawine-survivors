@@ -661,8 +661,8 @@ export class GameEngine {
         player.ap -= cost;
         player.stats[cmd.statId] += 1;
         if (cmd.statId === 'vitality') {
-          player.maxHp += 12;
-          player.hp = Math.min(player.maxHp, player.hp + 12);
+          player.maxHp += 22;
+          player.hp = Math.min(player.maxHp, player.hp + 22);
         }
         player.ready = false;
         break;

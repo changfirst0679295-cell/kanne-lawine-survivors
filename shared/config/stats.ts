@@ -43,7 +43,7 @@ export const STATS: Record<StatId, StatConfig> = {
     id: 'vitality',
     name: '強韌體力',
     shortDesc: '增加生命上限並立刻回血',
-    perRankLabel: 'HP +12',
+    perRankLabel: 'HP +22',
     maxRank: 15,
   },
   magnet: {

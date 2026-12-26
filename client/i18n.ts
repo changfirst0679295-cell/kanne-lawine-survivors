@@ -290,7 +290,7 @@ export const EN_STATS: Record<StatId, LocalizedStat> = {
   vitality: {
     name: 'Stamina',
     shortDesc: 'Raises max HP and heals immediately',
-    perRankLabel: 'HP +12',
+    perRankLabel: 'HP +22',
   },
   magnet: {
     name: 'Mana Sense',
