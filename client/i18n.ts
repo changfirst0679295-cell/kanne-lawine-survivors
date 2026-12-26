@@ -508,7 +508,7 @@ export const EN_STAGES: Record<string, LocalizedStage> = {
       },
     ],
     tutorialHints: [
-      'Richter continuously raises an ochre Earth Shield that blocks all HP damage until shattered — use his rising stone walls as cover and hold your ground!',
+      'Richter\'s ochre Earth Shield blocks all HP damage — try to crack through it, use his rising walls as cover, and stay alive!',
     ],
   },
 };
@@ -802,7 +802,7 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       ef3: {
         speakerName: 'Kanne',
-        text: 'That silver-haired elf on our team just wandered off saying she had "something annoying to take care of"…… Fine, until we meet back up with her, we\'ll carve our own way out of these woods!',
+        text: 'Frieren — that elf in our squad — went off to hold down the scary old man from their party…… The rest of the ones trying to steal our Stille are on us! Lawine, we can\'t let them take it!',
       },
     },
   },
@@ -820,7 +820,7 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       efc3: {
         speakerName: 'Lawine',
-        text: 'Drop that look before you start crying. Hear how hard the rain is hammering the dome overhead? That elf said she had something to handle before she left — until then, focus on surviving this guy!',
+        text: 'Drop that look before you start crying. Frieren probably has her hands full with that old man — nobody\'s coming to save us. If we want to keep the Stille and walk out alive, we have to find a way to beat this guy ourselves!',
       },
     },
   },
@@ -880,11 +880,11 @@ export const EN_CUTSCENES: Record<string, LocalizedCutscene> = {
       },
       bbf3: {
         speakerName: 'Kanne',
-        text: 'Look — the rain stopped, and sunset light is streaming right through the shattered barrier! Coming all this way from that little courtyard fountain feels like a dream……',
+        text: 'Wait — that sky barrier really shattered out of nowhere…… Could Frieren actually have broken it? Look, the rain stopped and sunset light is pouring in! Coming all this way from that little courtyard fountain feels like a dream……',
       },
       bbf4: {
         speakerName: 'Lawine',
-        text: 'That\'s only the First Exam passed, you know. Come on, Kanne — grab the Stille cage and let\'s head back to rendezvous. The next trial won\'t always bring a rainstorm on cue.',
+        text: 'Who knows — that elf on our squad is way more terrifying than she looks. Come on, Kanne — grab the Stille cage and let\'s head back to rendezvous. The next trial won\'t always bring a rainstorm on cue.',
       },
       bbf5: {
         speakerName: 'Kanne',

@@ -775,7 +775,7 @@ export const STAGES: Record<string, StageConfig> = {
     clearCutsceneId: 'clear_exam_finale',
     nextStageId: null,
     tutorialHints: [
-      { startSec: 0, endSec: 18, text: '利希塔會不斷凝聚土黃色大地防護罩——必須先擊破護盾才能傷及本體；善用隆起的岩壁遮擋飛岩並堅持撐下去！' },
+      { startSec: 0, endSec: 18, text: '利希塔的土黃色大地防護罩會擋下所有傷害——想辦法擊破護盾、善用隆起的岩壁遮擋飛岩並撐下去！' },
     ],
   },
 };
