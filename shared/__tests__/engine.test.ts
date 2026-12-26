@@ -118,10 +118,10 @@ test('stage progression lifecycle: linear cutscene, strict SP/AP prep validation
     `After Stage 1 (LV ${engine.getSnapshot().players[0].level}), skill must not rush past Lv.2, got Lv.${wbSlot.level}`,
   );
 
-  // Valid AP allocation: vitality increases maxHp by 22
+  // Valid AP allocation: vitality increases maxHp by 20
   const maxHpBefore = engine.getSnapshot().players[0].maxHp;
   engine.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
-  assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 22);
+  assert.equal(engine.getSnapshot().players[0].maxHp, maxHpBefore + 20);
 
   // Ready -> enters Stage 2 linear intro cutscene -> Stage 2 Creek Woods gameplay!
   engine.handleCommand('p1', { type: 'prep_ready', ready: true });
@@ -1385,11 +1385,11 @@ test('Practice jump (Option A): set_start_stage opens Prep Room with preset leve
     assert.equal(pl.ap, 25);
   }
 
-  // Players manually allocate Vitality (+22 HP) & learn a spell, then depart straight into Stage 10!
+  // Players manually allocate Vitality (+20 HP) & learn a spell, then depart straight into Stage 10!
   const p1MaxBefore = prepSnap.players.find((p) => p.id === 'p1')!.maxHp;
   coop.handleCommand('p1', { type: 'prep_allocate_stat', statId: 'vitality' });
   coop.handleCommand('p1', { type: 'prep_learn_skill', skillId: 'defense_barrier' });
-  assert.equal(coop.getSnapshot().players.find((p) => p.id === 'p1')!.maxHp, p1MaxBefore + 22);
+  assert.equal(coop.getSnapshot().players.find((p) => p.id === 'p1')!.maxHp, p1MaxBefore + 20);
 
   coop.handleCommand('p1', { type: 'prep_ready', ready: true });
   coop.handleCommand('p2', { type: 'prep_ready', ready: true });

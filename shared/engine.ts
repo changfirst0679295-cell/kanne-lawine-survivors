@@ -673,8 +673,8 @@ export class GameEngine {
         player.ap -= cost;
         player.stats[cmd.statId] += 1;
         if (cmd.statId === 'vitality') {
-          player.maxHp += 22;
-          player.hp = Math.min(player.maxHp, player.hp + 22);
+          player.maxHp += 20;
+          player.hp = Math.min(player.maxHp, player.hp + 20);
         }
         player.ready = false;
         break;
@@ -3185,7 +3185,7 @@ export class GameEngine {
         e.telegraphTimer = 0;
         e.channelTimer = 0;
         e.channelMax = 0;
-        e.attackCooldown = 1.25;
+        e.attackCooldown = 0.85;
         // Clear pending pre-shatter rocks/spikes and grant a dramatic rainstorm rally heal (+30% HP, reviving downed partner in 2P!)
         this.enemyProjectiles = [];
         this.hazardZones = [];
@@ -3400,7 +3400,7 @@ export class GameEngine {
           this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 156, e.bossPhase >= 3 ? 22 : 19);
           this.bossSecondVolleyTimer = 0.30;
           this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: 0.2, kind: 'earth_nova' };
-          e.attackCooldown = e.bossPhase >= 3 ? 1.10 : 1.30;
+          e.attackCooldown = e.bossPhase >= 3 ? 0.72 : 0.92;
         }
         continue;
       }
@@ -4067,7 +4067,7 @@ export class GameEngine {
                 ) {
                   pick = 'earth_spikes';
                 }
-                e.attackCooldown = e.bossPhase >= 3 ? 1.10 : e.bossPhase === 2 ? 1.30 : 1.40;
+                e.attackCooldown = e.bossPhase >= 3 ? 0.72 : e.bossPhase === 2 ? 0.85 : 1.05;
                 if (pick === 'earth_spikes') {
                   // Phase 1: relentless pursuing earth_spikes; Phase 2/3 (in rain!): frantic X-cross canyon rift collapse!
                   e.bossAttackKind = 'none';
