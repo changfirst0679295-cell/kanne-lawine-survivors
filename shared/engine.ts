@@ -198,7 +198,7 @@ const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   },
   boss_earth_mage: {
     radius: 19,
-    maxHp: 13500,
+    maxHp: 10200,
     speed: 74,
     contactDamage: 26,
     xpValue: 0,
@@ -3401,7 +3401,7 @@ export class GameEngine {
           this.fireBossNovaVolley(e.x, e.y, 0.2, count, 'earth', 156, e.bossPhase >= 3 ? 22 : 19);
           this.bossSecondVolleyTimer = 0.30;
           this.bossSecondVolleyOrigin = { x: e.x, y: e.y, ang: 0.2, kind: 'earth_nova' };
-          e.attackCooldown = e.bossPhase >= 3 ? 0.95 : 1.18;
+          e.attackCooldown = e.bossPhase >= 3 ? 1.10 : 1.30;
         }
         continue;
       }
@@ -4068,7 +4068,7 @@ export class GameEngine {
                 ) {
                   pick = 'earth_spikes';
                 }
-                e.attackCooldown = e.bossPhase >= 3 ? 0.95 : e.bossPhase === 2 ? 1.15 : 1.40;
+                e.attackCooldown = e.bossPhase >= 3 ? 1.10 : e.bossPhase === 2 ? 1.30 : 1.40;
                 if (pick === 'earth_spikes') {
                   // Phase 1: relentless pursuing earth_spikes; Phase 2/3 (in rain!): frantic X-cross canyon rift collapse!
                   e.bossAttackKind = 'none';
