@@ -64,6 +64,68 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 2;
+}
+
+.overhead-tags-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.overhead-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 7px;
+  font-family: 'Inter', 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: rgba(10, 13, 24, 0.8);
+  border: 1px solid rgba(154, 174, 220, 0.65);
+  color: #eef3ff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  will-change: transform;
+}
+
+.overhead-tag.is-local {
+  color: #ffe885;
+  border-color: rgba(246, 206, 106, 0.8);
+}
+
+.overhead-tag.is-kanne {
+  color: #82ecff;
+  border-color: rgba(86, 220, 255, 0.78);
+}
+
+.overhead-tag.is-lawine {
+  color: #ccd9ff;
+  border-color: rgba(154, 178, 255, 0.78);
+}
+
+.overhead-tag.is-downed {
+  color: #ff8292;
+  background: rgba(54, 12, 22, 0.88);
+  border-color: #ff5f70;
+}
+
+.overhead-tag.is-reviving {
+  color: #80ffb0;
+  background: rgba(14, 44, 28, 0.88);
+  border-color: #5be38c;
+}
+
+.overhead-tag.is-paralyzed {
+  color: #ff94a8;
+  background: rgba(54, 14, 28, 0.88);
+  border-color: #ff6b8a;
 }
 
 .hidden {
@@ -249,7 +311,7 @@ body {
 
 .hud-top {
   display: grid;
-  grid-template-columns: 274px 1fr 246px;
+  grid-template-columns: 280px 1fr 280px;
   align-items: start;
   gap: 8px;
 }
@@ -671,22 +733,31 @@ body {
 
 .hud-right-btns {
   display: flex;
-  gap: 5px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 
 .hud-right-btns .tiny-btn {
-  padding: 3px 8px;
+  padding: 3px 7px;
   font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: rgba(26, 31, 52, 0.78);
 }
 
 .hud-ping-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 6px;
+  padding: 3px 6px;
   font-family: monospace;
   font-size: 10px;
   font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: rgba(16, 32, 28, 0.82);
   border: 1px solid #5be38c;
   color: #9ff7bd;

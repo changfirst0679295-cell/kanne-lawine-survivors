@@ -85,6 +85,8 @@ export class GameCanvas {
   private particles: PixelParticle[] = [];
   private rings: RingWaveFx[] = [];
   private texts: FloatingText[] = [];
+  private overheadLayer: HTMLDivElement | null = null;
+  private overheadTags = new Map<string, { el: HTMLDivElement; text: string; cls: string }>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -93,6 +95,14 @@ export class GameCanvas {
     this.ctx = canvas.getContext('2d')!;
     this.ctx.imageSmoothingEnabled = false;
     this.atlas = getSpriteAtlas();
+
+    const parent = canvas.parentElement;
+    if (parent && typeof document !== 'undefined') {
+      const layer = document.createElement('div');
+      layer.className = 'overhead-tags-layer';
+      parent.insertBefore(layer, canvas.nextSibling);
+      this.overheadLayer = layer;
+    }
   }
 
   public setLocalInput(dx: number, dy: number): void {
@@ -487,6 +497,7 @@ export class GameCanvas {
       snapshot?.phase === 'VICTORY' ||
       (snapshot?.phase === 'CUTSCENE' && snapshot.cutscene?.scriptId === 'clear_exam_finale');
     if (isEndingScene) {
+      this.hideOverheadTags();
       this.renderEndingSunsetScene(this.ctx);
       return;
     }
@@ -771,10 +782,102 @@ export class GameCanvas {
       this.drawDamageAndLowHpOverlay(ctx);
     }
 
-    // Screen-space tactical overlays during combat: Off-screen pointers & Pixel Minimap!
+    // Screen-space tactical overlays during combat: Off-screen pointers, Pixel Minimap & crisp HD overhead player tags!
     if (snapshot && snapshot.phase === 'PLAYING') {
       this.drawOffscreenPointers(ctx, snapshot, Math.round(this.camX), Math.round(this.camY), localPlayerId);
       this.drawMinimap(ctx, snapshot, stage, localPlayerId);
+      const exhaustTier = snapshot.bossActive
+        ? getBossManaExhaustion(snapshot.bossElapsedSec).tier
+        : 0;
+      this.syncOverheadTags(snapshot, localPlayerId, ox, oy, exhaustTier);
+    } else {
+      this.hideOverheadTags();
+    }
+  }
+
+  private hideOverheadTags(): void {
+    for (const entry of this.overheadTags.values()) {
+      if (!entry.el.classList.contains('hidden')) {
+        entry.el.classList.add('hidden');
+      }
+    }
+  }
+
+  private syncOverheadTags(
+    snapshot: RoomSnapshot,
+    localPlayerId: string,
+    ox: number,
+    oy: number,
+    exhaustTier: number,
+  ): void {
+    if (!this.overheadLayer) return;
+    const cw = this.canvas.clientWidth;
+    const ch = this.canvas.clientHeight;
+    if (cw <= 0 || ch <= 0) {
+      this.hideOverheadTags();
+      return;
+    }
+    const scale = Math.min(cw / VIEW_W, ch / VIEW_H);
+    const offsetX = (cw - VIEW_W * scale) * 0.5;
+    const offsetY = (ch - VIEW_H * scale) * 0.5;
+    const showNameTag = snapshot.players.length > 1;
+    const seenIds = new Set<string>();
+
+    for (const player of snapshot.players) {
+      let text = '';
+      let variant = '';
+      const isLocal = player.id === localPlayerId;
+      if (player.downed) {
+        text =
+          player.reviveProgress > 0
+            ? getCanvasText('revive', Math.round(player.reviveProgress * 100))
+            : getCanvasText('downed');
+        variant = player.reviveProgress > 0 ? 'is-reviving' : 'is-downed';
+      } else if (exhaustTier >= 3) {
+        text = getCanvasText('paralyzed');
+        variant = 'is-paralyzed';
+      } else if (showNameTag) {
+        text = player.name.slice(0, 12);
+        variant = isLocal ? 'is-local' : player.characterId === 'kanne' ? 'is-kanne' : 'is-lawine';
+      }
+
+      if (!text) continue;
+      const pos = this.smoothedPos.get(`p:${player.id}`) ?? player;
+      const vx = Math.round(pos.x) + ox;
+      const vy = Math.round(pos.y) - 18 + oy;
+      if (vx < -14 || vx > VIEW_W + 14 || vy < -14 || vy > VIEW_H + 14) continue;
+
+      seenIds.add(player.id);
+      let entry = this.overheadTags.get(player.id);
+      if (!entry) {
+        const el = document.createElement('div');
+        el.className = 'overhead-tag';
+        this.overheadLayer.appendChild(el);
+        entry = { el, text: '', cls: '' };
+        this.overheadTags.set(player.id, entry);
+      }
+
+      const nextCls = `overhead-tag ${variant}`;
+      if (entry.cls !== nextCls) {
+        entry.cls = nextCls;
+        entry.el.className = nextCls;
+      } else if (entry.el.classList.contains('hidden')) {
+        entry.el.classList.remove('hidden');
+      }
+      if (entry.text !== text) {
+        entry.text = text;
+        entry.el.textContent = text;
+      }
+
+      const sx = offsetX + vx * scale;
+      const sy = offsetY + vy * scale;
+      entry.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    }
+
+    for (const [id, entry] of this.overheadTags.entries()) {
+      if (!seenIds.has(id) && !entry.el.classList.contains('hidden')) {
+        entry.el.classList.add('hidden');
+      }
     }
   }
 
@@ -2563,41 +2666,8 @@ export class GameCanvas {
       ctx.fillRect(px - bw / 2, py + 12, Math.max(1, Math.round(bw * ratio)), isLowHpLocal ? 3 : 2);
     }
 
-    // Co-op nameplate & downed/revive tag so players stay crystal clear in dense swarms
-    if (player.downed) {
-      const label =
-        player.reviveProgress > 0
-          ? getCanvasText('revive', Math.round(player.reviveProgress * 100))
-          : getCanvasText('downed');
-      ctx.save();
-      ctx.font = 'bold 7px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#141320';
-      ctx.fillText(label, px + 1, py - 21);
-      ctx.fillStyle = player.reviveProgress > 0 ? '#6eff9c' : '#ff6b7b';
-      ctx.fillText(label, px, py - 22);
-      ctx.restore();
-    } else if (exhaustTier >= 3) {
-      const label = getCanvasText('paralyzed');
-      ctx.save();
-      ctx.font = 'bold 7px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#141320';
-      ctx.fillText(label, px + 1, py - 20);
-      ctx.fillStyle = '#ff6b8a';
-      ctx.fillText(label, px, py - 21);
-      ctx.restore();
-    } else if (showTag) {
-      const tag = player.name.slice(0, 10);
-      ctx.save();
-      ctx.font = 'bold 6px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(12, 14, 24, 0.85)';
-      ctx.fillText(tag, px + 1, py - 18);
-      ctx.fillStyle = isLocal ? '#ffe680' : player.characterId === 'kanne' ? '#7ce6ff' : '#c6d2ff';
-      ctx.fillText(tag, px, py - 19);
-      ctx.restore();
-    }
+    // Overhead player nickname / downed / paralyzed tags are rendered in crisp native HD DOM via syncOverheadTags()
+    void showTag;
   }
 
   private drawHexShield(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
