@@ -54,6 +54,7 @@ if (!fs.existsSync(distIndexPath)) {
 
 const requiredDistFiles = [
   'dist/.nojekyll',
+  'dist/assets/title_key_visual.webp',
   'dist/assets/portraits/kanne.png',
   'dist/assets/portraits/lawine.png',
   'dist/assets/portraits/richter.png',

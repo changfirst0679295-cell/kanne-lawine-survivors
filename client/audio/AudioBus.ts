@@ -106,6 +106,7 @@ export class AudioBus {
   // BGM crossfade management
   private desiredTrack: BgmTrackId = 'peaceful';
   private activeSlot: BgmSlot | null = null;
+  private bgmPlaying = false;
 
   // Snapshot edge-detection for ambient cues (water entry, partner downed/revived, boss channel, barrier shatter, end jingle)
   private lastPhase = '';
@@ -117,6 +118,15 @@ export class AudioBus {
 
   public getPrefs(): AudioPrefs {
     return { ...this.prefs };
+  }
+
+  public isBgmPlaying(): boolean {
+    return (
+      this.bgmPlaying &&
+      !this.prefs.muted &&
+      this.prefs.bgmVolume > 0.001 &&
+      Boolean(this.activeSlot && !this.activeSlot.audio.paused)
+    );
   }
 
   public onChange(fn: AudioPrefsListener): () => void {
@@ -162,13 +172,12 @@ export class AudioBus {
     this.unlock();
   }
 
-  /** Must be called from a user gesture (pointerdown / keydown) to unlock browser audio cleanly. */
-  public unlock(): void {
-    if (typeof window === 'undefined') return;
+  private initContext(): boolean {
+    if (typeof window === 'undefined') return false;
     const AudioCtx =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return false;
 
     if (!this.ctx) {
       this.ctx = new AudioCtx();
@@ -189,6 +198,35 @@ export class AudioBus {
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
       this.applyMasterGains();
     }
+    return true;
+  }
+
+  /** Attempts gentle autoplay on title screen load; silently defers to unlock() if browser blocks it. */
+  public tryAutoplay(): void {
+    if (this.prefs.muted || this.prefs.bgmVolume <= 0.001) return;
+    if (!this.initContext() || !this.ctx) return;
+
+    const startIfRunning = () => {
+      if (this.ctx?.state !== 'running') return;
+      this.unlocked = true;
+      this.ensureBgmPlaying(this.desiredTrack);
+    };
+
+    if (this.ctx.state === 'running') {
+      startIfRunning();
+    } else if (this.ctx.state === 'suspended') {
+      this.ctx
+        .resume()
+        .then(() => startIfRunning())
+        .catch(() => {
+          // Blocked by browser autoplay policy — unlock() will start BGM on first click/key
+        });
+    }
+  }
+
+  /** Must be called from a user gesture (pointerdown / keydown) to unlock browser audio cleanly. */
+  public unlock(): void {
+    if (!this.initContext() || !this.ctx) return;
 
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -411,7 +449,21 @@ export class AudioBus {
 
     if (this.activeSlot?.trackId === track) {
       if (this.activeSlot.audio.paused && !this.prefs.muted && this.prefs.bgmVolume > 0.001) {
-        this.activeSlot.audio.play().catch(() => {});
+        const slot = this.activeSlot;
+        slot.audio
+          .play()
+          .then(() => {
+            if (this.activeSlot === slot) {
+              this.bgmPlaying = true;
+              this.notify();
+            }
+          })
+          .catch(() => {
+            if (this.activeSlot === slot) {
+              this.bgmPlaying = false;
+              this.notify();
+            }
+          });
       }
       return;
     }
@@ -450,9 +502,20 @@ export class AudioBus {
     this.activeSlot = slot;
 
     if (!this.prefs.muted && this.prefs.bgmVolume > 0.001) {
-      audio.play().catch(() => {
-        // Will retry cleanly on next user gesture via unlock()
-      });
+      audio
+        .play()
+        .then(() => {
+          if (this.activeSlot === slot) {
+            this.bgmPlaying = true;
+            this.notify();
+          }
+        })
+        .catch(() => {
+          if (this.activeSlot === slot) {
+            this.bgmPlaying = false;
+            this.notify();
+          }
+        });
     }
   }
 
@@ -460,6 +523,10 @@ export class AudioBus {
     const prev = this.activeSlot;
     if (!prev || !this.ctx) return;
     this.activeSlot = null;
+    if (this.bgmPlaying) {
+      this.bgmPlaying = false;
+      this.notify();
+    }
 
     const now = this.ctx.currentTime;
     try {

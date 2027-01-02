@@ -188,6 +188,7 @@ async function bootstrap(): Promise<void> {
     ui.update(snap);
   });
   await activeTransport.connect();
+  audio.tryAutoplay();
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__KL_DEV__ = {
@@ -226,6 +227,11 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('keydown', (e) => {
     if (isTypingInInput(e.target)) return;
+
+    if (e.code === 'Escape' && ui.closeTopModal()) {
+      e.preventDefault();
+      return;
+    }
 
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();

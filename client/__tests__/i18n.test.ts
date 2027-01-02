@@ -169,6 +169,36 @@ test('all dynamic engine banners, canvas texts, and UI strings translate cleanly
   }
 
   const ui = getUiStrings('en');
+  assertPureEnglish(ui.titleEditionTag, 'ui.titleEditionTag');
+  assertPureEnglish(ui.titlePracticeTag, 'ui.titlePracticeTag');
+  assertPureEnglish(ui.titleLogoMain, 'ui.titleLogoMain');
+  assertPureEnglish(ui.titleLogoSub, 'ui.titleLogoSub');
+  assertPureEnglish(ui.titleTagline, 'ui.titleTagline');
+  assertPureEnglish(ui.titlePillSynergy, 'ui.titlePillSynergy');
+  assertPureEnglish(ui.titlePillStory, 'ui.titlePillStory');
+  assertPureEnglish(ui.titlePillCoop, 'ui.titlePillCoop');
+  assertPureEnglish(ui.titleStartSoloBtn, 'ui.titleStartSoloBtn');
+  assertPureEnglish(ui.titleCoopBtn, 'ui.titleCoopBtn');
+  assertPureEnglish(ui.titleGuideBtn, 'ui.titleGuideBtn');
+  assertPureEnglish(ui.titleMusicPrompt, 'ui.titleMusicPrompt');
+  assertPureEnglish(ui.titleMusicPlaying, 'ui.titleMusicPlaying');
+  assertPureEnglish(ui.titleMusicMuted, 'ui.titleMusicMuted');
+  assertPureEnglish(ui.titleFooterHint, 'ui.titleFooterHint');
+  assertPureEnglish(ui.lobbyBackTitleBtn, 'ui.lobbyBackTitleBtn');
+  assertPureEnglish(ui.lobbyGuideBtn, 'ui.lobbyGuideBtn');
+  assertPureEnglish(ui.guideModalTitle, 'ui.guideModalTitle');
+  assertPureEnglish(ui.guideModalSub, 'ui.guideModalSub');
+  assertPureEnglish(ui.guideControlsTitle, 'ui.guideControlsTitle');
+  assertPureEnglish(ui.guideControlsBodyHtml, 'ui.guideControlsBodyHtml');
+  assertPureEnglish(ui.guideSynergyTitle, 'ui.guideSynergyTitle');
+  assertPureEnglish(ui.guideSynergyKanneHtml, 'ui.guideSynergyKanneHtml');
+  assertPureEnglish(ui.guideSynergyLawineHtml, 'ui.guideSynergyLawineHtml');
+  assertPureEnglish(ui.guideCoopTitle, 'ui.guideCoopTitle');
+  assertPureEnglish(ui.guideCoopBodyHtml, 'ui.guideCoopBodyHtml');
+  assertPureEnglish(ui.guideBossTitle, 'ui.guideBossTitle');
+  assertPureEnglish(ui.guideBossBodyHtml, 'ui.guideBossBodyHtml');
+  assertPureEnglish(ui.guideCloseBtn, 'ui.guideCloseBtn');
+  assertPureEnglish(ui.guideEnterLobbyBtn, 'ui.guideEnterLobbyBtn');
   assertPureEnglish(ui.lobbyTitle, 'ui.lobbyTitle');
   assertPureEnglish(ui.practiceStageLabel, 'ui.practiceStageLabel');
   assertPureEnglish(ui.practiceStageHint, 'ui.practiceStageHint');

@@ -132,6 +132,8 @@ export class UIController {
   private lastQuickPerkKey = '';
   private lastHudCharId = '';
   private lastPartnerCharId = '';
+  private showTitleScreen: boolean;
+  private showGuideModal = false;
   private showCoopModal = false;
   private endingSceneOnly = false;
   private readonly practiceMode =
@@ -160,6 +162,7 @@ export class UIController {
     this.coopActions = coopActions;
     this.audio = audio;
     this.activeServerUrl = coopActions.defaultServerUrl;
+    this.showTitleScreen = !coopActions.openCoopOnBoot;
 
     let savedName = '';
     try {
@@ -203,6 +206,7 @@ export class UIController {
     this.audio.onChange(() => {
       this.syncAudioButtons();
       this.syncAudioPopoverValues();
+      this.syncTitleMusicPill();
     });
 
     onLocaleChange(() => {
@@ -215,6 +219,8 @@ export class UIController {
       this.lastPartnerCharId = '';
       if (this.showCoopModal) {
         this.renderCoopModal();
+      } else if (this.showGuideModal) {
+        this.renderGuideModal();
       }
       if (this.lastSnapshot) {
         this.update(this.lastSnapshot);
@@ -237,6 +243,9 @@ export class UIController {
     if (ctx.notice !== undefined) {
       this.lobbyNotice = ctx.notice;
     }
+    if (ctx.roomCode || ctx.notice) {
+      this.showTitleScreen = false;
+    }
     this.lastOverlayKey = '';
     this.lastHudSkillsKey = '';
     this.lastQuickPerkKey = '';
@@ -249,6 +258,41 @@ export class UIController {
 
   public setPingMs(pingMs: number | null): void {
     this.currentPingMs = pingMs;
+  }
+
+  public closeTopModal(): boolean {
+    if (this.showGuideModal) {
+      this.showGuideModal = false;
+      this.renderGuideModal();
+      return true;
+    }
+    if (this.showCoopModal && !this.coopBusy) {
+      this.showCoopModal = false;
+      this.renderCoopModal();
+      return true;
+    }
+    return false;
+  }
+
+  private syncTitleMusicPill(): void {
+    const pill = this.overlayEl.querySelector<HTMLButtonElement>('#title-music-pill');
+    if (!pill) return;
+    const ui = getUiStrings();
+    const prefs = this.audio.getPrefs();
+    const isMuted = prefs.muted || prefs.bgmVolume <= 0.001;
+    const isPlaying = this.audio.isBgmPlaying();
+
+    pill.classList.toggle('is-playing', isPlaying);
+    pill.classList.toggle('is-muted', isMuted);
+    pill.classList.toggle('is-prompt', !isPlaying && !isMuted);
+
+    if (isMuted) {
+      pill.innerHTML = `<span class="title-music-text">${ui.titleMusicMuted}</span>`;
+    } else if (isPlaying) {
+      pill.innerHTML = `<span class="title-eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="title-music-text">${ui.titleMusicPlaying}</span>`;
+    } else {
+      pill.innerHTML = `<span class="title-music-text">${ui.titleMusicPrompt}</span>`;
+    }
   }
 
   private renderAudioBtnHtml(id: string, compact = false): string {
@@ -555,6 +599,13 @@ export class UIController {
     if (snapshot.phase !== 'VICTORY' && this.endingSceneOnly) {
       this.endingSceneOnly = false;
     }
+    if (snapshot.phase !== 'LOBBY' || snapshot.mode === 'coop') {
+      this.showTitleScreen = false;
+    }
+    if (inBattle && this.showGuideModal) {
+      this.showGuideModal = false;
+      this.renderGuideModal();
+    }
 
     if (inBattle) {
       this.updateBattleHud(snapshot, player);
@@ -576,6 +627,7 @@ export class UIController {
     return [
       getLocale(),
       snap.mode,
+      this.showTitleScreen ? 'title' : 'lobby',
       this.roomCode ?? '',
       this.lobbyNotice ?? '',
       this.endingSceneOnly ? 'scene' : 'card',
@@ -889,7 +941,11 @@ export class UIController {
   private renderOverlay(snap: RoomSnapshot, player: PlayerState): void {
     switch (snap.phase) {
       case 'LOBBY':
-        this.renderLobby(snap, player);
+        if (this.showTitleScreen && snap.mode !== 'coop') {
+          this.renderTitleScreen();
+        } else {
+          this.renderLobby(snap, player);
+        }
         break;
       case 'CUTSCENE':
         this.renderCutscene(snap);
@@ -905,6 +961,251 @@ export class UIController {
         this.overlayEl.innerHTML = '';
         break;
     }
+  }
+
+  private renderTitleScreen(): void {
+    const ui = getUiStrings();
+
+    const waterDrops = [
+      { x: 14, y: 82, size: 6, dur: 9.5, delay: 0.2, drift: 14 },
+      { x: 28, y: 92, size: 5, dur: 11.2, delay: 2.1, drift: -10 },
+      { x: 43, y: 86, size: 7, dur: 8.8, delay: 1.4, drift: 18 },
+      { x: 54, y: 78, size: 6, dur: 10.4, delay: 3.6, drift: -14 },
+      { x: 63, y: 90, size: 8, dur: 9.0, delay: 0.8, drift: 12 },
+      { x: 71, y: 84, size: 5, dur: 12.0, delay: 4.5, drift: -16 },
+      { x: 80, y: 88, size: 6, dur: 9.8, delay: 2.8, drift: 10 },
+      { x: 89, y: 80, size: 5, dur: 11.5, delay: 5.2, drift: -12 },
+      { x: 36, y: 94, size: 4, dur: 10.8, delay: 6.1, drift: 16 },
+      { x: 58, y: 72, size: 5, dur: 8.6, delay: 4.0, drift: -8 },
+    ];
+    const frostCrystals = [
+      { x: 18, y: 14, size: 7, dur: 12.5, delay: 0.6, drift: -18 },
+      { x: 34, y: 8, size: 6, dur: 14.0, delay: 3.2, drift: 22 },
+      { x: 49, y: 18, size: 8, dur: 11.4, delay: 1.8, drift: -14 },
+      { x: 67, y: 10, size: 7, dur: 13.2, delay: 4.8, drift: 18 },
+      { x: 78, y: 16, size: 9, dur: 10.6, delay: 2.4, drift: -20 },
+      { x: 88, y: 12, size: 6, dur: 12.8, delay: 5.6, drift: 14 },
+      { x: 94, y: 24, size: 7, dur: 11.8, delay: 0.9, drift: -16 },
+      { x: 61, y: 22, size: 5, dur: 13.6, delay: 6.4, drift: 12 },
+    ];
+
+    const particlesHtml = [
+      ...waterDrops.map(
+        (p) =>
+          `<span class="title-particle title-drop" style="--x:${p.x}%;--y:${p.y}%;--size:${p.size}px;--dur:${p.dur}s;--delay:-${p.delay}s;--drift:${p.drift}px"></span>`,
+      ),
+      ...frostCrystals.map(
+        (p) =>
+          `<span class="title-particle title-crystal" style="--x:${p.x}%;--y:${p.y}%;--size:${p.size}px;--dur:${p.dur}s;--delay:-${p.delay}s;--drift:${p.drift}px"></span>`,
+      ),
+    ].join('');
+
+    this.overlayEl.innerHTML = `
+      <div class="title-screen" id="title-screen">
+        <div class="title-art-backdrop" aria-hidden="true">
+          <img class="title-art-img" src="./assets/title_key_visual.webp" alt="" />
+        </div>
+        <div class="title-scrim" aria-hidden="true"></div>
+        <div class="title-particles" aria-hidden="true">${particlesHtml}</div>
+
+        <header class="title-topbar">
+          <div class="title-topbar-left">
+            <span class="title-edition-badge">${ui.titleEditionTag}</span>
+            ${this.practiceMode ? `<span class="title-practice-badge">${ui.titlePracticeTag}</span>` : ''}
+          </div>
+          <div class="title-topbar-right">
+            <button class="title-music-pill" id="title-music-pill" type="button"></button>
+            ${this.renderAudioBtnHtml('title-audio-btn')}
+            ${renderLangToggleButton('title-lang-btn')}
+          </div>
+        </header>
+
+        <main class="title-hero-stage">
+          <section class="title-hero-content">
+            <div class="title-kicker-line">${ui.lobbyKicker}</div>
+            <h1 class="title-logo">
+              <span class="title-logo-main">${ui.titleLogoMain}</span>
+              <span class="title-logo-sub">${ui.titleLogoSub}</span>
+            </h1>
+
+            <div class="title-ornament-divider" aria-hidden="true">
+              <span></span><i>◆</i><span></span>
+            </div>
+
+            <p class="title-tagline">${ui.titleTagline}</p>
+
+            <div class="title-feature-pills">
+              <span class="title-feature-pill elem-water">${ui.titlePillSynergy}</span>
+              <span class="title-feature-pill elem-gold">${ui.titlePillStory}</span>
+              <span class="title-feature-pill elem-ice">${ui.titlePillCoop}</span>
+            </div>
+
+            <nav class="title-menu-stack" aria-label="Main Menu">
+              <button class="title-menu-btn primary" id="title-play-solo" type="button">
+                <span class="title-menu-label">${ui.titleStartSoloBtn}</span>
+                <span class="title-menu-arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="title-menu-btn coop" id="title-play-coop" type="button">
+                <span class="title-menu-label">${ui.titleCoopBtn}</span>
+                <span class="title-menu-arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="title-menu-btn guide" id="title-open-guide" type="button">
+                <span class="title-menu-label">${ui.titleGuideBtn}</span>
+                <span class="title-menu-arrow" aria-hidden="true">›</span>
+              </button>
+            </nav>
+
+            <div class="title-footer-hint">${ui.titleFooterHint}</div>
+          </section>
+        </main>
+      </div>
+    `;
+
+    this.syncTitleMusicPill();
+    this.bindAudioButton(this.overlayEl.querySelector('#title-audio-btn'));
+
+    this.overlayEl.querySelector('#title-music-pill')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const prefs = this.audio.getPrefs();
+      if (prefs.muted || prefs.bgmVolume <= 0.001) {
+        if (prefs.bgmVolume <= 0.001) {
+          this.audio.setBgmVolume(0.35);
+        }
+        this.audio.setMuted(false);
+      } else {
+        this.audio.unlock();
+      }
+      this.audio.playUiClick();
+      this.syncTitleMusicPill();
+    });
+
+    this.overlayEl.querySelector('#title-lang-btn')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+      toggleLocale();
+    });
+
+    this.overlayEl.querySelector('#title-play-solo')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+      this.showTitleScreen = false;
+      this.lastOverlayKey = '';
+      if (this.lastSnapshot) this.update(this.lastSnapshot);
+    });
+
+    this.overlayEl.querySelector('#title-play-coop')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+      this.showTitleScreen = false;
+      this.showGuideModal = false;
+      this.coopError = null;
+      this.showCoopModal = true;
+      this.lastOverlayKey = '';
+      if (this.lastSnapshot) this.update(this.lastSnapshot);
+      this.renderCoopModal();
+    });
+
+    this.overlayEl.querySelector('#title-open-guide')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+      this.showCoopModal = false;
+      this.showGuideModal = true;
+      this.renderGuideModal();
+    });
+  }
+
+  private renderGuideModal(): void {
+    if (!this.showGuideModal) {
+      if (!this.showCoopModal) {
+        this.modalEl.classList.add('hidden');
+        this.modalEl.innerHTML = '';
+      }
+      return;
+    }
+
+    const ui = getUiStrings();
+    const kannePortrait = this.atlas.characters.kanne.portraitUrls.smile;
+    const lawinePortrait = this.atlas.characters.lawine.portraitUrls.smile;
+
+    this.modalEl.classList.remove('hidden');
+    this.modalEl.innerHTML = `
+      <div class="modal-card guide-modal-card pixel-box">
+        <div class="modal-header">
+          <div>
+            <h2>${ui.guideModalTitle}</h2>
+            <p class="guide-modal-sub">${ui.guideModalSub}</p>
+          </div>
+          <button class="pixel-btn tiny-btn" id="close-guide-modal" type="button">✕</button>
+        </div>
+
+        <div class="modal-body guide-modal-body">
+          <div class="guide-grid">
+            <section class="guide-card guide-card-synergy">
+              <h3>${ui.guideSynergyTitle}</h3>
+              <div class="guide-duo-row">
+                <div class="guide-char-item elem-water">
+                  <img class="guide-mini-portrait anime-portrait" src="${kannePortrait}" alt="Kanne" />
+                  <p>${ui.guideSynergyKanneHtml}</p>
+                </div>
+                <div class="guide-char-item elem-ice">
+                  <img class="guide-mini-portrait anime-portrait" src="${lawinePortrait}" alt="Lawine" />
+                  <p>${ui.guideSynergyLawineHtml}</p>
+                </div>
+              </div>
+            </section>
+
+            <div class="guide-sub-grid">
+              <section class="guide-card">
+                <h3>${ui.guideControlsTitle}</h3>
+                <div class="guide-list">${ui.guideControlsBodyHtml}</div>
+              </section>
+
+              <section class="guide-card">
+                <h3>${ui.guideCoopTitle}</h3>
+                <div class="guide-list">${ui.guideCoopBodyHtml}</div>
+              </section>
+
+              <section class="guide-card guide-card-warn">
+                <h3>${ui.guideBossTitle}</h3>
+                <div class="guide-list">${ui.guideBossBodyHtml}</div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer guide-modal-footer">
+          <button class="pixel-btn secondary-btn" id="close-guide-modal-btn" type="button">${ui.guideCloseBtn}</button>
+          ${
+            this.showTitleScreen
+              ? `<button class="pixel-btn primary-btn" id="guide-enter-lobby-btn" type="button">${ui.guideEnterLobbyBtn}</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+
+    const close = () => {
+      this.audio.playUiClick();
+      this.showGuideModal = false;
+      this.renderGuideModal();
+    };
+
+    this.modalEl.querySelector('#close-guide-modal')?.addEventListener('click', close);
+    this.modalEl.querySelector('#close-guide-modal-btn')?.addEventListener('click', close);
+    this.modalEl.querySelector('#guide-enter-lobby-btn')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+      this.showGuideModal = false;
+      this.showTitleScreen = false;
+      this.renderGuideModal();
+      this.lastOverlayKey = '';
+      if (this.lastSnapshot) this.update(this.lastSnapshot);
+    });
+    this.modalEl.onclick = (e) => {
+      if (e.target === this.modalEl && this.showGuideModal) {
+        close();
+      }
+    };
   }
 
   private renderLobby(snap: RoomSnapshot, player: PlayerState): void {
@@ -1038,6 +1339,10 @@ export class UIController {
     this.overlayEl.innerHTML = `
       <div class="lobby-shell">
         <div class="title-header pixel-box">
+          <div class="title-header-nav">
+            ${!isCoop ? `<button class="pixel-btn tiny-btn" id="lobby-title-btn" type="button">${ui.lobbyBackTitleBtn}</button>` : ''}
+            <button class="pixel-btn tiny-btn" id="lobby-guide-btn" type="button">${ui.lobbyGuideBtn}</button>
+          </div>
           <div class="title-header-lang">
             ${this.renderAudioBtnHtml('lobby-audio-btn')}
             ${renderLangToggleButton('lobby-lang-btn')}
@@ -1074,6 +1379,18 @@ export class UIController {
     `;
 
     this.bindAudioButton(this.overlayEl.querySelector('#lobby-audio-btn'));
+    this.overlayEl.querySelector('#lobby-title-btn')?.addEventListener('click', () => {
+      this.audio.playUiClick();
+      this.showTitleScreen = true;
+      this.lastOverlayKey = '';
+      if (this.lastSnapshot) this.update(this.lastSnapshot);
+    });
+    this.overlayEl.querySelector('#lobby-guide-btn')?.addEventListener('click', () => {
+      this.audio.playUiClick();
+      this.showCoopModal = false;
+      this.showGuideModal = true;
+      this.renderGuideModal();
+    });
     this.overlayEl.querySelector('#lobby-lang-btn')!.addEventListener('click', () => {
       this.audio.playUiClick();
       toggleLocale();
@@ -1150,11 +1467,15 @@ export class UIController {
   }
 
   private renderCoopModal(): void {
+    this.modalEl.onclick = null;
     if (!this.showCoopModal) {
-      this.modalEl.classList.add('hidden');
-      this.modalEl.innerHTML = '';
+      if (!this.showGuideModal) {
+        this.modalEl.classList.add('hidden');
+        this.modalEl.innerHTML = '';
+      }
       return;
     }
+    this.showGuideModal = false;
 
     const ui = getUiStrings();
     const errorHtml = this.coopError

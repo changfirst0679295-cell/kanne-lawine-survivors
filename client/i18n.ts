@@ -1254,6 +1254,38 @@ export function getCanvasText(
 }
 
 export interface UiStrings {
+  // Title Screen & How-to-Play Guide
+  titleEditionTag: string;
+  titlePracticeTag: string;
+  titleLogoMain: string;
+  titleLogoSub: string;
+  titleTagline: string;
+  titlePillSynergy: string;
+  titlePillStory: string;
+  titlePillCoop: string;
+  titleStartSoloBtn: string;
+  titleCoopBtn: string;
+  titleGuideBtn: string;
+  titleMusicPrompt: string;
+  titleMusicPlaying: string;
+  titleMusicMuted: string;
+  titleFooterHint: string;
+  lobbyBackTitleBtn: string;
+  lobbyGuideBtn: string;
+  guideModalTitle: string;
+  guideModalSub: string;
+  guideControlsTitle: string;
+  guideControlsBodyHtml: string;
+  guideSynergyTitle: string;
+  guideSynergyKanneHtml: string;
+  guideSynergyLawineHtml: string;
+  guideCoopTitle: string;
+  guideCoopBodyHtml: string;
+  guideBossTitle: string;
+  guideBossBodyHtml: string;
+  guideCloseBtn: string;
+  guideEnterLobbyBtn: string;
+
   // Lobby
   lobbyKicker: string;
   lobbyTitle: string;
@@ -1407,6 +1439,42 @@ export interface UiStrings {
 }
 
 const UI_ZH: UiStrings = {
+  titleEditionTag: '✦ 十關劇情魔導倖存者 · SOLO & 2P CO-OP',
+  titlePracticeTag: '🎯 練習跳關模式已啟用',
+  titleLogoMain: '康涅 × 拉比涅',
+  titleLogoSub: '魔導試煉',
+  titleTagline: '從魔法學校的午後庭院出發，與同窗並肩走過北境荒原與歐伊薩斯特的暴雨石谷。',
+  titlePillSynergy: '💧 水冰聯動',
+  titlePillStory: '📖 十關完整劇情',
+  titlePillCoop: '👥 單人／雙人連線',
+  titleStartSoloBtn: '▶ 開始單人冒險',
+  titleCoopBtn: '👥 雙人連線合作',
+  titleGuideBtn: '📖 玩法與水冰聯動指南',
+  titleMusicPrompt: '♪ 點擊任意處開啟配樂',
+  titleMusicPlaying: '♪ 配樂播放中',
+  titleMusicMuted: '🔇 靜音中（點此開啟）',
+  titleFooterHint: 'WASD / 方向鍵走位 · 自動鎖敵詠唱 · 支援繁體中文與 English',
+  lobbyBackTitleBtn: '⌂ 首頁',
+  lobbyGuideBtn: '📖 玩法',
+  guideModalTitle: '📖 玩法與水冰聯動指南',
+  guideModalSub: '快速掌握操作節奏、水源操水 × 凍結碎冰連攜與頭目破防要訣',
+  guideControlsTitle: '⌨ 基礎操作與成長',
+  guideControlsBodyHtml:
+    '<ul><li><strong>WASD / 方向鍵</strong> 靈活走位閃避，已學術式會<strong>自動鎖敵詠唱</strong>。</li><li>戰鬥升級時按 <strong>1 / 2 / 3</strong> 不暫停秒選本關戰術強化。</li><li>過關進入<strong>整備室</strong>，自由消耗 <strong>SP</strong> 學習／強化術式，並以 <strong>AP</strong> 提升生命、魔導、冷卻與移速。</li></ul>',
+  guideSynergyTitle: '💧 康涅 × ❄ 拉比涅 水冰聯動',
+  guideSynergyKanneHtml:
+    '<strong>康涅（操水）</strong>：無法憑空造水；踏入天然水池／噴泉即可汲取「<strong>水勢</strong>」（離水維持 5 秒），大幅提升水傷、攻速、範圍並賦予實物質量破甲，命中魔物會附加「<strong>潮濕</strong>」。',
+  guideSynergyLawineHtml:
+    '<strong>拉比涅（結冰）</strong>：全魔法傷害天生 +10%；冰系命中「<strong>潮濕</strong>」或水邊魔物會立刻<strong>凍結並觸發碎冰暴擊</strong>（魔物 +45%／頭目 +32%）。',
+  guideCoopTitle: '👥 雙人連線協作',
+  guideCoopBodyHtml:
+    '<ul><li>雙人固定為 <strong>1 康涅 ＋ 1 拉比涅</strong>，水與冰的潮濕凍結效果跨玩家完全聯動！</li><li>隊友倒地時只要<strong>靠近光環</strong>即可讀條救援復活；共享升級經驗與關卡進度。</li></ul>',
+  guideBossTitle: '⚠ 頭目破防與魔力枯竭',
+  guideBossBodyHtml:
+    '<ul><li>留意頭目特殊機制（引導撞牆、擊碎蓄力冰核、打破大地護盾）可打斷大招並製造高額破防窗口。</li><li>頭目登場超過 <strong>3 / 4 / 5 分鐘</strong>將階段性觸發<strong>魔力枯竭</strong>（移速減緩、冷卻延長、承傷提高，5 分鐘力竭癱瘓），請抓準破綻果斷進攻！</li></ul>',
+  guideCloseBtn: '關閉',
+  guideEnterLobbyBtn: '▶ 立即進入選角大廳',
+
   lobbyKicker: 'KANNE × LAWINE — 復古像素魔導倖存者',
   lobbyTitle: '康涅 × 拉比涅：魔導試煉',
   lobbySubtitle: '從魔法學校的午後庭院出發，與同窗並肩走過北境荒原與古老遺跡',
@@ -1597,6 +1665,43 @@ const UI_ZH: UiStrings = {
 };
 
 const UI_EN: UiStrings = {
+  titleEditionTag: '✦ 10-STAGE ARCANE SURVIVORS · SOLO & 2P CO-OP',
+  titlePracticeTag: '🎯 Practice Stage-Jump Active',
+  titleLogoMain: 'KANNE × LAWINE',
+  titleLogoSub: 'ARCANE TRIALS',
+  titleTagline:
+    'From the sunlit academy courtyard to the rain-swept gorge of Äußerst — master water and ice side by side.',
+  titlePillSynergy: '💧 Water × Ice Combo',
+  titlePillStory: '📖 10-Stage Story Campaign',
+  titlePillCoop: '👥 Solo & 2P Online Co-op',
+  titleStartSoloBtn: '▶ Start Solo Trial',
+  titleCoopBtn: '👥 2P Online Co-op',
+  titleGuideBtn: '📖 How to Play & Water-Ice Guide',
+  titleMusicPrompt: '♪ Click anywhere for music',
+  titleMusicPlaying: '♪ Music Playing',
+  titleMusicMuted: '🔇 Muted (Click to unmute)',
+  titleFooterHint: 'WASD / Arrows to Move · Auto-Cast Spells · Bilingual zh-TW & English',
+  lobbyBackTitleBtn: '⌂ Title',
+  lobbyGuideBtn: '📖 Guide',
+  guideModalTitle: '📖 How to Play & Water-Ice Synergy',
+  guideModalSub: 'Master movement, Water × Ice shatter combos, 2P revives, and boss counterplay',
+  guideControlsTitle: '⌨ Controls & Progression',
+  guideControlsBodyHtml:
+    '<ul><li>Move and kite with <strong>WASD / Arrow Keys</strong> — learned spells <strong>auto-aim & auto-cast</strong>.</li><li>Press <strong>1 / 2 / 3</strong> on level-up to pick live stage perks without pausing.</li><li>Between stages, spend <strong>SP</strong> to learn/upgrade spells and <strong>AP</strong> to boost Vitality, Arcane Power, Haste, and Speed in the <strong>Prep Room</strong>.</li></ul>',
+  guideSynergyTitle: '💧 Kanne × ❄ Lawine Elemental Synergy',
+  guideSynergyKanneHtml:
+    '<strong>Kanne (Hydro)</strong>: Cannot conjure water from thin air — step into pools or fountains to gain <strong>Water Surge</strong> (lingers 5s on land), boosting damage, cast rate, AoE, and armor pierce while applying <strong>Wet</strong>.',
+  guideSynergyLawineHtml:
+    '<strong>Lawine (Cryo)</strong>: Innate +10% spell power. Ice hits against <strong>Wet</strong> or waterside foes trigger instant <strong>Freeze & Shatter Crits</strong> (+45% vs mobs / +32% vs bosses).',
+  guideCoopTitle: '👥 2-Player Online Co-op',
+  guideCoopBodyHtml:
+    '<ul><li>Strictly paired as <strong>1 Kanne + 1 Lawine</strong> — Wet and Freeze/Shatter combos link seamlessly across both players!</li><li>When a partner falls, stand inside their <strong>revive ring</strong> to bring them back; XP and stage progress are shared.</li></ul>',
+  guideBossTitle: '⚠ Boss Breaks & Mana Exhaustion',
+  guideBossBodyHtml:
+    '<ul><li>Exploit each boss mechanic (bait wall-slams, shatter channeling frost cores, crack earth shields) to stun and deal massive bonus damage.</li><li>Boss duels lasting past <strong>3 / 4 / 5 minutes</strong> escalate <strong>Mana Exhaustion</strong> (slower speed, longer cooldowns, higher damage taken, paralysis at 5:00) — press every opening!</li></ul>',
+  guideCloseBtn: 'Close',
+  guideEnterLobbyBtn: '▶ Enter Character Select',
+
   lobbyKicker: 'KANNE × LAWINE — RETRO PIXEL ARCANE SURVIVORS',
   lobbyTitle: 'Kanne × Lawine: Arcane Trials',
   lobbySubtitle:
